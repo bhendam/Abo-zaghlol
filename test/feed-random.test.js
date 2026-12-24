@@ -1,0 +1,89 @@
+// دفاتر علف عشوائية: كل سجل مقبول بيرجع من نسخته، وأرصدته بتساوي حساب تاني بسيط مكتوب لوحده.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sale as fishSale } from './helpers.js';
+import { feedBook } from './feed-helpers.js';
+import { chain } from '../src/chain.js';
+import { exportBook, planImport } from '../src/backup.js';
+import { derive } from '../src/derive.js';
+import { appendChecked, checkIntegrity } from '../src/rules.js';
+import { BookError } from '../src/errors.js';
+import { plan } from '../src/run.js';
+import { feedNet, feedClient, feedSupplier, feedAtSettlement, feedAlerts } from '../src/feed.js';
+
+const seen = s => [s.feed, [...s.cash].filter(x => x[1]).sort(), s.settlements.map(x => feedAtSettlement(s, { settlementId: x.id }))];
+
+function randomFeed(seed, steps, done) {
+  const R = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const upTo = n => Math.floor(R() * n), pick = a => a[upTo(a.length)];
+  const b = feedBook();
+  for (let i = 0; i < steps; i++) {
+    const s = derive(b.ledger), f = s.feed, roots = t => [...s.idx.current].filter(([, r]) => r.type === t).map(([k]) => k);
+    const date = `2026-12-${10 + upTo(11)}`, amount = 1 + upTo(900000), kg = 1 + upTo(5000), clientId = pick(['c1', 'c2']), feedTypeId = pick(['t1', 't2']), any = pick(s.live.filter(r => r.type.includes('feed')))?.id;
+    const line = pick([...f.lines.keys()]), source = pick([...f.sources.keys()]), saleId = pick(roots('feed_sale')), settlementId = pick(s.settlements)?.id;
+    const part = () => { const l = pick([...f.lines.keys()]); return pick([{ line: l }, { line: l, kg: 1 + upTo(2000) }, { line: l, amount: 1 + upTo(5000) }]); };
+    const [op, input] = pick([
+      ['feedBill', { date, supplierId: pick(['v1', 'v2', 'OFFICE']) }],
+      ['feedLine', { date, supplierId: pick(['v1', 'v2', 'OFFICE']), name: 'بند', kg, price: pick([amount, amount, undefined]) }],
+      ['feedLine', { date, billId: pick([...f.bills.keys()]), name: 'خدمة', amount }],
+      ['feedLine', { date, supplierId: 'v1', feedTypeId, kg, amount, salePrice: amount }],
+      ['feedBatch', { date, feedTypeId, makerId: pick(['v2', undefined]), kg: pick([kg, kg, undefined]), salePrice: amount, parts: [part(), part()] }], ['feedBatch', { date, feedTypeId, kg, salePrice: amount, parts: [part()] }],
+      ['feedSale', { date, clientId, source, kg, price: pick([undefined, amount]), driverId: pick([undefined, 'd1']) }], ['feedSale', { date, clientId, source, kg: 1 + upTo(500), price: amount }],
+      ['feedReturn', { date, saleId, kg: 1 + upTo(300) }], ['feedClear', { date, source }], ['feedOrder', { date, clientId, feedTypeId, kg }],
+      ['feedCollect', { date, clientId, amount }], ['payFeedSupplier', { date, supplierId: 'v1', amount }], ['feedTrip', { date, driverId: 'd1' }],
+      ['closeFeedCycle', { date: pick([date, '2026-12-20']), clientId }], ['sale', fishSale({ date })], ['settle', { farmId: 'f1', feedDeduct: pick([undefined, 1 + upTo(9000)]) }], ['feedDeduct', { settlementId, amount: 1 + upTo(9000) }],
+      ['edit', { id: any, amount, note: 'س' }], ['edit', { id: any, kg, note: 'س' }], ['edit', { id: any, date, note: 'س' }], ['edit', { id: any, clientId, note: 'س' }], ['edit', { id: any, price: amount, note: 'س' }],
+      ['cancel', { id: any, note: 'س' }], ['cancel', { id: pick([...f.bills.values()])?.recId }], ['cancel', { id: pick(f.orders)?.recId }], ['cancel', { id: settlementId }], ['undo', { opId: s.idx.lastOp }],
+    ]);
+    const opts = { acceptPending: true, openCycle: true }, go = () => plan(b.ledger, [{ op, input, opts }], b.ctx(), s);
+    let recs;
+    try {
+      try { recs = go(); } catch (e) {
+        if (e.code !== 'CONFIRM') throw e;
+        if (e.amount) input.amount = e.amount;
+        opts.acceptClosed = e.closedDelta;
+        if (e.closedDelta) done.closed = (done.closed || 0) + 1;
+        recs = go();
+      }
+    } catch (e) { if (!(e instanceof BookError)) throw e; continue; }
+    b.ledger = appendChecked(b.ledger, recs);
+    done[op] = (done[op] || 0) + 1;
+    try { checkIntegrity(b.ledger); } catch (e) { assert.fail(`${op} رقم ${i}: ${e.message}`); }
+  }
+  return b.ledger;
+}
+
+// حساب تاني: بيلف على الحركات العايشة واحدة واحدة، من غير أي دالة من feed.js
+function byHand(s) {
+  const cur = [...s.idx.current.values()], of = t => cur.filter(r => r.type === t), money = r => r.price === undefined ? r.amount || 0 : Math.round(r.price * r.kg / 1000);
+  const supplierOf = l => l.billId ? s.idx.current.get(l.billId).supplierId : l.supplierId, sum = a => a.reduce((t, n) => t + n, 0);
+  const owed = id => sum(of('feed_line').filter(l => supplierOf(l) === id).map(money)) + sum(of('opening_feed').filter(r => r.supplierId === id).map(r => r.amount)) - sum(of('feed_payment').filter(r => r.supplierId === id).map(r => r.amount));
+  const sold = src => sum(of('feed_sale').filter(r => r.source === src).map(r => r.kg - sum(of('feed_return').filter(b => (b.saleId) === (r.root || r.id)).map(b => b.kg)))) + sum(of('feed_clear').filter(r => r.source === src).map(r => r.kg));
+  return { owed, sold, net: sum(of('feed_sale').map(money)) - sum(of('feed_return').map(money)) - sum(of('feed_line').map(money)), driver: sum(of('feed_sale').map(r => r.freight || 0)) + sum(of('feed_trip').map(r => r.fare)) };
+}
+
+test('كل سجل علف مقبول بيرجع بنفس الأرصدة، وبيساوي الحساب التاني', async () => {
+  const done = {};
+  for (let k = 1; k <= 120; k++) {
+    const ledger = randomFeed(k * 6151, 70, done), s = derive(ledger), h = byHand(s), at = `دفتر ${k}`;
+    assert.deepEqual(seen(derive(await planImport([], exportBook(await chain('', ledger))))), seen(s), at);
+    for (const id of ['v1', 'v2']) { assert.equal(s.feed.suppliers.get(id) || 0, h.owed(id), at); assert.equal(feedSupplier(s, id).closing, h.owed(id), at); }
+    assert.equal(feedNet(s).net, h.net, at);
+    assert.equal(s.cash.get('d1') || 0, h.driver, at);
+    for (const x of s.feed.sources.values()) assert.equal(x.left, x.made - h.sold(x.id), at);
+    // مافيش قرش يضيع: كل بند = اللي دخل التشغيلات + الفاضل منه. والزيادة عن البند بتبان بالسالب
+    const goods = [...s.feed.lines.values()].filter(l => !l.feedTypeId), spread = [...s.feed.sources.values()].filter(x => x.kind === 'batch').reduce((t, x) => t + x.cost, 0);
+    if (goods.every(l => l.left >= 0)) assert.equal(spread + goods.reduce((t, l) => t + l.leftAmount, 0), goods.reduce((t, l) => t + l.amount, 0), at);
+    for (const id of ['c1', 'c2']) {
+      const c = feedClient(s, id);
+      assert.equal(c.left, s.feed.clients.get(id)?.left || 0, at);
+      assert.equal(c.totals.total - c.totals.deducted - c.totals.paid, c.cycles.reduce((t, y) => t + y.left, 0), at);
+      assert.equal(feedAtSettlement(s, { farmId: id === 'c1' ? 'f1' : 'f2' }).total, c.left, at);
+    }
+    // جزءين من المدة = المدة كلها
+    const a = feedNet(s, { to: '2026-12-14' }), z = feedNet(s, { from: '2026-12-15' });
+    assert.equal(a.net + z.net, feedNet(s).net, at);
+    feedAlerts(s);
+  }
+  for (const op of ['feedBill', 'feedLine', 'feedBatch', 'feedSale', 'feedReturn', 'feedClear', 'feedOrder', 'feedCollect', 'payFeedSupplier', 'feedTrip', 'closeFeedCycle', 'feedDeduct', 'settle', 'edit', 'cancel', 'undo', 'closed']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
+});

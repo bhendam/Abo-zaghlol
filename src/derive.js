@@ -1,6 +1,7 @@
 // كل الأرصدة من هنا. دالة نقية: نفس السجل = نفس الأرقام.
 import { buildIndex, rootOf, defaultFarmIn, settledNow, companyOf, settingsOf, WH } from './rules.js';
 import { commissionOf, commissionTarget, farmCharge } from './money.js';
+import { deriveFeed } from './feed.js';
 
 /* أثر كل حركة على الفلوس: [الحساب، المبلغ].
    الموجب: على المبيع · للمزرعة · للسواق · للمصنع. المكتب مالوش حساب. */
@@ -21,6 +22,10 @@ const MONEY = {
   settlement_confirm: r => [[r.farmId, -r.closed]], // اللي اتحاسب بره البرنامج
   forgive: r => [[r.entityId, -r.amount]],
   opening_cash: r => [[r.entityId, r.amount]],
+  // العلف أرصدته لوحدها في feed.js. اللي بيلمس أرصدة السمك: أجرة السواق، والخصم من تصفية المزرعة
+  feed_sale: r => r.freight ? [[r.driverId, r.freight]] : [],
+  feed_trip: r => [[r.driverId, r.fare]],
+  feed_deduct: r => [[r.farmId, -r.amount]],
 };
 export const moneyEffects = r => MONEY[r.type]?.(r) || [];
 
@@ -42,7 +47,7 @@ export function boxEffects(r) {
   }
 }
 
-const NOT_MOVES = ['entity', 'company', 'settings', 'season', 'period_lock', 'cycle_open', 'day_delivery', 'agreement', 'report_shape'];
+const NOT_MOVES = ['entity', 'company', 'settings', 'season', 'period_lock', 'cycle_open', 'day_delivery', 'agreement', 'report_shape', 'feed_bill', 'feed_order'];
 // تسليمات كل يوم واتفاقات كل جهة، من غير الملغي. n رقم النسخة، والملغي بيفضل واخد رقمه لأن ورقته ممكن تكون خرجت
 function papers(idx) {
   const deliveries = new Map(), agreements = new Map(), n = {};
@@ -116,7 +121,7 @@ export function derive(ledger, { asOf } = {}) {
   const totals = { farm: 0, merchant: 0, driver: 0, factory: 0 };
   for (const [id, v] of cash) totals[idx.entities.get(id).kind] += v;
   const loss = boxes.get('#LOSS');
-  return { idx, lastId: idx.lastId, ...papers(idx), shapes: idx.shapes, company: companyOf(idx), settings: settingsOf(idx), live, cash, totals, boxes, lost: loss ? loss.intact + loss.damaged : 0, unsorted: boxes.get(UNSORTED)?.intact || 0, driverDamage, audits, cycles, settlements: [...settlements.values()] };
+  return { idx, lastId: idx.lastId, ...papers(idx), shapes: idx.shapes, company: companyOf(idx), settings: settingsOf(idx), live, feed: deriveFeed(idx, live), cash, totals, boxes, lost: loss ? loss.intact + loss.damaged : 0, unsorted: boxes.get(UNSORTED)?.intact || 0, driverDamage, audits, cycles, settlements: [...settlements.values()] };
 }
 
 // اسم حركة البكش من طرفيها، زي farm_to_merchant (بكش فاضي من مزرعة لمبيع)

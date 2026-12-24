@@ -354,3 +354,44 @@ test('الورق القديم من السجل: التسليم والاتفاق �
   assert.deepEqual(r, [1, 'sec:wh', 100000, 1, 60000, 'x', true]);
   await c.close();
 });
+
+test('دفتر تجربة باسم لوحده: قاعدته وقفله منفصلين عن الأصلي', async () => {
+  const c = await browser.newContext(); const p = await open(c); await seed(p);
+  const got = await p.evaluate(async () => {
+    const demo = await (await import('/store.js')).openStore({ name: 'daftar2-demo' });
+    await demo.run('setEntity', { entityId: 'm9', kind: 'merchant', name: 'تجربة' });
+    return [demo.canWrite, demo.ledger.length, st.canWrite, st.state.idx.entities.has('m9'), (await indexedDB.databases()).map(d => d.name).sort()];
+  });
+  assert.deepEqual(got, [true, 1, true, false, ['daftar2', 'daftar2-demo']]);
+  await c.close();
+});
+
+test('append: حركات جاهزة بتتفحص وتتحفظ، والمتجهزة على سجل قديم بتترفض', async () => {
+  const c = await browser.newContext(); const p = await open(c); await seed(p);
+  const got = await p.evaluate(async () => {
+    const { collect } = await import('/ops.js'), last = st.ledger.at(-1).id;
+    const form = (await st.saveForm({ op: 'collect', input: {} }));
+    const make = () => collect(st.state, { merchantId: 'm1', amount: 30000 }, { today: '2026-12-20', now: new Date().toISOString(), newId: () => crypto.randomUUID() });
+    const a = make(), b = make(), id = st.forms[0].id, n = st.ledger.length;
+    const both = await Promise.all([st.append(a, { formId: id, after: last }), st.append(b, { after: last }).then(() => 'اتقبل', e => e.code)]);
+    const bad = await st.append([{ ...b[0], id: 'x', amount: -1 }]).then(() => 'اتقبل', e => e.code);
+    return [both[0][0].id === a[0].id, both[1], bad, st.forms.length, st.ledger.length - n, st.state.cash.get('m1'), (await st.verify()).ok];
+  });
+  assert.deepEqual(got, [true, 'STALE', 'FIELD', 0, 1, 70000, true]);
+  await c.close();
+});
+
+test('العلف بيتحفظ ويرجع من نسخة زي السمك', async () => {
+  const c = await browser.newContext(); const p = await open(c); await seed(p);
+  const got = await p.evaluate(async () => {
+    await st.run('setEntity', { entityId: 'v1', kind: 'feed_supplier', name: 'مورد', openingCash: 5 });
+    await st.run('setEntity', { entityId: 't1', kind: 'feed_type', name: 'علف' });
+    const [l] = await st.run('feedLine', { supplierId: 'v1', feedTypeId: 't1', kg: 2000, price: 100000, salePrice: 110000 });
+    await st.run('feedSale', { clientId: 'c1', source: l.id, kg: 500 });
+    return st.state.feed.clients.get('c1').left;
+  });
+  await p.close();
+  const q = await open(c);
+  assert.deepEqual([got, await q.evaluate(() => [st.state.feed.clients.get('c1').left, st.state.feed.suppliers.get('v1')])], [55000, [55000, 200005]]);
+  await c.close();
+});

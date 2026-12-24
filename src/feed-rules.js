@@ -1,0 +1,161 @@
+// حركات العلف: شكلها وقواعد قبولها. الأرصدة في feed.js. مستقلة عن السمك، غير رصيد السواق والخصم في التصفية.
+import { fail } from './errors.js';
+import { shareOf } from './money.js';
+import { rootOf } from './ref.js';
+
+export const OFFICE = 'OFFICE'; // «المكتب»: مورد ثابت في العلف بس، دايماً متصفّي
+
+/* الكمية بالكيلو، والسعر للطن بالقروش. line و source و saleId و billId أرقام أصل الحركة (root)، فالتعديل مابيقطعش الربط.
+   parts: بنود التشغيلة. kg من بند بالوزن، أو amount من خدمة، أو من غيرهم = الباقي كله */
+export const FEED_SHAPES = {
+  opening_feed: { supplierId: 'feed_supplier', amount: 'int' },
+  feed_bill: { supplierId: 'supplier', closed: 'bool?' },
+  feed_line: { billId: 'text?', supplierId: 'supplier?', name: 'text?', kg: 'pos?', price: 'pos?', amount: 'pos?', feedTypeId: 'feed_type?', salePrice: 'pos?' },
+  feed_payment: { supplierId: 'feed_supplier', amount: 'pos' },
+  feed_batch: { makerId: 'feed_supplier?', feedTypeId: 'feed_type', kg: 'pos?', salePrice: 'pos?', parts: 'parts' },
+  feed_sale: { clientId: 'client', source: 'text', kg: 'pos', price: 'pos', driverId: 'driver?', routeId: 'route?', freight: 'pos?' },
+  feed_return: { saleId: 'text', kg: 'pos', price: 'zero' },
+  feed_clear: { source: 'text', kg: 'pos' },
+  feed_order: { clientId: 'client', feedTypeId: 'feed_type', kg: 'pos' },
+  feed_collection: { clientId: 'client', amount: 'pos' },
+  feed_trip: { driverId: 'driver', routeId: 'route?', fare: 'pos' },
+  feed_close: { clientId: 'client', amount: 'int' }, // اتحاسبنا بره البرنامج. amount الباقي وقتها
+  feed_deduct: { settlementId: 'text', farmId: 'farm', amount: 'pos' }, // خصم من تصفية سمك
+};
+export const isParts = v => (Array.isArray(v) && new Set(v.map(p => p?.line)).size === v.length && v.every(p => p && typeof p.line === 'string'
+  && Object.keys(p).every(k => ['line', 'kg', 'amount'].includes(k)) && [p.kg, p.amount].every(n => n === undefined || (Number.isSafeInteger(n) && n > 0)) && !(p.kg && p.amount))) || 'بنود التشغيلة غلط أو متكررة';
+
+export const isRest = p => !p.kg && !p.amount;
+
+/* ---- حساب مشترك بين القواعد والأرصدة ---- */
+export const amountOf = r => r.price === undefined ? r.amount || 0 : shareOf(r.price, r.kg, 1000);
+
+/* أثر الحركة على الباقي على العميل. التوزيع بالنقل، والمرتجع من غيره */
+const DELTA = { feed_sale: r => amountOf(r) + (r.freight || 0), feed_return: r => -amountOf(r), feed_collection: r => -r.amount, feed_deduct: r => -r.amount };
+export const clientDelta = r => DELTA[r.type]?.(r) ?? 0;
+export const inAccount = r => r.type in DELTA || r.type === 'feed_close';
+export function clientOf(x, r) {
+  if (r.type === 'feed_return') return x.current.get(r.saleId)?.clientId;
+  if (r.type === 'feed_deduct') return x.entities.get(r.farmId).clientId;
+  return r.clientId;
+}
+// مكان الحركة في الزمن: تاريخها وترتيب تسجيلها. الخصم مكانه تصفيته، والجديد آخر يومه
+const keyOf = (x, r) => { const h = r.settlementId ? x.recs.get(r.settlementId) : r; return [h.date, x.order.get(rootOf(h)) ?? Infinity]; };
+const before = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+function account(x, clientId, without) {
+  const rows = [];
+  for (const r of x.current.values()) if (inAccount(r) && r.id !== without && !(r.settlementId && x.dead.has(r.settlementId)) && clientOf(x, r) === clientId) rows.push({ r, key: keyOf(x, r) });
+  return rows;
+}
+const closesOf = (x, clientId) => account(x, clientId).filter(e => e.r.type === 'feed_close').sort((a, b) => before(a.key, b.key) ? -1 : 1);
+const cycleAt = (closes, key) => closes.filter(c => before(c.key, key)).length;
+// القفل اللي الحركة المتسجّلة دي جواه، أو undefined لو دورتها مفتوحة
+export function closeOver(x, r) {
+  const closes = closesOf(x, clientOf(x, r));
+  return closes[cycleAt(closes, keyOf(x, r))]?.r;
+}
+// الباقي على العميل لحد نقطة، من آخر قفل قبلها
+function leftAt(x, clientId, key, without) {
+  const rows = account(x, clientId, without), last = closesOf(x, clientId).filter(c => before(c.key, key)).at(-1);
+  const mine = rows.filter(e => !before(key, e.key) && (!last || before(last.key, e.key)));
+  return { left: mine.reduce((t, e) => t + clientDelta(e.r), 0), count: mine.length };
+}
+
+/* ---- القواعد ---- */
+const find = (x, id, type, what) => { const r = x.current.get(id); return r?.type === type ? r : fail('TARGET', `${what} مش موجودة أو اتلغت`); };
+const all = (x, f) => [...x.current.values()].filter(f);
+const batchesOf = (x, line) => all(x, r => r.type === 'feed_batch' && r.parts.some(p => p.line === line));
+const movesOf = (x, source) => all(x, r => (r.type === 'feed_sale' || r.type === 'feed_clear') && r.source === source);
+const returnsOf = (x, sale) => all(x, r => r.type === 'feed_return' && r.saleId === sale);
+const used = (message, recs) => { if (recs.length) fail('USED', message, { ids: recs.map(r => r.id) }); };
+const isSource = r => !!r && ((r.type === 'feed_batch' && !!r.kg) || (r.type === 'feed_line' && !!r.feedTypeId));
+export function needSource(x, r) { if (!isSource(x.current.get(r.source))) fail('SOURCE', 'اختار تشغيلة مكتوب طلع منها كام، أو علف جاهز'); }
+const feedRoute = (x, r) => { if (r.routeId && x.entities.get(r.routeId).business !== 'feed') fail('FIELD', 'المشوار ده مش بتاع العلف'); };
+
+// مافيش حركة تدخل دورة مقفولة ولا تخرج منها. تعديل اللي جواها سؤاله في feed-ops.js
+function sameCycle(x, r) {
+  const client = clientOf(x, r), closes = closesOf(x, client), at = cycleAt(closes, keyOf(x, r)), old = r.replaces && x.recs.get(r.replaces);
+  const locked = c => fail('FEED_CLOSED', `علف العميل متقفل لحد ${c.date}`, { clientId: client, until: c.date });
+  if (!old || clientOf(x, old) !== client) {
+    if (at < closes.length) locked(closes.at(-1).r);
+    if (old && closeOver(x, old)) locked(closeOver(x, old));
+    return;
+  }
+  const was = cycleAt(closes, keyOf(x, old));
+  if (was !== at) locked(closes[Math.min(was, at)].r);
+}
+
+export const FEED_EXTRA = {
+  feed_line(x, r) {
+    if (!r.billId === !r.supplierId) fail('FIELD', 'البند محتاج مورد أو فاتورة، مش الاتنين');
+    if (r.billId) find(x, r.billId, 'feed_bill', 'الفاتورة');
+    if (!r.name && !r.feedTypeId) fail('FIELD', 'اكتب اسم البند');
+    if (r.price && r.amount) fail('FIELD', 'اكتب سعر الطن أو الإجمالي، مش الاتنين');
+    if (!r.kg && !r.amount) fail('FIELD', 'اكتب الوزن، أو مبلغ الخدمة');
+    if (!r.kg && (r.price || r.feedTypeId)) fail('FIELD', 'اكتب الوزن');
+    if (r.salePrice && !r.feedTypeId) fail('FIELD', 'سعر البيع للعلف الجاهز بس');
+    if (!r.replaces) return;
+    const inside = batchesOf(x, r.root), parts = inside.map(b => b.parts.find(p => p.line === r.root));
+    if (!r.feedTypeId) used('العلف ده اتوزّع منه، فلازم يفضل علف جاهز', movesOf(x, r.root));
+    if (r.feedTypeId || (parts.some(p => p.kg) && !r.kg) || (parts.some(p => p.amount) && r.kg)) used('البند داخل تشغيلة، فشكله مايتغيّرش', inside);
+  },
+  feed_batch(x, r) {
+    const had = new Set(r.replaces ? x.recs.get(r.replaces).parts.map(p => p.line) : []);
+    for (const p of r.parts) {
+      const l = find(x, p.line, 'feed_line', 'البند');
+      const others = batchesOf(x, p.line).filter(b => rootOf(b) !== rootOf(r)).map(b => b.parts.find(q => q.line === p.line));
+      const gone = others.some(isRest) ? isRest(p) || !had.has(p.line) : isRest(p) && !had.has(p.line) && others.reduce((t, q) => t + (q.kg || q.amount), 0) >= (l.kg || l.amount);
+      const bad = l.feedTypeId ? 'ده علف جاهز، في المخزن على طول' : p.kg && !l.kg ? 'الخدمة بتتقسم بالمبلغ' : p.amount && l.kg ? 'البند ده بيتقسم بالوزن' : gone && 'البند ده متاخد كله';
+      if (bad) fail('PARTS', `${l.name || 'علف'}: ${bad}`, { line: p.line });
+    }
+    if (!r.kg && r.replaces) used('اتوزّع من التشغيلة دي، فلازم الكمية اللي طلعت', movesOf(x, r.root));
+  },
+  feed_sale(x, r) {
+    needSource(x, r);
+    if (!r.driverId !== !r.freight) fail('FIELD', 'السواق وسعر النقل مع بعض');
+    if (r.routeId && !r.driverId) fail('FIELD', 'المشوار محتاج سواق');
+    feedRoute(x, r);
+    if (r.replaces) {
+      const back = returnsOf(x, r.root), ids = back.map(b => b.id), no = why => fail('RETURN', `التوزيعة عليها مرتجع: ${why}`, { ids });
+      if (back.length && r.clientId !== x.recs.get(r.replaces).clientId) no('العميل مايتغيّرش');
+      if (back.reduce((t, b) => t + b.kg, 0) > r.kg) no('الكمية أقل من اللي رجع');
+      if (back.some(b => b.date < r.date)) no('تاريخها بعد تاريخه');
+    }
+    sameCycle(x, r);
+  },
+  feed_return(x, r) {
+    const s = find(x, r.saleId, 'feed_sale', 'التوزيعة'), other = returnsOf(x, r.saleId).filter(b => b.id !== r.replaces);
+    const max = s.kg - other.reduce((t, b) => t + b.kg, 0);
+    if (r.kg > max) fail('RETURN', 'المرتجع أكتر من اللي أخده', { max });
+    if (r.date < s.date) fail('RETURN', 'المرتجع قبل التوزيعة نفسها');
+    if (r.replaces && x.recs.get(r.replaces).saleId !== r.saleId) fail('RETURN', 'المرتجع مربوط بتوزيعته. الغيه وسجّله من جديد');
+    sameCycle(x, r);
+  },
+  feed_clear: needSource,
+  feed_collection: sameCycle,
+  feed_trip: feedRoute,
+  feed_close(x, r) {
+    sameCycle(x, r);
+    const { left, count } = leftAt(x, r.clientId, keyOf(x, r));
+    if (!count) fail('EMPTY', 'مافيش حركات علف للعميل من آخر قفل');
+    if (left !== r.amount) fail('CONFIRM', 'أكّد المبلغ اللي اتحاسبتوا عليه', { amount: left });
+  },
+  feed_deduct(x, r) {
+    const st = x.recs.get(r.settlementId);
+    if (st?.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId || st.date !== r.date) fail('DEDUCT', 'التصفية مش موجودة أو اتلغت');
+    if (all(x, d => d.type === 'feed_deduct' && d.settlementId === r.settlementId && d.id !== r.replaces).length) fail('DEDUCT', 'التصفية دي فيها خصم علف. عدّله');
+    const { left } = leftAt(x, clientOf(x, r), keyOf(x, r), r.replaces);
+    if (r.amount > left) fail('DEDUCT', 'الخصم أكبر من الباقي عليه من العلف', { max: Math.max(0, left) });
+    sameCycle(x, r);
+  },
+};
+export function checkFeedVoid(x, t) {
+  const root = rootOf(t);
+  if (t.type === 'feed_bill') used('الفاتورة فيها بنود', all(x, r => r.type === 'feed_line' && r.billId === root));
+  else if (t.type === 'feed_line') used('البند متاخد في تشغيلة أو اتوزّع منه', [...batchesOf(x, root), ...movesOf(x, root)]);
+  else if (t.type === 'feed_batch') used('التشغيلة اتوزّع منها', movesOf(x, root));
+  else if (t.type === 'feed_sale') used('التوزيعة عليها مرتجع. الغيه الأول', returnsOf(x, root));
+  else if (t.type === 'feed_close' && closesOf(x, t.clientId).at(-1).r !== t) fail('FEED_CLOSED', 'آخر قفل بس هو اللي يتلغي');
+}
+// روابط حركة راجعة من نسخة
+export const feedLinks = r => [r.billId, r.source, r.saleId, ...(r.parts || []).map(p => p.line)];

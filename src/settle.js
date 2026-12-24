@@ -2,6 +2,7 @@
 import { commissionOf, farmCharge } from './money.js';
 import { iceMissing } from './trips.js';
 import { statement } from './derive.js';
+import { feedAtSettlement } from './feed.js';
 
 // نسبة المزرعة من بياناتها، وإلا آخر تصفية ليها، وإلا العامة من الإعدادات (٤ على ٩٦)
 function ratioOf(state, farmId) {
@@ -22,6 +23,8 @@ export function settleSuggestion(state, { farmId, date, num, den }) {
   g.net = g.total - g.commission - g.costTotal;
   const days = new Set(c.sales.map(s => s.date));
   g.iceMissing = iceMissing(state).filter(d => d.farmId === farmId && days.has(d.date) && (!date || d.date <= date)).map(d => d.date); // للعلم: مابتوقّفش التصفية
+  const { previous, fresh, total } = feedAtSettlement(state, { farmId, date });
+  g.feed = { previous, fresh, total }; // علف العميل، للعلم. مش داخل الصافي
   return Object.assign(g, leftAfter(state, farmId, date, c, g.net));
 }
 

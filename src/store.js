@@ -13,7 +13,6 @@ import { stateAt, deliveryChanges, sinceAgreement } from './papers.js';
 import * as ops from './ops.js';
 import { plan } from './run.js';
 
-const DB = 'daftar2';
 const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const finished = tx => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.onabort = () => no(tx.error?.name === 'QuotaExceededError' ? new BookError('SPACE', 'مساحة الموبايل خلصت، ومافيش حاجة اتحفظت. فضّي مساحة وجرّب تاني') : tx.error || new Error('الحفظ اتلغى')); });
 
@@ -21,8 +20,8 @@ const finished = tx => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.
 const UPGRADES = [
   db => { db.createObjectStore('ledger', { keyPath: 'seq' }); db.createObjectStore('meta'); },
 ];
-async function openDB() {
-  const r = indexedDB.open(DB, UPGRADES.length);
+async function openDB(name) {
+  const r = indexedDB.open(name, UPGRADES.length);
   r.onupgradeneeded = e => UPGRADES.slice(e.oldVersion).forEach(step => step(r.result, r.transaction));
   try { return await req(r); } catch (e) {
     if (e.name === 'VersionError') fail('UPDATE', 'البيانات على إصدار أحدث من البرنامج ده. اقفله وافتحه تاني عشان يتحدّث');
@@ -38,8 +37,9 @@ const stepsOf = (name, input, extra = {}) => {
 };
 const newCtx = () => ({ today: today(), now: new Date().toISOString(), newId: () => crypto.randomUUID() });
 
-export async function openStore() {
-  const db = await openDB();
+// name: القاعدة والقفل والقناة بنفس الاسم، فدفتر التجربة منفصل خالص عن الأصلي
+export async function openStore({ name: DB = 'daftar2' } = {}) {
+  const db = await openDB(DB);
   const bus = new BroadcastChannel(DB);
   const listeners = new Set();
   let marks = {}, forms = [], queue = Promise.resolve(), release, epoch = 0; // epoch: السجل اتبدّل كله، فأي فحص بدأ قبلها ملوش لازمة
@@ -89,6 +89,12 @@ export async function openStore() {
     preview: (name, input, extra) => preview(st.ledger, plan(st.ledger, stepsOf(name, input, extra).steps, newCtx(), st.state)),
     // الاستيراد بيقبل نص أو ملف مضغوط أو مش مضغوط
     inspectImport: text => inspectImport(st.ledger, text),
+    /* حركات الشاشة جهّزتها بنفسها من ops. بتتفحص تاني هنا.
+       after: آخر حركة كانت الشاشة شايفاها وقت التجهيز. لو السجل سبقها بتترفض وتتجهز من جديد، عشان ضغطتين مايتحسبوش مرتين */
+    append: (recs, { formId, after } = {}) => enqueue(() => {
+      if (after !== undefined && after !== (st.ledger.at(-1)?.id ?? null)) fail('STALE', 'السجل اتغيّر من ساعة ما فتحت الحركة. جرّب تاني');
+      return recs;
+    }, formId),
     async importText(text) { return (await enqueue(() => planImport(st.ledger, text))).length; },
     // النسخة مكان اللي على الموبايل. من غير accept (عدد الحركات اللي هتخرج) بترمي CONFIRM بالأعداد، عشان الشاشة تسأل
     async replaceBook(text, { accept } = {}) {

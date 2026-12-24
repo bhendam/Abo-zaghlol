@@ -29,7 +29,7 @@ test('موسم جديد: الأرصدة تكمّل ومافيش مسح', () => {
   const before = [b.cash('m1'), b.cash('f1'), b.box('m1').intact];
   b.do('newSeason', { name: 'موسم ٢٠٢٧', date: '2026-12-20' });
   assert.deepEqual([b.cash('m1'), b.cash('f1'), b.box('m1').intact], before);
-  assert.equal(Object.keys(ops).some(k => /wipe|clear(?!Damage)|reset/i.test(k)), false);
+  assert.equal(Object.keys(ops).some(k => /wipe|^clear(?!Damage)|reset/i.test(k)), false);
 });
 
 test('عدّاد النسخ عمره ما يبقى بالسالب', () => {

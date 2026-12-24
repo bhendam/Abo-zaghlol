@@ -4,6 +4,7 @@ import { canon } from './chain.js';
 import { derive, accountStatement } from './derive.js';
 import { rootOf, WH } from './rules.js';
 import { localDay } from './dates.js';
+import { isFeed } from './ref.js';
 
 const upTo = (ledger, id) => {
   const i = ledger.findIndex(r => r.id === id);
@@ -23,7 +24,7 @@ const PARTY = ['merchantId', 'farmId', 'driverId', 'factoryId', 'entityId', 'fro
    balances: رصيد آخر اليوم اتغيّر بسبب يوم تاني، من غير اللي سطوره فوق شارحاه */
 export function deliveryChanges(ledger, delivery) {
   const day = delivery.date, a = stateAt(ledger, delivery.lastId, { asOf: day }), b = derive(ledger, { asOf: day });
-  const dayRows = s => new Map(s.live.filter(r => r.date === day && !r.settlementId && !MARKS.includes(r.type)).map(r => [rootOf(r), r]));
+  const dayRows = s => new Map(s.live.filter(r => r.date === day && !isFeed(r) && !r.settlementId && !MARKS.includes(r.type)).map(r => [rootOf(r), r]));
   const was = dayRows(a), now = dayRows(b), rows = [], touched = new Set();
   for (const [root, r] of now) if (!was.has(root)) rows.push({ kind: 'added', root, was: null, now: r });
     else if (!same(was.get(root), r)) rows.push({ kind: 'changed', root, was: was.get(root), now: r });
