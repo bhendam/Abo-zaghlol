@@ -1,4 +1,4 @@
-// فاتورة البيع والمسودة وبكشها. كل حالة من ١٢ لـ٢١ في reference/old-bugs.js بتغلط في القديم، ولها هنا اختبار.
+// فاتورة البيع والمسودة وبكشها. الحالات ١٢ لـ٢١ في reference/old-bugs.js، وكلها بتغلط في القديم ماعدا ٢٠.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { book, sale, settle, EGP } from './helpers.js';
