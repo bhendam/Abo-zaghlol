@@ -43,13 +43,13 @@ const ENC = {
 const noted = r => r.type === 'disc' ? {} : { note: r.note || undefined };
 function encode(r) {
   const f = ENC[r.type];
-  if (!f) fail('TYPE', 'الحركة دي مابتتسجّلش من هنا');
+  if (!f) fail('TYPE', 'لا يمكن تسجيل هذه الحركة من هنا');
   const [op, type, input] = f(r);
   return { op, type, input: { ...input, ...noted(r), date: r.date } };
 }
 
 function create(r) {
-  if (r.type === 'void') fail('TARGET', 'الحركة مش موجودة');
+  if (r.type === 'void') fail('TARGET', 'الحركة غير موجودة');
   if (r.type === 'open') return [...(r.amt ? [step('openCash', { entityId: r.p, amount: c(r.amt), recent: c(r.rec) || undefined, date: r.date })] : []),
     ...(r.boxes || r.bad ? [step('openBox', { loc: r.p, intact: r.boxes || 0, damaged: r.bad || undefined, date: r.date })] : [])];
   if (r.type === 'settle') return [settle(r)];
@@ -103,7 +103,7 @@ function records(db, base, source, state) {
   const byId = new Map(base.L.map(r => [r.id, r])), out = [];
   for (const r of db.L.slice(base.L.length)) {
     const target = r.void || r.rep, old = target && byId.get(target);
-    if (target && !old) fail('TARGET', 'الحركة دي اتعدّلت أو اتلغت قبل كده');
+    if (target && !old) fail('TARGET', 'الحركة عُدّلت أو أُلغيت من قبل');
     if (r.void) out.push(...(old.type === 'open' ? source.get(old.id).map(x => cancel(x.id)) : [cancel(r.void)]));
     else out.push(...(r.rep ? edit(r, old, source, state) : create(r)));
   }

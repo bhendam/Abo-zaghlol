@@ -27,7 +27,29 @@ test('خصم علف في تصفية السمك من الشاشة، وتعديل 
   const a = await open('/Abo-zaghlol/?sample'), f = () => a.page.evaluate(() => { const s = HOST.book.state.live.findLast(r => r.type === 'feed_deduct'); return s?.amount || 0; });
   await a.f.locator('nav button', { hasText: 'العمليات' }).click(); await a.tap('.opc [data-v=settle]');
   await a.f.locator('#ppl').getByRole('button', { name: /زهران/ }).click();
+  assert.equal(await a.f.locator('.stt tr', { hasText: /^علف (من السابق|جديد)\s*0$/ }).count(), 0, 'سطر علف بصفر');
   await a.tap('.fd[data-v=fe]'); await a.keys('5'); await a.tap('.pad [data-v="000"]'); await a.save();
   assert.equal(await f(), 500000);
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
+
+test('الألوان المختارة بتوصل للسمك والتقارير والعلف، ومن زرار التقارير كمان', async () => {
+  const a = await open('/Abo-zaghlol/?sample');
+  await a.page.waitForFunction(() => HOST.api('feed') && HOST.api('reports'));
+  const bg = f => f.evaluate(() => getComputedStyle(document.querySelector('.feed,#app')).backgroundColor), light = await bg(a.feed);
+  const lum = c => c.match(/\d+/g).slice(0, 3).reduce((t, x) => t + +x, 0);
+  const all = async (want, label) => {
+    for (const f of [a.f, a.rep, a.feed]) assert.equal(lum(await bg(f)) < 380, want === 'dark', f.url() + ' ' + want);
+    for (const f of [a.f, a.rep]) assert.match(await f.locator('.mdb').first().getAttribute('aria-label'), label);
+  };
+  await all('light', /تلقائي|حسب الهاتف/);
+  await a.act('mode'); await a.act('mode'); await all('dark', /غامق/);
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await all('dark', /غامق/);
+  await a.page.reload(); await a.up(); await a.page.waitForFunction(() => HOST.api('feed') && HOST.api('reports')); await all('dark', /غامق/);
+  await a.f.locator('nav button', { hasText: 'التقارير' }).click(); await a.rep.locator('.mdb').click(); await a.quiet(); await all('light', /تلقائي|حسب الهاتف/);
+  assert.equal(await bg(a.feed), light);
+  // الموبايل غامق والاختيار فاتح
+  await a.page.emulateMedia({ colorScheme: 'dark' }); await all('dark', /تلقائي|حسب الهاتف/);
+  await a.rep.locator('.mdb').click(); await a.quiet(); await all('light', /فاتح/);
   assert.deepEqual(a.errors, []); await a.c.close();
 });

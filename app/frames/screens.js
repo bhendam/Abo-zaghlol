@@ -30,7 +30,7 @@ APP.keep=t=>{if(grab)grab=[t];else if(!busy)localStorage.setItem(FORM,t)};
 const formNow=()=>{grab=[];keepF();const t=grab[0];grab=null;return t};
 const fresh=()=>{tx=null;take(H.book.ledger,H.book.state)};
 const tell=t=>{if(S.ed){S.ed.err=t;return}toast={t,u:0,x:0};clearTimeout(tm);tm=setTimeout(()=>{toast=null;draw()},9000)};
-const words=e=>{if(!e?.code){console.error(e);return'لم تُحفظ العملية. حاول مرة أخرى.'}return e.message};
+const words=e=>{if(!e?.code){console.error(e);return'لم تُحفظ العملية. حاول مرة أخرى.'}return H.words(e)};
 const draw0=draw;draw=()=>{if(tx||busy){want=1;return}want=0;draw0()};
 // حفظ من بره ضغطة زرار: سطر في «إضافة عدة أسماء»، أو خانة في الإعدادات
 const flush=()=>{const t=tx;tx=null;if(!t?.recs.length)return Promise.resolve();lastOp=t.opId;return H.book.commit(t,{from:'screens'}).catch(e=>{fresh();tell(words(e));draw()})};
@@ -74,7 +74,8 @@ const fdV=d=>d.fe==null?X.live.find(r=>r.id==d.rep)?.fd||0:num(d.fe);
  const z0=setZ;setZ=d=>{const z=z0(d);return{...z,left:z.left-fdV(d)}};
  const r0=recs;recs=d=>{const R=r0(d),v=d.op=='settle'?fdV(d):0;return v&&R.length?[{...R[0],fd:v},...R.slice(1)]:R};
  const x0=setX;setX=d=>{const h=x0(d),f=d.a&&fdOf(d),v=f&&fdV(d);if(!f||!(f.t>0||v))return h;
-  const t=`<tr><td>علف من السابق</td><td><b class="n">${m$(f.p)}</b></td></tr><tr><td>علف جديد</td><td><b class="n">${m$(f.n)}</b></td></tr><tr><td>خصم علف <small>اختياري، الباقي ${m$(f.t-v)}</small></td><td><button type="button" class="fd ${d.act=='fe'?'on':''}" data-a="act" data-v="fe" aria-label="خصم علف ${m$(v)}"><b class="n">${m$(v)}</b></button></td></tr>`;
+  const l=(t,x)=>x?`<tr><td>${t}</td><td><b class="n">${m$(x)}</b></td></tr>`:'';
+  const t=`${l('علف من السابق',f.p)}${l('علف جديد',f.n)}<tr><td>خصم علف <small>اختياري، الباقي ${m$(f.t-v)}</small></td><td><button type="button" class="fd ${d.act=='fe'?'on':''}" data-a="act" data-v="fe" aria-label="خصم علف ${m$(v)}"><b class="n">${m$(v)}</b></button></td></tr>`;
   const at=h.indexOf('<tr class="tt lft">'),i=at<0?h.indexOf('</table>',h.indexOf('class="stt"')):at;return i<0?h:h.slice(0,i)+t+h.slice(i)}}
 
 APP.refresh=()=>{if(tx||busy)return;fresh();S.hold=S.hold.filter(d=>!d.rep||X.live.some(r=>r.id==d.rep));if(S.d?.rep&&!X.live.some(r=>r.id==S.d.rep))S.d=null;for(const k of['sid'])if(S[k]&&!X.E[S[k]]){S.tab='home';S.sid=''}draw()};

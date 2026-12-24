@@ -73,7 +73,7 @@ export function makeBook(st, box) {
       cache = { tip: tipOf(tx.ledger), n: tx.ledger.length, ledger: tx.ledger, state: tx.state };
       writeBox();
       const job = tail.then(async () => {
-        if (!pend.includes(p)) fail('STALE', 'الحركة اللي قبلها ماتحفظتش، فدي ماتحفظتش كمان');
+        if (!pend.includes(p)) fail('STALE', 'لم تُحفظ الحركة السابقة، فلم تُحفظ هذه أيضًا.');
         try { await st.append(p.recs, { after: p.after }); } catch (e) {
           pend = []; cache = null; writeBox(); // اللي بعدها مبني عليها
           throw e;

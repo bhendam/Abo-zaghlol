@@ -918,7 +918,7 @@ let SG=()=>[
  ['co','bld','الشركة','الاسم والرقم واللوجو في رأس الكشوف',[['ed','co|','bld','الاسم والرقم واللوجو',esc(cName()),'']]],
  ['nm','drv','الأسماء والأسعار','العملاء والمبايع والسائقين والمصانع والرحلات',Object.entries(KD).map(([k,o])=>['list',k,o.ic,o.t,{client:'كل عميل ومزارعه',merch:'الصالات والتجار',driver:'',ice:'سعر الشراء وسعر العميل',route:'أجرة كل رحلة',feed:'غير مستخدم حاليًا'}[k],of(k).filter(live).length]).concat([['ed','wh|','box','بكش المخزن افتتاحي','العدد الافتتاحي',m$(opV('WH')?.boxes||0)]])],
  ['wk','plus','زرار + وطريقة العمل','العمليات الظاهرة، والعمولة، والأرقام الجاهزة',[['sub','plus','plus','عمليات زرار +','اختيار وترتيب العمليات الظاهرة',db.plus.length],['wkd','driver','drv','يوم حساب السائقين','بداية الأسبوع',WD[db.wk.driver]],['wkd','ice','ice','يوم حساب الثلج','بداية الأسبوع',WD[db.wk.ice]],['late','','warn','تنبيه المبيع المتأخر','ما زاد عنه يُعد متأخرًا',db.late+(db.late>10?' يوم':' أيام')],['ed','cfg|num','pct','العمولة','تُخصم في التصفية',`${m$(db.num)}/${m$(db.den)}`],...[['quick','box'],['iceq','ice'],['cats','tag'],['ccats','bld'],['why','pct']].map(([k,ic])=>['items',k,ic,LS[k].t,esc(db[k].join('، '))||'فارغة',db[k].length])]],
- ['lk','sun','الشكل والنسخة الاحتياطية','الألوان، ونسخة Drive',[]]];
+ ['lk','sun','الشكل والنسخة الاحتياطية','الألوان، ونسخة في ملف',[]]];
 let modeS=()=>`<div class="lbl">الألوان</div>${seg('setmode',S.mode,[['light','فاتح'],['dark','غامق'],['','حسب الهاتف']])}${bkS()}${empS()}`;
 let setR=()=>{const f=nrm(S.sq||'');if(!f)return SG().map(([k,ic,t,x,L])=>{const op=S.sg==k;return`<section class="cd" data-s="sg-${k}">${B('sg',k,`${I(ic)}<span class="tx"><b>${t}</b><small>${x}</small></span><span class="cv ${op?'up':''}">${I('dn')}</span>`,'sgh',`aria-expanded="${op}"`)}${op?`<div class="drop ${S.an=='sg'?'an':''}">${k=='lk'?modeS():L.map(r=>sr(...r)).join('')}</div>`:''}</section>`}).join('');
  const R=SG().flatMap(([k,,t,x,L])=>k=='lk'?(nrm(t+x+' فاتح غامق اضاءه نسخه').includes(f)?[['sgo',k,'sun',t,x,'']]:[]):L.filter(r=>nrm(r[3]+' '+r[4]+' '+t).includes(f))),N=db.E.filter(e=>KD[e.kind]&&nrm(e.name).includes(f)).map(e=>['ed',e.kind+'|'+e.id,KD[e.kind].ic,esc(e.name),KD[e.kind].o,'']);return`<section class="cd"><div class="drop nb0">${[...R,...N].map(r=>sr(...r)).join('')||'<p class="mu">لا توجد نتائج.</p>'}</div></section>`};
@@ -1250,7 +1250,7 @@ APP.keep=t=>{if(grab)grab=[t];else if(!busy)localStorage.setItem(FORM,t)};
 const formNow=()=>{grab=[];keepF();const t=grab[0];grab=null;return t};
 const fresh=()=>{tx=null;take(H.book.ledger,H.book.state)};
 const tell=t=>{if(S.ed){S.ed.err=t;return}toast={t,u:0,x:0};clearTimeout(tm);tm=setTimeout(()=>{toast=null;draw()},9000)};
-const words=e=>{if(!e?.code){console.error(e);return'لم تُحفظ العملية. حاول مرة أخرى.'}return e.message};
+const words=e=>{if(!e?.code){console.error(e);return'لم تُحفظ العملية. حاول مرة أخرى.'}return H.words(e)};
 const draw0=draw;draw=()=>{if(tx||busy){want=1;return}want=0;draw0()};
 // حفظ من بره ضغطة زرار: سطر في «إضافة عدة أسماء»، أو خانة في الإعدادات
 const flush=()=>{const t=tx;tx=null;if(!t?.recs.length)return Promise.resolve();lastOp=t.opId;return H.book.commit(t,{from:'screens'}).catch(e=>{fresh();tell(words(e));draw()})};
@@ -1294,7 +1294,8 @@ const fdV=d=>d.fe==null?X.live.find(r=>r.id==d.rep)?.fd||0:num(d.fe);
  const z0=setZ;setZ=d=>{const z=z0(d);return{...z,left:z.left-fdV(d)}};
  const r0=recs;recs=d=>{const R=r0(d),v=d.op=='settle'?fdV(d):0;return v&&R.length?[{...R[0],fd:v},...R.slice(1)]:R};
  const x0=setX;setX=d=>{const h=x0(d),f=d.a&&fdOf(d),v=f&&fdV(d);if(!f||!(f.t>0||v))return h;
-  const t=`<tr><td>علف من السابق</td><td><b class="n">${m$(f.p)}</b></td></tr><tr><td>علف جديد</td><td><b class="n">${m$(f.n)}</b></td></tr><tr><td>خصم علف <small>اختياري، الباقي ${m$(f.t-v)}</small></td><td><button type="button" class="fd ${d.act=='fe'?'on':''}" data-a="act" data-v="fe" aria-label="خصم علف ${m$(v)}"><b class="n">${m$(v)}</b></button></td></tr>`;
+  const l=(t,x)=>x?`<tr><td>${t}</td><td><b class="n">${m$(x)}</b></td></tr>`:'';
+  const t=`${l('علف من السابق',f.p)}${l('علف جديد',f.n)}<tr><td>خصم علف <small>اختياري، الباقي ${m$(f.t-v)}</small></td><td><button type="button" class="fd ${d.act=='fe'?'on':''}" data-a="act" data-v="fe" aria-label="خصم علف ${m$(v)}"><b class="n">${m$(v)}</b></button></td></tr>`;
   const at=h.indexOf('<tr class="tt lft">'),i=at<0?h.indexOf('</table>',h.indexOf('class="stt"')):at;return i<0?h:h.slice(0,i)+t+h.slice(i)}}
 
 APP.refresh=()=>{if(tx||busy)return;fresh();S.hold=S.hold.filter(d=>!d.rep||X.live.some(r=>r.id==d.rep));if(S.d?.rep&&!X.live.some(r=>r.id==S.d.rep))S.d=null;for(const k of['sid'])if(S[k]&&!X.E[S[k]]){S.tab='home';S.sid=''}draw()};

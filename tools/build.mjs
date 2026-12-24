@@ -47,7 +47,7 @@ function screens() {
   js.ui = patch(js.ui, [FORM, ["[['kk','الحسابات'],['log','كل الحركة']]", TABS], ["N('kk','acc','التقارير')", "N('hand','acc','التقارير')"], ["if(tb=='log')tb='kk'", "if(tb=='log')tb='hand'"], ['تحريك لأعلى ${ago(s.date)}', 'آخر فاتورة ${ago(s.date)}']], 'ui.js');
   js.ui = patch(js.ui, [['${modeB()}</div><div class="dsh">', '${modeB()}</div>${swF()}<div class="dsh">']], 'ui.js dash');
   js.lists = patch(js.lists, [['aria-label="صادر ${esc(x)}"', 'aria-label="تحريك لأسفل ${esc(x)}"']], 'lists.js');
-  js.settings = patch(js.settings, [["<div class=\"lbl\">البند</div>${seg('fk',v.fk,[['fish','سمك'],['feed','علف']])}", ''], [",feed:{t:'موردو العلف',o:'مورد',ic:'bag',n:'اسم المورد'}", '']], 'settings.js');
+  js.settings = patch(js.settings, [["<div class=\"lbl\">البند</div>${seg('fk',v.fk,[['fish','سمك'],['feed','علف']])}", ''], [",feed:{t:'موردو العلف',o:'مورد',ic:'bag',n:'اسم المورد'}", ''],['الألوان، ونسخة Drive', 'الألوان، ونسخة في ملف']], 'settings.js');
   js.form = patch(js.form, [['التعديل في النسخة القادمة', 'تُعدّل من صفحة العلف']], 'form.js');
   js.first = patch(js.first, [['{id:uid(),kind:base,name:n};', '{id:uid(),kind:base,name:n,...(k==\'ice\'?{sp:ar(r.sp),fp:ar(r.fp)}:{})};']], 'first.js');
   const cut = js.start.indexOf('function start(d)');
@@ -100,7 +100,7 @@ function reports() {
     ['${m$(bal(e.id))}</span>`,\'rw\')', '${p$(bal(e.id))}</span>`,\'rw\')'], ['m$(pendA(e.id).a)', 'p$(pendA(e.id).a)'],
     [doLine(P('base/ui.js')), doLine(S('ui.js'))],
   ], 'reports ui');
-  js.settings = patch(B('settings'), [["['lk','sun',", "SGx(),['lk','sun',"], ['let stPg=()=>{', 'let stPg=()=>{return stPg4();']], 'reports settings');
+  js.settings = patch(B('settings'), [["['lk','sun',", "SGx(),['lk','sun',"], ['let stPg=()=>{', 'let stPg=()=>{return stPg4();'],['الألوان، ونسخة Drive', 'الألوان، ونسخة في ملف']], 'reports settings');
   js.stl = patch(B('stl'), [['sNet=s=>sGross(s)-s.comm', 'sNet=s=>sGross(s)-s.comm-(s.xd||0)']], 'reports stl');
   js.hand = open(P('hand.js'));
   js.filt = patch(open(P('filt.js')), [

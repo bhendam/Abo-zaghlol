@@ -7,6 +7,7 @@ import { exportBook } from '../engine/backup.js';
 import { project } from './project.js';
 import { stepsOf } from './writer.js';
 import { makeBook } from './book.js';
+import { formal } from './words.js';
 import * as figures from './figures.js';
 import { shareFile, download, pickFile } from './files.js';
 
@@ -78,7 +79,7 @@ addEventListener('popstate', () => {
 /* ---- النسخ ---- */
 const backup = () => { const a = st.shared, b = st.backup; return b.at && (!a.at || b.at > a.at) ? b : a; };
 let working = false;
-const once = f => async (...a) => { if (working) return; working = true; try { return await f(...a); } catch (e) { console.error(e); await tellUser('لم تتم العملية', e.message); } finally { working = false; refreshAll(); } };
+const once = f => async (...a) => { if (working) return; working = true; try { return await f(...a); } catch (e) { console.error(e); await tellUser('لم تتم العملية', formal(e.message)); } finally { working = false; refreshAll(); } };
 const backupNow = once(async () => {
   if (!st.ledger.length) return tellUser('الدفتر فارغ', 'لا يوجد ما يُحفظ.');
   const { token, damaged } = await st.prepareBackup(), at = new Date(), p = n => String(n).padStart(2, '0');
@@ -150,11 +151,12 @@ function openSample(on) { const u = new URL(location.href); u.search = on ? '?sa
 const HOST = window.HOST = {
   version: VERSION, name: NAME, sample, key: KEY, project, stepsOf, commissionOf: money.commissionOf,
   engine: { ...derive, ...feed, ...money }, figures, ask, show, backup, backupNow, restore, asides, openSample, api: n => views[n]?.api, guard: arm, shareFile, download, theme,
-  run: (steps, from) => book.run(steps, { from }),
+  words: e => formal(e.message),
+  run: async (steps, from) => { try { return await book.run(steps, { from }); } catch (e) { e.message = formal(e.message || ''); throw e; } },
   get book() { return book; }, get store() { return st; },
   info: () => ({ persisted, update: !!update, offline, asides: asideN }),
   update: () => { if (book.busy) return; update?.postMessage('update'); },
-  ready(name, api) { const v = views[name]; v.api = api; v.ok(api); },
+  ready(name, api) { const v = views[name]; v.api = api; theme(); v.ok(api); },
 };
 const refreshAll = (from) => { for (const [n, v] of Object.entries(views)) if (v.api && n !== from) { if (n === now) v.api.refresh(); else v.stale = true; } };
 
@@ -192,6 +194,6 @@ async function worker() {
 }
 boot().catch(e => {
   console.error(e);
-  $('#sp').textContent = e.message || 'لم يفتح البرنامج.';
+  $('#sp').textContent = formal(e.message || '') || 'لم يفتح البرنامج.';
   const b = document.createElement('button'); b.textContent = 'فتح من جديد'; b.onclick = () => location.reload(); $('#splash')?.append(b);
 });
