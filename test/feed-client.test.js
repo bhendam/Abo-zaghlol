@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EGP, sale as fishSale } from './helpers.js';
 import { example, feedBook, T } from './feed-helpers.js';
-import { feedClient, feedAtSettlement, feedAlerts, feedSupplies } from '../src/feed.js';
+import { feedNet, feedClient, feedAtSettlement, feedAlerts, feedSupplies } from '../src/feed.js';
 import { settleSuggestion } from '../src/settle.js';
 import { weekStatement, partiesReport, months } from '../src/report.js';
 import { deliveryChanges } from '../src/papers.js';
@@ -228,4 +228,75 @@ test('الشهور بتاعة السمك مابيدخلهاش علف، والط�
   const l = b.do('feedLine', { supplierId: 'v1', name: 'دُرة', kg: 5 }), c = b.do('feedBatch', { feedTypeId: 't1', kg: 5, parts: [{ line: l.id }] });
   checkIntegrity(b.ledger);
   assert.throws(() => checkIntegrity(b.ledger.map(r => r.id === c.id ? { ...r, parts: [{ line: 'مافيش' }] } : r)), code('LINK'));
+});
+
+test('إلغاء تصفية خصمها جوه دورة علف مقفولة بيترفض، والخصم نفسه مبلغه مايتغيّرش', () => {
+  const b = simple(); b.take(40.5, '2026-12-02');
+  const st = b.fish('2026-12-10', { feedDeduct: EGP(30000) }), d = b.s.live.find(r => r.type === 'feed_deduct');
+  const c = b.do('closeFeedCycle', { clientId: 'c1', date: '2026-12-11', amount: EGP(10500) });
+  const no = e => e.code === 'FEED_CLOSED' && e.closeId === c.id && /2026-12-11/.test(e.message);
+  assert.throws(() => b.do('cancel', { id: st.id }), no);
+  assert.throws(() => b.do('cancel', { id: d.id, note: 'س' }), no);
+  assert.throws(() => b.do('edit', { id: d.id, amount: 5, note: 'س' }), no);
+  b.do('edit', { id: d.id, note: 'بيان' });
+  b.do('cancel', { id: c.id });
+  b.do('cancel', { id: st.id });
+  assert.deepEqual([b.left(), b.cash('f1')], [EGP(40500), EGP(100000)]);
+});
+
+test('نفس العلف مايتخصمش مرتين بتصفية تاريخها أقدم', () => {
+  const b = simple(); b.take(40, '2026-12-02');
+  b.do('setEntity', { entityId: 'f9', kind: 'farm', clientId: 'c1', name: 'مزرعة تانية' });
+  b.do('openCycle', { farmId: 'f9', date: '2026-12-01' });
+  const late = b.fish('2026-12-10', { feedDeduct: EGP(35000) });
+  assert.throws(() => b.fish('2026-12-05', { feedDeduct: EGP(40000) }, 'f9'), e => e.code === 'DEDUCT' && e.max === EGP(5000));
+  const early = b.do('settle', { farmId: 'f9', date: '2026-12-05', feedDeduct: EGP(5000) });
+  assert.equal(b.left(), 0);
+  const d = b.s.live.find(r => r.settlementId === early.id);
+  assert.throws(() => b.do('edit', { id: d.id, amount: EGP(5001) }), e => e.code === 'DEDUCT' && e.max === EGP(5000));
+  b.take(20, '2026-12-12'); // جديد بعد الخصمين: مابيفتحش مجال للقديم
+  assert.throws(() => b.do('edit', { id: d.id, amount: EGP(5001) }), code('DEDUCT'));
+  assert.ok(late);
+});
+
+test('قفل بتاريخ قبل خصم أو دفع أو مرتجع بيترفض لو هيسيب الجديد بالسالب', () => {
+  const later = [b => b.fish('2026-12-10', { feedDeduct: EGP(40000) }), b => b.do('feedCollect', { clientId: 'c1', amount: 5, date: '2026-12-10' }), (b, s) => b.do('feedReturn', { saleId: s.id, kg: 5, date: '2026-12-10' })];
+  for (const move of later) {
+    const b = simple(), s = b.take(40, '2026-12-02'); move(b, s);
+    assert.throws(() => b.do('closeFeedCycle', { clientId: 'c1', date: '2026-12-05', amount: EGP(40000) }), e => e.code === 'FEED_LATER' && e.date === '2026-12-10');
+    b.do('closeFeedCycle', { clientId: 'c1', date: '2026-12-10', amount: b.left() });
+    assert.equal(b.left(), 0);
+  }
+  const b = simple(); b.take(40, '2026-12-02'); b.take(5, '2026-12-08'); b.do('feedCollect', { clientId: 'c1', amount: EGP(5000), date: '2026-12-10' });
+  b.do('closeFeedCycle', { clientId: 'c1', date: '2026-12-05', amount: EGP(40000) }); // الدفع بعده على علف بعده
+  assert.equal(b.left(), 0);
+});
+
+test('سعر المرتجع ماشي مع توزيعته لحد ما يتغيّر باليد', () => {
+  const { b, sell } = example(), d = sell(), r = b.do('feedReturn', { saleId: d.id, kg: T(1), price: EGP(15500), date: '2026-12-14' });
+  const e = b.do('edit', { id: d.id, price: EGP(16000) });
+  assert.equal(b.left(), EGP(24500));
+  assert.deepEqual([feedClient(b.s, 'c1').rows[1].price, feedNet(b.s).returns, feedNet(b.s).distribution], [EGP(16000), EGP(16000), EGP(24000)]);
+  const own = b.do('edit', { id: r.id, price: EGP(15000) });
+  b.do('edit', { id: e.id, price: EGP(17000) });
+  assert.equal(b.left(), EGP(42500 + 500 - 15000));
+  b.do('edit', { id: own.id, price: EGP(17000) }); // رجع لسعر التوزيعة، فبقى ماشي معاها تاني
+  b.do('edit', { id: b.s.feed.sources && feedClient(b.s, 'c1').rows[0].id, price: EGP(16000) });
+  assert.equal(b.left(), EGP(24500));
+});
+
+test('تصحيح سعر توزيعة مقفولة: مرتجعها اللي معاها جوه الفرق، واللي في الجديدة سعره ثابت', () => {
+  const b = simple(), d = b.take(10, '2026-12-02'); b.do('feedReturn', { saleId: d.id, kg: T(1), date: '2026-12-03' });
+  b.do('closeFeedCycle', { clientId: 'c1', date: '2026-12-05', amount: EGP(9000) });
+  b.do('feedReturn', { saleId: d.id, kg: T(2), date: '2026-12-08' });
+  assert.equal(b.left(), -EGP(2000));
+  assert.throws(() => b.do('edit', { id: d.id, price: EGP(1100), note: 'س' }), e => e.closedDelta === EGP(900));
+  b.do('edit', { id: d.id, price: EGP(1100), note: 'سعر غلط' }, { acceptClosed: EGP(900) });
+  assert.deepEqual([b.left(), feedClient(b.s, 'c1').cycles[0].left], [-EGP(2000), EGP(9900)]);
+});
+
+test('مرتجع سعره مكتوب باليد مابيدخلش فرق تصحيح توزيعته المقفولة', () => {
+  const b = simple(), d = b.take(10, '2026-12-02'); b.do('feedReturn', { saleId: d.id, kg: T(1), price: EGP(900), date: '2026-12-03' });
+  b.do('closeFeedCycle', { clientId: 'c1', date: '2026-12-05', amount: EGP(9100) });
+  assert.throws(() => b.do('edit', { id: d.id, price: EGP(1100) }), e => e.closedDelta === EGP(1000));
 });

@@ -15,7 +15,7 @@
 | `payFeedSupplier` · `openFeed` | `supplierId` `amount` |
 | `feedBatch` | `feedTypeId` `makerId؟` `kg؟` اللي طلع `salePrice؟` `parts: [{ line, kg }]` أو `{ line, amount }` لخدمة، أو `{ line }` = الباقي كله |
 | `feedSale` | `clientId` `source` `kg` `price؟` من المصدر · `driverId؟` `routeId؟` `freight؟` من المشوار |
-| `feedReturn` | `saleId` `kg` `price؟` سعر بيعه |
+| `feedReturn` | `saleId` `kg` `price؟`. من غيره، أو لو هو سعر التوزيعة، بيفضل ماشي معاها |
 | `feedClear` | `source` `kg؟` كل الفاضل |
 | `feedOrder` | `clientId` `feedTypeId` `kg` (الكمية كلها، مش الباقي) |
 | `feedCollect` | `clientId` `amount`، دفع علف مباشرة |
@@ -27,7 +27,7 @@
 **توزيعة من كذا مصدر:** كذا `feedSale` في حفظة واحدة (`run([...])` أو `plan`)، والسواق والنقل على الأول بس.
 
 **أكواد محتاجة رد:** `CONFIRM` ومعاها `amount` في قفل الدورة (اعرضه وابعته) · `CONFIRM` ومعاها `closedDelta` في تعديل جوه دورة مقفولة (ابعت `opts.acceptClosed` بنفس الرقم، ومعاه `note` السبب).
-**أكواد رفض:** `USED` متاخد منه و`ids` مين · `PARTS` بند التشغيلة · `SOURCE` · `RETURN` · `DEDUCT` و`max` · `FEED_CLOSED` و`until`.
+**أكواد رفض:** `USED` متاخد منه و`ids` مين · `PARTS` بند التشغيلة · `SOURCE` · `RETURN` · `DEDUCT` و`max` · `FEED_CLOSED` و`until` (ومعاه `closeId` لو لازم القفل يتلغي الأول، زي إلغاء تصفية سمك خصمها جوه المقفول) · `FEED_LATER` و`date` أقرب تاريخ يمشي مع خصم أو دفع بعده.
 
 ## القراءة
 `state.feed` جاهز مع كل حفظة:
