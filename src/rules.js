@@ -2,20 +2,23 @@
 import { fail } from './errors.js';
 import { isDate } from './dates.js';
 import { commissionOf, farmCharge, ROUND_TO } from './money.js';
+import { rootOf } from './ref.js';
+import { FEED_SHAPES, FEED_EXTRA, checkFeedVoid, feedLinks, isParts, OFFICE } from './feed-rules.js';
+export { rootOf, OFFICE };
 
 export const WH = 'WH';
 const EXT_FROM = ['#PURCHASE', '#REPLACE', '#EXT'];
 const EXT_TO = ['#RECYCLE', '#REPLACE', '#LOSS', '#EXT'];
 const WAREHOUSE_ONLY = ['#PURCHASE', '#RECYCLE', '#REPLACE'];
-const KINDS = ['client', 'farm', 'merchant', 'driver', 'factory', 'route', 'feed_supplier'];
+const KINDS = ['client', 'farm', 'merchant', 'driver', 'factory', 'route', 'feed_supplier', 'feed_type'];
 
 const COMMON = { id: 'text', opId: 'text', type: 'text', date: 'date', createdAt: 'text', note: 'text?', replaces: 'text?', root: 'text?', seq: 'any?', prevHash: 'any?', hash: 'any?' };
 
 const SHAPES = {
-  entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', farmPrice: 'zero?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
+  entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', farmPrice: 'zero?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', maker: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
   company: { name: 'text?', phone: 'any?', logo: 'any?' },
   cycle_open: { farmId: 'farm' },
-  settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?', num: 'ratio?', den: 'ratio?', boxCounts: 'counts?', iceCounts: 'counts?', farmItems: 'names?', companyItems: 'names?', discountReasons: 'names?', plus: 'names?' },
+  settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?', num: 'ratio?', den: 'ratio?', boxCounts: 'counts?', iceCounts: 'counts?', farmItems: 'names?', companyItems: 'names?', discountReasons: 'names?', plus: 'names?', feedOverPct: 'ratio?', feedInSettle: 'bool?', feedItems: 'names?', feedOfficeItems: 'names?' },
   sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', amount: 'zero', lateTo: 'text?' },
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
@@ -49,21 +52,22 @@ const SHAPES = {
   report_shape: { report: 'text', shape: 'shape' },
   period_lock: { until: 'any' },
   season: { name: 'text' },
+  ...FEED_SHAPES,
   void: { voidOf: 'text' },
   undo: { undoOf: 'text' },
 };
-const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'settlement_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'void', 'undo'];
+const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'settlement_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'feed_close', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'void', 'undo'];
 const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'report_shape', 'period_lock', 'season', 'void', 'undo'];
 const LOCK_FREE = ['entity', 'company', 'settings', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'undo'];
 
 /* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
-export const rootOf = r => r.root || r.id;
 export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), company: {}, settings: {}, shapes: new Map(), lastId: null, lockedUntil: '', undone: new Set(), lastOp: null });
 
 const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'];
 // بداية الإعدادات. النسبة الفاضية معناها ٤ على ٩٦، و plus الفاضية معناها ترتيب الشاشة
 const DEFAULTS = { driverDay: 4, iceDay: 5, lateDays: 7, backupWarn: 10, backupAuto: 20, num: 4, den: 96, boxCounts: [70, 84, 60], iceCounts: [60, 70, 90],
-  farmItems: ['عمال', 'نثريات'], companyItems: ['إيجار', 'مرتبات', 'كهربا', 'بنزين', 'أخرى'], discountReasons: ['سماح', 'خصم بضاعة', 'فرق حساب'], plus: [] };
+  farmItems: ['عمال', 'نثريات'], companyItems: ['إيجار', 'مرتبات', 'كهربا', 'بنزين', 'أخرى'], discountReasons: ['سماح', 'خصم بضاعة', 'فرق حساب'], plus: [],
+  feedOverPct: 2, feedInSettle: false, feedItems: ['دُرة', 'صويا', 'شكاير', 'أجرة تصنيع'], feedOfficeItems: ['نقل مكونات', 'مواصلات', 'مصاريف شخصية'] };
 const SETTINGS = Object.keys(DEFAULTS);
 // كل حقل بآخر قيمة ليه في ترتيب السجل، مش بالساعة لأنها ممكن تكون غلط. وتغيير التليفون مايكررش اللوجو
 function latest(into, keys, r) { for (const k of keys) if (r[k] !== undefined) into[k] = r[k]; }
@@ -72,7 +76,7 @@ const SHAPE_MAX = 50000;
 const LOGO_MAX = 300000; // حروف، يعني حوالي ٢٢٠ كيلو. الشاشة تصغّر الصورة قبل ما تبعتها
 export const companyOf = x => Object.fromEntries(COMPANY.map(k => [k, x.company[k] ?? '']));
 
-const openingKey = r => r.type === 'opening_cash' ? 'cash:' + r.entityId : r.type === 'opening_box' ? 'box:' + r.loc : null;
+const openingKey = r => r.type === 'opening_cash' ? 'cash:' + r.entityId : r.type === 'opening_box' ? 'box:' + r.loc : r.type === 'opening_feed' ? 'feed:' + r.supplierId : null;
 
 export const dayKey = r => r.date + '|' + r.farmId;
 
@@ -162,6 +166,7 @@ const CHECK = {
   counts: v => (Array.isArray(v) && v.length <= 100 && new Set(v).size === v.length && v.every(n => isInt(n) && n > 0)) || 'قايمة أعداد غلط',
   // شكل ورقة: كائن من الشاشة، والمحرك بيحفظه ومابيفسّروش
   shape: v => (v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= SHAPE_MAX) || 'شكل الورقة غلط أو كبير',
+  parts: isParts,
   list: v => (Array.isArray(v) && v.length > 0 && new Set(v).size === v.length) || 'قائمة فاضية أو متكررة',
 };
 
@@ -185,6 +190,7 @@ function checkShape(x, r, lax) {
     const kind = spec.replace('?', '');
     if (r[k] === undefined) { if (kind === spec && kind !== 'any') fail('FIELD', `ناقص: ${k}`); continue; }
     if (KINDS.includes(kind)) entity(x, r[k], kind, k, lax || (was && was[k] === r[k])); // تعديل حركة قديمة على جهة اتحذفت بعدها
+    else if (kind === 'supplier') { if (r[k] !== OFFICE) entity(x, r[k], 'feed_supplier', k, lax || (was && was[k] === r[k])); }
     else if (kind === 'loc') location(x, r[k], k, lax);
     else { const ok = CHECK[kind](r[k]); if (ok !== true) fail('FIELD', `${k}: ${ok}`); }
   }
@@ -213,9 +219,10 @@ function onLast(x, r) { if (r.lastId !== x.lastId) fail('STALE', 'السجل ا�
 const needNote = r => { if (!r.note || !r.note.trim()) fail('NOTE', 'لازم بيان'); };
 
 const EXTRA = {
+  ...FEED_EXTRA,
   entity(x, r) {
     if (!KINDS.includes(r.kind)) fail('PARTY', 'نوع جهة مش معروف');
-    if (r.entityId === WH || r.entityId.startsWith('#')) fail('PARTY', 'رقم جهة محجوز');
+    if (r.entityId === WH || r.entityId === OFFICE || r.entityId.startsWith('#')) fail('PARTY', 'رقم جهة محجوز');
     if (r.kind !== 'factory' && (r.price || r.farmPrice !== undefined)) fail('FIELD', 'سعر الشراء وسعر العميل لبيانات المصنع بس');
     if (r.kind === 'route') {
       if (r.business !== 'fish' && r.business !== 'feed') fail('FIELD', 'المشوار سمك ولا علف؟');
@@ -225,6 +232,7 @@ const EXTRA = {
     if (r.kind === 'farm') checkFarm(x, r, old);
     else if (r.clientId) fail('PARTY', 'العميل بيتحدد للمزرعة بس');
     if (r.isDefault !== undefined && r.kind !== 'farm' && r.kind !== 'route') fail('FIELD', 'الافتراضي للمزرعة ونوع المشوار بس');
+    if (r.maker !== undefined && r.kind !== 'feed_supplier') fail('FIELD', 'المصنّع من موردين العلف بس');
     if (old && old.kind !== r.kind) fail('PARTY', 'نوع الجهة مايتغيّرش');
   },
   company(x, r) {
@@ -313,7 +321,8 @@ const EXTRA = {
   opening_cash(x, r) {
     const { kind } = entity(x, r.entityId, null, 'entityId');
     if (kind === 'route') fail('PARTY', 'المشوار مالوش رصيد');
-    if (kind === 'feed_supplier') fail('PARTY', 'مورد العلف مالوش رصيد لسه');
+    if (kind === 'feed_supplier') fail('PARTY', 'مورد العلف رصيد بدايته في العلف');
+    if (kind === 'feed_type') fail('PARTY', 'نوع العلف مالوش رصيد');
     if (kind === 'client') fail('PARTY', 'العميل مالوش رصيد لوحده، الرصيد على مزرعته');
     if (r.recent && kind !== 'merchant') fail('PARTY', 'جزء آخر الأيام للمبيع بس');
     if (r.recent > Math.max(0, r.amount)) fail('FIELD', 'جزء آخر الأيام أكبر من الرصيد نفسه');
@@ -374,6 +383,7 @@ export function settledNow(x, st) {
   return { total: sum(saleRoots(x, st), c => c.amount), costTotal: sum(costRoots(x, st), farmCharge) };
 }
 function checkVoid(x, t) {
+  checkFeedVoid(x, t);
   if (t.type === 'cycle_open') {
     if (x.cycles.get(t.farmId) !== rootOf(t)) fail('CYCLE', 'دي دورة متصفّية');
     if (openSales(x, t.farmId).length) fail('CYCLE', 'الدورة فيها بيع. تتقفل بالتصفية');
@@ -444,7 +454,7 @@ export function checkIntegrity(ledger) {
     if (r.replaces) { const t = alive(r.replaces); if (t.type !== r.type || r.root !== rootOf(t)) bad(); } else if (r.root) bad();
     if (r.voidOf) alive(r.voidOf);
     for (const id of [r.settlementId, r.replaces ? undefined : r.lateTo]) if (id && alive(id).type !== 'settlement') bad();
-    for (const root of [r.cycleId, r.saleRoot, r.costRoot, r.fix, ...(r.sales || []), ...(r.costs || [])]) if (root && !x.order.has(root)) bad(); // ممكن تكون اتلغت بعد التصفية
+    for (const root of [r.cycleId, r.saleRoot, r.costRoot, r.fix, ...(r.sales || []), ...(r.costs || []), ...feedLinks(r)]) if (root && !x.order.has(root)) bad(); // ممكن تكون اتلغت بعد التصفية
     if (r.items && !r.items.every(id => x.recs.has(id))) bad();
     if (r.clientId && !x.entities.has(r.clientId)) bad();
     indexAdd(x, r);

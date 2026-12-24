@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "test:browser": "node --test test/browser/*.test.js",
-    "farm": "node tools/farm.js"
+    "farm": "node tools/farm.js",
+    "feed": "node tools/feed.js"
   }
 }

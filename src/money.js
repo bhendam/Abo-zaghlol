@@ -1,6 +1,12 @@
 // كل المبالغ قروش صحيحة.
 export const ROUND_TO = 5000; // لأقرب ٥٠ جنيه، والنص بالظبط يطلع لفوق
 
+// جزء من مبلغ بنسبة part على whole، لأقرب قرش. BigInt لأن الضرب ممكن يعدّي الأعداد الدقيقة
+export function shareOf(amount, part, whole) {
+  const n = BigInt(amount) * BigInt(part) * 2n, d = BigInt(whole);
+  return Number((n + d) / (2n * d));
+}
+
 // النسبة بسط ÷ مقام (٤/٩٦)، وتقبل لحد رقمين عشريين.
 export function commissionOf(total, num, den, round = ROUND_TO) {
   const n = Math.round(num * 100), d = Math.round(den * 100);

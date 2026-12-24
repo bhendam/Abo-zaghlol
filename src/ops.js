@@ -3,25 +3,19 @@ import { fail } from './errors.js';
 import { rootOf, defaultFarmIn, editTarget, voidTarget, checkNext, inCycleOf, WH } from './rules.js';
 import { commissionTarget, farmCharge, outsidePart, ROUND_TO } from './money.js';
 import { statement, accountStatement } from './derive.js';
+import { isFeed } from './ref.js';
 import { tripSuggestions } from './trips.js';
 import { pendingCosts, expenseDays, unsortedBoxes } from './alerts.js';
 import { settleSuggestion } from './settle.js';
+import { maker, filled } from './make.js';
+import { askClosed, billMoves, cancelFeed, deductRec, feedBusy } from './feed-ops.js';
+export * from './feed-ops.js';
 
-function maker(ctx) {
-  const opId = ctx.newId();
-  return (type, fields) => {
-    const r = { id: ctx.newId(), opId, type, date: ctx.today, createdAt: ctx.now };
-    for (const [k, v] of Object.entries(fields)) if (v !== undefined && v !== null && v !== '') r[k] = v;
-    return r;
-  };
-}
 const simple = (type, defaults = () => ({}), farmRule) => (state, input, ctx) => {
   const i = withFarm(state, input, farmRule);
   return [maker(ctx)(type, { ...defaults(i), ...i })];
 };
 // النموذج ممكن يبعت العميل بس، فتتاخد مزرعته الافتراضية. اللي بيتسجّل في الحركة هو المزرعة
-// والخانة الفاضية كأنها ماتبعتتش، فبيعة سعرها فاضي بتبقى مسودة
-const filled = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== ''));
 const farmsOf = (state, clientId) => [...state.idx.entities.values()].filter(e => e.kind === 'farm' && e.clientId === clientId && !e.deleted && !e.archived);
 const chooseFarm = farms => fail('CHOOSE_FARM', 'العميل ليه كذا مزرعة، اختار واحدة', { farms: farms.map(f => f.entityId) });
 /* active: للبيع والتصفية والمصاريف، المزرعة اللي دورتها مفتوحة قبل الافتراضية */
@@ -185,13 +179,13 @@ export function setCompany(state, input, ctx) {
 
 export const setSettings = simple('settings');
 
-const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'price', 'farmPrice', 'business', 'fare', 'farmFare', 'isDefault', 'num', 'den', 'archived', 'deleted'];
+const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'price', 'farmPrice', 'business', 'fare', 'farmFare', 'isDefault', 'maker', 'num', 'den', 'archived', 'deleted'];
 // ومعاها رصيد البداية لو اتكتب. رصيد العميل الجديد بينزل على مزرعته الافتراضية
 export function setEntity(state, { openingCash, openingRecent, openingBoxes, ...input }, ctx) {
   const recs = entityRecs(state, input, ctx), make = maker(ctx), id = (recs[0].kind === 'client' && recs[1] ? recs[1] : recs[0]).entityId;
   const open = (type, fields) => ({ ...make(type, { date: input.date, ...fields }), opId: recs[0].opId });
   if (openingRecent && !openingCash) fail('FIELD', 'اكتب الرصيد الأول، وبعده منه كام من آخر الأيام');
-  if (openingCash !== undefined) recs.push(open('opening_cash', { entityId: id, amount: openingCash, recent: openingRecent }));
+  if (openingCash !== undefined) recs.push(recs[0].kind === 'feed_supplier' ? open('opening_feed', { supplierId: id, amount: openingCash }) : open('opening_cash', { entityId: id, amount: openingCash, recent: openingRecent }));
   if (openingBoxes !== undefined) recs.push(open('opening_box', { loc: id, intact: openingBoxes }));
   return recs;
 }
@@ -208,7 +202,8 @@ function entityRecs(state, { farmId, farmName, ...input }, ctx) {
   return [rec, ...others.map(e => make('entity', { entityId: e.entityId, ...Object.fromEntries(ENTITY_FIELDS.map(k => [k, e[k]])), isDefault: false }))];
 }
 function mustBeEmpty(state, e) {
-  const id = e.entityId;
+  const id = e.entityId, feed = feedBusy(state, id);
+  if (feed) fail('BALANCE', `${e.name}: ${feed}`);
   if (state.cash.get(id)) fail('BALANCE', `${e.name}: عليها رصيد، أرشفها بدل الحذف`);
   if (state.boxes.get(id)?.intact) fail('BALANCE', `${e.name}: معاها بكش، أرشفها بدل الحذف`);
   if (pendingCosts(state, { farmId: id }).ice.length && e.kind === 'farm') fail('BALANCE', `${e.name}: عليها تلج لسه ماتأكدش`);
@@ -227,7 +222,7 @@ export function removeEntity(state, { entityId }, ctx) {
 
 const NO_REASON = 'تعديل عمولة';
 export function settle(state, raw, ctx, { acceptPending } = {}) {
-  const { costTotal, costReason, ...input } = withFarm(state, raw, { active: true }), date = input.date || ctx.today, cycle = state.cycles.get(input.farmId);
+  const { costTotal, costReason, feedDeduct, ...input } = withFarm(state, raw, { active: true }), date = input.date || ctx.today, cycle = state.cycles.get(input.farmId);
   const open = cycle?.sales || [], later = open.filter(s => s.date > date);
   if (later.length) fail('LATER_SALES', `التصفية بتقفل الدورة، وفيه ${later.length} بيعة بعد تاريخها`, { ids: later.map(s => s.id), last: open.at(-1).date });
   if (!open.length) fail('SETTLE', 'مافيش بيعات للتصفية');
@@ -242,8 +237,9 @@ export function settle(state, raw, ctx, { acceptPending } = {}) {
   const g = settleSuggestion(state, { ...input, date }), make = maker(ctx);
   const fix = costFix(g, costTotal, { farmId: input.farmId, date, note: costReason }, make);
   const changed = input.commission !== undefined && input.commission !== g.commission;
-  return [...fix, make('settlement', { num: g.num, den: g.den, round: ROUND_TO, commission: g.commission, ...input, reason: input.reason?.trim() || (changed ? NO_REASON : undefined), fix: fix[0]?.id, cycleId: rootOf(cycle.open), sales: open.map(rootOf), total: g.total,
-    costs: [...g.costs, ...fix].map(rootOf), costTotal: g.costTotal + fix.reduce((t, c) => t + farmCharge(c), 0), autoCommission: g.commission })];
+  const st = make('settlement', { num: g.num, den: g.den, round: ROUND_TO, commission: g.commission, ...input, reason: input.reason?.trim() || (changed ? NO_REASON : undefined), fix: fix[0]?.id, cycleId: rootOf(cycle.open), sales: open.map(rootOf), total: g.total,
+    costs: [...g.costs, ...fix].map(rootOf), costTotal: g.costTotal + fix.reduce((t, c) => t + farmCharge(c), 0), autoCommission: g.commission });
+  return [...fix, st, ...(feedDeduct ? [deductRec(make, st, feedDeduct)] : [])];
 }
 /* المستخدم غيّر مجموع المصاريف: الفرق بيتسجّل بند باسمه، فالمجموع يفضل مساوي لبنوده. من غير سبب اسمه «فرق مصاريف».
    زيادة = مصروف كان منسي · نقصان = تنازل للمزرعة على حساب الشركة */
@@ -298,13 +294,14 @@ export function reconfirm(state, { id, note }, ctx, { acceptClose } = {}) {
 
 // مسح السعر أو العدد = صفر. أي خانة تانية تتمسح بتتشال من الحركة
 const ZERO_IF_BLANK = { sale: ['amount', 'boxes'], box: ['intact', 'damaged'], box_swap: ['intact'] };
-export function edit(state, { id, ...patch }, ctx, { acceptNetDelta, openCycle } = {}) {
+export function edit(state, { id, ...patch }, ctx, { acceptNetDelta, openCycle, acceptClosed } = {}) {
   const st = state.idx.recs.get(id);
   if (st?.type === 'settlement' && Object.keys(patch).join() === 'reason') return [maker(ctx)('settlement_reason', { date: st.date, settlementId: id, farmId: st.farmId, reason: patch.reason?.trim() || NO_REASON })];
   const old = editTarget(state.idx, id), make = maker(ctx);
   const { seq, hash, prevHash, id: _, opId, createdAt, ...body } = old;
   for (const k of ZERO_IF_BLANK[old.type] || []) if (k in patch) patch[k] = patch[k] || 0;
   const rec = make(old.type, { ...body, ...patch, replaces: old.id, root: rootOf(old) });
+  if (isFeed(old)) { askClosed(state, old, rec, patch.note, acceptClosed); return [rec, ...billMoves(state, old, rec, make)]; }
   if (old.type === 'sale' && !state.idx.covered.has(rootOf(old))) return withCycle(state, rec, ctx, { openCycle });
   // تلج اتأكد، أو مصروف مفتوح اتنقل ليوم أو مزرعة أو سواق تطليعته متصفّية
   const moved = farmCharge(old) === undefined || ['date', 'farmId', 'driverId'].some(k => rec[k] !== old[k]);
@@ -317,8 +314,9 @@ export function edit(state, { id, ...patch }, ctx, { acceptNetDelta, openCycle }
 // opId: العملية اللي الشاشة عرضتها، فضغطتين مايتراجعوش عن عمليتين. الأخيرة دلوقتي: state.idx.lastOp
 export const undo = (state, { opId }, ctx) => [maker(ctx)('undo', { undoOf: opId })];
 
-export function cancel(state, { id, note }, ctx, { acceptNetDelta } = {}) {
+export function cancel(state, { id, note }, ctx, { acceptNetDelta, acceptClosed } = {}) {
   const old = voidTarget(state.idx, id), make = maker(ctx);
+  if (isFeed(old)) { askClosed(state, old, null, note, acceptClosed); return cancelFeed(state, old, note, make); }
   const rec = make('void', { voidOf: id, note });
   // فرق المصاريف اتعمل مع التصفية، فبيتلغي معاها
   const fix = old.type === 'settlement' && old.fix && state.idx.current.get(old.fix);
