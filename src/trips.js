@@ -60,3 +60,13 @@ export function tripWarnings(state) {
   const loads = new Set(state.live.filter(r => r.type === 'sale' && r.driverId).map(keyOf));
   return state.live.filter(r => r.type === 'trip' && r.suggested && !loads.has(keyOf(r)));
 }
+
+// اقتراح التلج في التطليع: آخر مصنع للمزرعة وسعرينه. العدد يكتبه المستخدم، و recorded اللي اتسجّل للمزرعة في اليوم ده
+export function iceSuggestion(state, farmId, date) {
+  const usable = [...state.idx.entities.values()].filter(e => e.kind === 'factory' && !e.deleted && !e.archived);
+  const past = state.live.filter(r => r.type === 'ice' && usable.some(e => e.entityId === r.factoryId));
+  const last = past.findLast(r => r.farmId === farmId) || past.at(-1);
+  const f = last ? state.idx.entities.get(last.factoryId) : usable.length === 1 ? usable[0] : undefined;
+  const recorded = state.live.reduce((t, r) => r.type === 'ice' && r.farmId === farmId && r.date === date ? t + r.qty : t, 0);
+  return { factoryId: f?.entityId, supplierPrice: f?.price, farmPrice: f?.farmPrice ?? f?.price, recorded };
+}

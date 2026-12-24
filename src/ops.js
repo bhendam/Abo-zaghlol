@@ -32,7 +32,6 @@ export const payFarm = simple('farm_payment');
 export const advance = simple('driver_advance');
 export const payDriver = simple('driver_payment');
 export const payFactory = simple('factory_payment');
-export const ice = simple('ice', i => ({ farmPrice: i.supplierPrice }));
 export const expense = simple('expense');
 export const box = simple('box', () => ({ intact: 0, damaged: 0 }));
 export const fixBoxes = simple('box_fix');
@@ -42,6 +41,14 @@ export const openCash = simple('opening_cash');
 export const openBox = simple('opening_box');
 export const newSeason = simple('season');
 export const lockPeriod = (state, { until }, ctx) => [{ ...maker(ctx)('period_lock', {}), until }];
+
+// السعرين بييجوا من بيانات المصنع ويتنسخوا جوه الحركة، فتغييرهم بعدين مابيلمسش القديم
+export function ice(state, raw, ctx) {
+  const input = withFarm(state, raw), factory = state.idx.entities.get(input.factoryId);
+  const supplierPrice = input.supplierPrice ?? factory?.price;
+  if (factory && !supplierPrice) fail('FIELD', 'اكتب سعر التلج');
+  return [maker(ctx)('ice', { ...input, supplierPrice, farmPrice: input.farmPrice ?? factory?.farmPrice ?? supplierPrice })];
+}
 
 // السعر بيتنسخ من نوع المشوار جوه الرحلة، فتغيير الإعدادات مابيلمسش القديم
 export function trip(state, raw, ctx) {
@@ -65,7 +72,7 @@ export function dismissTrip(state, input, ctx) {
   return [maker(ctx)('trip_dismiss', { ...input, date: s.date })];
 }
 
-const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'price', 'business', 'fare', 'farmFare', 'isDefault', 'num', 'den', 'archived', 'deleted'];
+const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'price', 'farmPrice', 'business', 'fare', 'farmFare', 'isDefault', 'num', 'den', 'archived', 'deleted'];
 export function setEntity(state, { farmId, farmName, ...input }, ctx) {
   const isNew = !state.idx.entities.has(input.entityId);
   if ((farmId || farmName) && !(isNew && input.kind === 'client')) fail('FIELD', 'المزرعة الافتراضية بتتكتب مع عميل جديد بس');

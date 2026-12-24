@@ -12,7 +12,7 @@ const KINDS = ['client', 'farm', 'merchant', 'driver', 'factory', 'route'];
 const COMMON = { id: 'text', opId: 'text', type: 'text', date: 'date', createdAt: 'text', note: 'text?', replaces: 'text?', root: 'text?', seq: 'any?', prevHash: 'any?', hash: 'any?' };
 
 const SHAPES = {
-  entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
+  entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', farmPrice: 'zero?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
   sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', amount: 'zero' },
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
@@ -139,6 +139,7 @@ const EXTRA = {
   entity(x, r) {
     if (!KINDS.includes(r.kind)) fail('PARTY', 'نوع جهة مش معروف');
     if (r.entityId === WH || r.entityId.startsWith('#')) fail('PARTY', 'رقم جهة محجوز');
+    if (r.kind !== 'factory' && (r.price || r.farmPrice !== undefined)) fail('FIELD', 'سعر الشراء وسعر العميل لبيانات المصنع بس');
     if (r.kind === 'route') {
       if (r.business !== 'fish' && r.business !== 'feed') fail('FIELD', 'المشوار سمك ولا علف؟');
       if (!r.fare && !r.deleted) fail('FIELD', 'المشوار محتاج سعر');
