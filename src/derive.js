@@ -26,7 +26,7 @@ export const moneyEffects = r => MONEY[r.type]?.(r) || [];
 
 /* أثر كل حركة على البكش: [المكان، سليم، تالف]. المجموع دايماً صفر. */
 const UNSORTED = '#UNSORTED';
-function boxEffects(r) {
+export function boxEffects(r) {
   switch (r.type) {
     case 'sale': return r.boxes ? [[r.farmId, -r.boxes, 0], [r.merchantId, r.boxes, 0]] : [];
     case 'box': {

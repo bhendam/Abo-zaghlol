@@ -1,7 +1,9 @@
 // اللي مستني المستخدم: تلج ورحلات ماتأكدوش، وأيام مصاريفها محتاجة تأكيد. محسوب كل مرة ومابيحرّكش رصيد.
 import { farmCharge } from './money.js';
-import { dayKey } from './rules.js';
-import { tripSuggestions } from './trips.js';
+import { dayKey, WH } from './rules.js';
+import { tripSuggestions, tripWarnings } from './trips.js';
+import { listOf, moneyEffects, boxEffects } from './derive.js';
+import { daysBetween } from './dates.js';
 
 /* المصنع ليه فلوس التلج من ساعة التسجيل، والمزرعة لسه ماتحمّلتش بيه.
    amount: اللي هينزل على المزرعة لو كله اتأكد، عشان رصيدها مايتقريش أكبر من الحقيقة قبل الدفع */
@@ -38,3 +40,50 @@ export const unsortedBoxes = state => state.live.filter(r => r.type === 'box' &&
 // بيعات مستنية سعر. المسودة هي نفس حركة البيع وبكشها جواها، ومالهاش حركة تانية
 export const drafts = (state, { farmId, merchantId } = {}) =>
   state.live.filter(r => r.type === 'sale' && !r.amount && (!farmId || r.farmId === farmId) && (!merchantId || r.merchantId === merchantId));
+
+// أقدم فلوس لسه على المبيع: التحصيل والخصم بيقفلوا الأقدم الأول
+function oldestDebt(state, id) {
+  const debts = [];
+  let paid = 0;
+  for (const r of state.live) for (const [acct, amt] of moneyEffects(r)) if (acct === id) { if (amt > 0) debts.push([r.date, amt]); else paid -= amt; }
+  for (const [date, amt] of debts) { if (paid < amt) return { date, amount: amt - paid }; paid -= amt; }
+}
+
+const LATE_DAYS = 14, CYCLE_DAYS = 21; // حدود القديم: بكش راكد أسبوعين، ودورة ٣ أسابيع
+/* قايمتين منفصلتين، كل واحدة بعددها وتفاصيلها، ومافيش فيهم حاجة بتمنع حفظ:
+   know للعلم: سالب ومتأخر ونسخة · confirm محتاج من المستخدم فعل */
+export function alerts(state, { today, backup }) {
+  const know = [], confirm = [];
+  const old = (date, limit) => daysBetween(date, today) > limit;
+
+  if (backup?.due) know.push({ kind: 'backup', since: backup.since, at: backup.at });
+  const merchants = listOf(state, 'merchant', { archived: true }), holders = [...merchants, ...listOf(state, 'farm', { archived: true })];
+  for (const { entityId: id } of merchants) {
+    const amount = state.cash.get(id) || 0;
+    if (amount < 0) know.push({ kind: 'negative_cash', id, amount, drafts: drafts(state, { merchantId: id }).length });
+    const d = amount > 0 && oldestDebt(state, id);
+    if (d && old(d.date, LATE_DAYS)) know.push({ kind: 'late_payment', id, since: d.date, days: daysBetween(d.date, today), amount: d.amount });
+  }
+  const lastMove = new Map();
+  for (const r of state.live) for (const [loc] of boxEffects(r)) lastMove.set(loc, r.date);
+  for (const id of [WH, ...holders.map(e => e.entityId)]) {
+    const b = state.boxes.get(id);
+    if (!b) continue;
+    if (b.intact < 0 || b.damaged < 0) know.push({ kind: 'negative_boxes', id, ...b });
+    else if (id !== WH && b.intact > 0 && lastMove.has(id) && old(lastMove.get(id), LATE_DAYS)) know.push({ kind: 'idle_boxes', id, intact: b.intact, since: lastMove.get(id), days: daysBetween(lastMove.get(id), today) });
+  }
+  for (const [id, c] of state.cycles) if (c.sales.length && old(c.sales[0].date, CYCLE_DAYS)) know.push({ kind: 'old_cycle', id, since: c.sales[0].date, days: daysBetween(c.sales[0].date, today) });
+  for (const [id, count] of state.driverDamage) if (count > 0) know.push({ kind: 'driver_damage', id, count });
+
+  const wait = pendingCosts(state);
+  for (const s of state.settlements) if (s.pending) confirm.push({ kind: 'settlement', id: s.id, farmId: s.farmId, date: s.date, ...s.pending });
+  for (const r of drafts(state)) confirm.push({ kind: 'draft', id: r.id, date: r.date, farmId: r.farmId, merchantId: r.merchantId, boxes: r.boxes });
+  for (const s of wait.trips) confirm.push({ kind: 'trip', date: s.date, farmId: s.farmId, driverId: s.driverId, supplierFare: s.supplierFare, farmFare: s.farmFare });
+  for (const r of tripWarnings(state)) confirm.push({ kind: 'trip_changed', id: r.id, date: r.date, farmId: r.farmId, driverId: r.driverId });
+  for (const r of wait.ice) confirm.push({ kind: 'ice', id: r.id, date: r.date, farmId: r.farmId, qty: r.qty, farmPrice: r.farmPrice });
+  for (const d of expenseDays(state)) if (d.status === 'changed') confirm.push({ kind: 'day', farmId: d.farmId, date: d.date, total: d.total, confirmedAt: d.confirmedAt });
+  for (const r of unsortedBoxes(state)) confirm.push({ kind: 'unsorted', id: r.id, date: r.date, from: r.from, count: r.unsorted });
+
+  const list = items => ({ count: items.length, items });
+  return { know: list(know), confirm: list(confirm) };
+}
