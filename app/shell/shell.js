@@ -63,7 +63,7 @@ async function show(name, how) {
   theme();
   setTimeout(() => ['reports', 'feed'].forEach(load), 400);
 }
-const theme = () => { let m = ''; try { m = JSON.parse(localStorage.getItem(KEY + 'ui'))?.mode || ''; } catch { /* أول مرة */ } document.documentElement.dataset.m = m; for (const [n, v] of Object.entries(views)) if (n !== 'screens' && v.api) v.api.mode?.(m); };
+const theme = pick => { let m = pick ?? ''; if (pick === undefined) try { m = JSON.parse(localStorage.getItem(KEY + 'ui'))?.mode || ''; } catch { /* أول مرة */ } document.documentElement.dataset.m = m; for (const [n, v] of Object.entries(views)) if (n !== 'screens' && v.api) v.api.mode?.(m); };
 
 /* ---- زرار الرجوع: مدخل واحد في التاريخ بيتجدد. الإطار المفتوح يقفل اللي عنده الأول ---- */
 let armed = false;

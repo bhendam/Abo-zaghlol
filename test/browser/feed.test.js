@@ -42,14 +42,14 @@ test('الألوان المختارة بتوصل للسمك والتقارير �
     for (const f of [a.f, a.rep, a.feed]) assert.equal(lum(await bg(f)) < 380, want === 'dark', f.url() + ' ' + want);
     for (const f of [a.f, a.rep]) assert.match(await f.locator('.mdb').first().getAttribute('aria-label'), label);
   };
-  await all('light', /تلقائي|حسب الهاتف/);
+  await all('light', /تلقائي|حسب الهاتف|زي الموبايل/);
   await a.act('mode'); await a.act('mode'); await all('dark', /غامق/);
   await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await all('dark', /غامق/);
   await a.page.reload(); await a.up(); await a.page.waitForFunction(() => HOST.api('feed') && HOST.api('reports')); await all('dark', /غامق/);
-  await a.f.locator('nav button', { hasText: 'التقارير' }).click(); await a.rep.locator('.mdb').click(); await a.quiet(); await all('light', /تلقائي|حسب الهاتف/);
+  await a.f.locator('nav button', { hasText: 'التقارير' }).click(); await a.rep.locator('.mdb').click(); await a.quiet(); await all('light', /تلقائي|حسب الهاتف|زي الموبايل/);
   assert.equal(await bg(a.feed), light);
   // الموبايل غامق والاختيار فاتح
-  await a.page.emulateMedia({ colorScheme: 'dark' }); await all('dark', /تلقائي|حسب الهاتف/);
+  await a.page.emulateMedia({ colorScheme: 'dark' }); await all('dark', /تلقائي|حسب الهاتف|زي الموبايل/);
   await a.rep.locator('.mdb').click(); await a.quiet(); await all('light', /فاتح/);
   assert.deepEqual(a.errors, []); await a.c.close();
 });

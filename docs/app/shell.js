@@ -11,7 +11,7 @@ import { formal } from './words.js';
 import * as figures from './figures.js';
 import { shareFile, download, pickFile } from './files.js';
 
-const VERSION = '0.1.0', NAME = 'الشادر';
+const VERSION = '0.1.1', NAME = 'الشادر';
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
 const sample = q.has('sample'), DB = sample ? 'daftar2-sample' : 'daftar2', KEY = (sample ? 'shader-sample-' : 'shader-');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -63,7 +63,7 @@ async function show(name, how) {
   theme();
   setTimeout(() => ['reports', 'feed'].forEach(load), 400);
 }
-const theme = () => { let m = ''; try { m = JSON.parse(localStorage.getItem(KEY + 'ui'))?.mode || ''; } catch { /* أول مرة */ } document.documentElement.dataset.m = m; for (const [n, v] of Object.entries(views)) if (n !== 'screens' && v.api) v.api.mode?.(m); };
+const theme = pick => { let m = pick ?? ''; if (pick === undefined) try { m = JSON.parse(localStorage.getItem(KEY + 'ui'))?.mode || ''; } catch { /* أول مرة */ } document.documentElement.dataset.m = m; for (const [n, v] of Object.entries(views)) if (n !== 'screens' && v.api) v.api.mode?.(m); };
 
 /* ---- زرار الرجوع: مدخل واحد في التاريخ بيتجدد. الإطار المفتوح يقفل اللي عنده الأول ---- */
 let armed = false;

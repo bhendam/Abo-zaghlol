@@ -1245,7 +1245,7 @@ lateQ=()=>of('merch').flatMap(e=>{const a=X.ages.get(e.id);return a?.late?[{e,b:
 const take=(l,s)=>{pj=H.project(s,l,{today:today()});db=pj.db;X=pj.X;db.nw=ui.nwx||X.live.some(r=>r.type=='settle')?0:1;base={...db,L:db.L.slice(),E:db.E.map(e=>({...e})),plus:[...db.plus],wk:{...db.wk},bk:{...db.bk},co:{...db.co}};mark=db.L.length};
 const sync=()=>{const w=db.nw,st=H.stepsOf(db,base,{source:pj.source,state:tx?tx.state:H.book.state,newId:uid});if(!st.length)return;tx??=H.book.begin({opId:db.L[base.L.length]?.op,late});tx.add(st);take(tx.ledger,tx.state);if(!acting)queueMicrotask(flush)};
 calc=()=>sync();
-store=()=>{sync();ui={...ui,mode:S.mode};try{localStorage.setItem(UI,JSON.stringify(ui))}catch{}};
+store=()=>{sync();const m=ui.mode;ui={...ui,mode:S.mode};try{localStorage.setItem(UI,JSON.stringify(ui))}catch{}if(m!=S.mode)H.theme(S.mode||"")};
 APP.keep=t=>{if(grab)grab=[t];else if(!busy)localStorage.setItem(FORM,t)};
 const formNow=()=>{grab=[];keepF();const t=grab[0];grab=null;return t};
 const fresh=()=>{tx=null;take(H.book.ledger,H.book.state)};
