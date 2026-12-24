@@ -29,9 +29,27 @@ test('التعديل والإلغاء للحركة كلها', () => {
   assert.deepEqual([wh(b), net(b)], [{ intact: 50, damaged: 20 }, 0]);
 });
 
-test('لازم الطرفين، وغير كده «بكش» العادي', () => {
+test('العدد مش لازم يتساوى: أقل أو أكتر أو مايرجعش خالص، واللي رجع بعدين بيتكتب', () => {
   const b = start();
-  for (const input of [{ damaged: 5 }, { intact: 5 }, { damaged: 0, intact: 5 }, { damaged: 1.5, intact: 5 }]) assert.throws(() => b.do('swapBoxes', input), e => e.code === 'FIELD');
+  const x = b.do('swapBoxes', { damaged: 12 });
+  assert.deepEqual(wh(b), { intact: 50, damaged: 8 });
+  const y = b.do('edit', { id: x.id, intact: 15 });
+  assert.deepEqual(wh(b), { intact: 65, damaged: 8 });
+  b.do('edit', { id: y.id, intact: '' });
+  assert.deepEqual(wh(b), { intact: 50, damaged: 8 });
+  b.do('box', { from: '#REPLACE', to: 'WH', intact: 7, date: '2026-12-20' });
+  assert.deepEqual([wh(b), b.box('#REPLACE')], [{ intact: 57, damaged: 8 }, { intact: -7, damaged: 12 }]);
+});
+
+test('التدوير: تالف خرج من غير ما يرجع بداله حاجة', () => {
+  const b = start();
+  b.do('box', { from: 'WH', to: '#RECYCLE', damaged: 20 });
+  assert.deepEqual(wh(b), { intact: 50, damaged: 0 });
+});
+
+test('لازم تالف خارج، والأعداد صحيحة', () => {
+  const b = start();
+  for (const input of [{ intact: 5 }, { damaged: 0, intact: 5 }, { damaged: 1.5, intact: 5 }, { damaged: 5, intact: -1 }]) assert.throws(() => b.do('swapBoxes', input), e => e.code === 'FIELD');
   b.do('swapBoxes', { damaged: 100, intact: 1 });
   assert.equal(wh(b).damaged, -80, 'السالب يتعرض ومايتمنعش');
 });

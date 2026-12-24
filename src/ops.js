@@ -87,7 +87,7 @@ export const expense = (state, input, ctx, opts) => lateFix(state, plainExpense(
 export const noIce = simple('ice_dismiss', undefined, { active: true });
 export const companyExpense = simple('company_expense');
 export const box = simple('box', () => ({ intact: 0, damaged: 0 }));
-export const swapBoxes = simple('box_swap');
+export const swapBoxes = simple('box_swap', () => ({ intact: 0 }));
 export const fixBoxes = simple('box_fix');
 // مسئول المخزن بلّغ بالتالف: نفس حركة الوارد بتتقسم سليم وتالف، بتاريخها
 export function sortBoxes(state, { id, damaged, ...rest }, ctx) {
@@ -286,7 +286,7 @@ export function reconfirm(state, { id, note }, ctx, { acceptClose } = {}) {
 }
 
 // مسح السعر أو العدد = صفر. أي خانة تانية تتمسح بتتشال من الحركة
-const ZERO_IF_BLANK = { sale: ['amount', 'boxes'], box: ['intact', 'damaged'] };
+const ZERO_IF_BLANK = { sale: ['amount', 'boxes'], box: ['intact', 'damaged'], box_swap: ['intact'] };
 export function edit(state, { id, ...patch }, ctx, { acceptNetDelta, openCycle } = {}) {
   const st = state.idx.recs.get(id);
   if (st?.type === 'settlement' && Object.keys(patch).join() === 'reason') return [maker(ctx)('settlement_reason', { date: st.date, settlementId: id, farmId: st.farmId, reason: patch.reason?.trim() || NO_REASON })];

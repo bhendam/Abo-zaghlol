@@ -32,7 +32,7 @@ const SHAPES = {
   company_expense: { category: 'text', amount: 'pos' },
   forgive: { entityId: 'any', amount: 'int' },
   box: { from: 'text', to: 'text', intact: 'zero', damaged: 'zero', unsorted: 'pos?', driverId: 'driver?', negligence: 'bool?', cost: 'pos?' },
-  box_swap: { damaged: 'pos', intact: 'pos', cost: 'pos?' }, // تالف خرج من المخزن وسليم دخل بداله
+  box_swap: { damaged: 'pos', intact: 'zero', cost: 'pos?' }, // تالف خرج من المخزن، والسليم اللي دخل بداله بأي عدد أو صفر
   box_fix: { to: 'text', count: 'pos' },
   audit: { loc: 'loc', intact: 'zero', damaged: 'zero?' },
   driver_damage_clear: { driverId: 'driver', count: 'pos' },
