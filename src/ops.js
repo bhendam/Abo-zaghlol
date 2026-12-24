@@ -1,7 +1,8 @@
 // العمليات: كل دالة ترجّع حركات عملية واحدة، تتحفظ كلها مع بعض. مافيش هنا حفظ ولا تعديل.
 import { fail } from './errors.js';
 import { rootOf, defaultFarmIn, editTarget, voidTarget } from './rules.js';
-import { commissionOf, commissionTarget } from './money.js';
+import { commissionOf, commissionTarget, farmCharge, outsidePart } from './money.js';
+import { statement } from './derive.js';
 import { tripSuggestions } from './trips.js';
 
 function maker(ctx) {
@@ -97,36 +98,56 @@ export function settle(state, raw, ctx, { acceptPendingTrips } = {}) {
   const input = withFarm(state, raw), date = input.date || ctx.today;
   const open = (state.cycles.get(input.farmId)?.sales || []).filter(s => s.date <= date);
   if (!open.length) fail('SETTLE', 'مافيش بيعات للتصفية');
+  if (state.settlements.some(s => s.farmId === input.farmId && s.pending)) fail('RECONFIRM', 'فيه تصفية قديمة للمزرعة اتعدّلت. أكّدها الأول');
   const drafts = open.filter(s => !s.amount);
   if (drafts.length) fail('DRAFTS', `فيه ${drafts.length} بيعة من غير سعر. اكتب سعرها الأول`, { ids: drafts.map(s => s.id) });
   const trips = tripSuggestions(state, { farmId: input.farmId }).filter(t => t.date <= date);
   if (trips.length && !acceptPendingTrips) fail('PENDING_TRIPS', `فيه ${trips.length} رحلة مستنية تأكيد، وتكلفتها مش داخلة التصفية`, { trips });
   const total = open.reduce((t, s) => t + s.amount, 0);
+  const costs = state.cycles.get(input.farmId).costs.filter(c => c.date <= date);
   const autoCommission = commissionOf(total, input.num, input.den);
-  return [maker(ctx)('settlement', { commission: autoCommission, ...input, sales: open.map(rootOf), total, autoCommission })];
+  return [maker(ctx)('settlement', { commission: autoCommission, ...input, sales: open.map(rootOf), total, costs: costs.map(rootOf), costTotal: costs.reduce((t, c) => t + farmCharge(c), 0), autoCommission })];
 }
 
-// لو البيعة متصفّية: نحسب فرق العمولة، ومانسجّلوش غير لما المستخدم يوافق على نفس الرقم
-function commissionFix(state, saleRec, newAmount, make, accepted) {
-  const stId = state.idx.covered.get(rootOf(saleRec));
-  if (saleRec.type !== 'sale' || !stId) return [];
-  const st = state.idx.recs.get(stId), now = state.settlements.find(s => s.id === stId);
-  const delta = commissionTarget(st, now.totalNow - saleRec.amount + newAmount) - now.commissionNow;
-  if (!delta) return [];
-  if (accepted !== delta) fail('CONFIRM', 'البيعة متصفّية والعمولة هتتغيّر. وافق على الفرق الأول', { commissionDelta: delta });
-  return [make('commission_adjust', { settlementId: stId, farmId: st.farmId, saleRoot: rootOf(saleRec), amount: delta })];
+// تعديل حركة متصفّية: نحسب الصافي القديم والجديد، ومانسجّلش غير لما المستخدم يوافق على نفس الفرق
+function settledFix(state, old, next, make, accepted) {
+  const stId = state.idx.covered.get(rootOf(old));
+  if (!stId) return [];
+  const st = state.idx.recs.get(stId), now = state.settlements.find(s => s.id === stId), sale = old.type === 'sale';
+  const totalDelta = sale ? (next?.amount || 0) - old.amount : 0;
+  const costDelta = sale ? 0 : ((next && farmCharge(next)) || 0) - farmCharge(old);
+  const commissionDelta = sale ? commissionTarget(st, now.totalNow + totalDelta) - now.commissionNow : 0;
+  const netDelta = totalDelta - commissionDelta - costDelta;
+  if (!netDelta && !commissionDelta) return [];
+  if (accepted !== netDelta) fail('CONFIRM', 'الحركة دي متصفّية، والتصفية هتتغيّر وتحتاج تأكيد من تاني', { settlementId: stId, commissionDelta, netDelta, oldNet: now.net, newNet: now.net + netDelta });
+  return commissionDelta ? [make('commission_adjust', { settlementId: stId, farmId: st.farmId, saleRoot: rootOf(old), amount: commissionDelta })] : [];
 }
 
-export function edit(state, { id, ...patch }, ctx, { acceptCommissionDelta } = {}) {
+// تأكيد تصفية اتعدّلت. الجزء اللي كان اتدفع خلاص بيتقفل على إنه اتحاسب بره البرنامج
+export function reconfirm(state, { id, note }, ctx, { acceptClose } = {}) {
+  const st = state.settlements.find(s => s.id === id) || fail('TARGET', 'التصفية مش موجودة');
+  if (!st.pending) fail('TARGET', 'التصفية دي مش محتاجة تأكيد');
+  const stages = []; // [الباقي بعد كل تصفية وبعد المدفوعات اللي وراها]
+  for (const r of statement(state, st.farmId)) {
+    if (r.id === id || (stages.length && r.type === 'settlement')) stages.push(r.after);
+    else if (stages.length && r.settlementId) stages[stages.length - 1] = r.after;
+    else if (stages.length && r.type === 'farm_payment') stages[stages.length - 1] += r.amount;
+  }
+  const closed = outsidePart(st.pending.diff, stages);
+  if (closed && acceptClose !== closed) fail('CONFIRM', 'أكّد إن الفرق ده اتحاسب مع العميل بره البرنامج', { close: closed, ...st.pending });
+  return [maker(ctx)('settlement_confirm', { settlementId: id, farmId: st.farmId, total: st.totalNow, commission: st.commissionNow, costTotal: st.costsNow, closed, note })];
+}
+
+export function edit(state, { id, ...patch }, ctx, { acceptNetDelta } = {}) {
   const old = editTarget(state.idx, id), make = maker(ctx);
   const { seq, hash, prevHash, id: _, opId, createdAt, ...body } = old;
   const rec = make(old.type, { ...body, ...patch, replaces: old.id, root: rootOf(old) });
   // السعر الفاضي والمزرعة الجديدة بيترفضوا في rules.js، فمانسألش عن عمولة تعديل مرفوض
-  const willRefuse = old.type === 'sale' && (!rec.amount || rec.farmId !== old.farmId);
-  return [rec, ...(willRefuse ? [] : commissionFix(state, old, rec.amount, make, acceptCommissionDelta))];
+  const willRefuse = rec.farmId !== old.farmId || (old.type === 'sale' && !rec.amount);
+  return [rec, ...(willRefuse ? [] : settledFix(state, old, rec, make, acceptNetDelta))];
 }
 
-export function cancel(state, { id, note }, ctx, { acceptCommissionDelta } = {}) {
+export function cancel(state, { id, note }, ctx, { acceptNetDelta } = {}) {
   const old = voidTarget(state.idx, id), make = maker(ctx);
-  return [make('void', { voidOf: id, note }), ...commissionFix(state, old, 0, make, acceptCommissionDelta)];
+  return [make('void', { voidOf: id, note }), ...settledFix(state, old, null, make, acceptNetDelta)];
 }

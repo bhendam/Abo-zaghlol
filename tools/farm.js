@@ -20,10 +20,14 @@ try { b.do('settle', { ...f, num: 4, den: 96 }); } catch (e) { rows.push({ ال�
 const x = step('كتبت سعر البيعة', 'edit', { id: d.id, amount: EGP(40000) });
 console.log('الصافي المتوقع قبل التصفية:', expectedNet(b.s, 'f1', 4, 96) / 100);
 step('تصفية 4/96', 'settle', { ...f, num: 4, den: 96 });
+step('دفعت الباقي كله', 'payFarm', { ...f, amount: b.cash('f1') });
 step('خصم للمبيع 1000', 'discount', { merchantId: 'm1', amount: EGP(1000), kind: 'discount', note: 'مجاملة' });
-try { b.do('edit', { id: x.id, amount: EGP(38000) }); } catch (e) { step(`تصليح بيعة 40000 ← 38000 (عمولة ${e.commissionDelta / 100})`, 'edit', { id: x.id, amount: EGP(38000) }, { acceptCommissionDelta: e.commissionDelta }); }
-step('دفعت للمزرعة', 'payFarm', { ...f, amount: EGP(50000) });
-step('دفعت الباقي', 'payFarm', { ...f, amount: b.cash('f1') });
+try { b.do('edit', { id: x.id, amount: EGP(38000) }); } catch (e) {
+  console.log('تنبيه التعديل:', { الصافي_القديم: e.oldNet / 100, الصافي_الجديد: e.newNet / 100, الفرق: e.netDelta / 100 });
+  step(`تصليح بيعة 40000 ← 38000 (عمولة ${e.commissionDelta / 100})`, 'edit', { id: x.id, amount: EGP(38000) }, { acceptNetDelta: e.netDelta });
+}
+const [stale] = b.s.settlements.filter(q => q.pending);
+try { b.do('reconfirm', { id: stale.id }); } catch (e) { step(`أكّدت التصفية: ${-e.close / 100} اتحاسبوا بره البرنامج`, 'reconfirm', { id: stale.id }, { acceptClose: e.close }); }
 console.table(rows);
 
 // نفس السواق: رحلات بمزرعة ومن غير مزرعة، ودفع على أجزاء

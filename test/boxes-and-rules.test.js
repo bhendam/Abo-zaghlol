@@ -83,11 +83,17 @@ test('العملية كلها أو ولا حاجة، والسجل القديم �
   assert.equal(JSON.stringify(b.ledger.slice(0, was.length)), frozen);
 });
 
-test('عشوائي: ٤٠ دفتر، الفلوس والبكش يقفلوا والعمولة مضبوطة', () => {
+test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا والعمولة مضبوطة', () => {
   let seed = 7;
-  const rnd = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  const rnd = n => { // mulberry32
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) % n;
+  };
   const pick = a => a[rnd(a.length)];
-  for (let run = 0; run < 40; run++) {
+  let confirms = 0, settled = 0;
+  for (let run = 0; run < 200; run++) {
     const b = book();
     b.do('setEntity', { entityId: 'f3', kind: 'farm', clientId: 'c1', name: 'مزرعة جيم' });
     for (let i = 0; i < 60; i++) {
@@ -96,6 +102,7 @@ test('عشوائي: ٤٠ دفتر، الفلوس والبكش يقفلوا وا�
       const farmId = pick(['f1', 'f2', 'f3']), merchantId = pick(['m1', 'm2']);
       const editable = b.s.live.filter(r => r.type !== 'entity' && r.type !== 'commission_adjust');
       const t = editable.length ? pick(editable) : null;
+      const closedSales = b.s.live.filter(r => r.type === 'sale' && b.s.idx.covered.has(r.root || r.id));
       const stale = b.s.settlements.filter(x => x.pending);
       const step = pick([
         stale.length && ['reconfirm', { id: pick(stale).id }], stale.length && ['reconfirm', { id: pick(stale).id }],
@@ -111,6 +118,7 @@ test('عشوائي: ٤٠ دفتر، الفلوس والبكش يقفلوا وا�
         ['audit', { date, loc: merchantId, intact: rnd(50) }],
         ['settle', { date, farmId, num: 4, den: 96 }], ['settle', { date, farmId, num: 5, den: 70 }],
         t && ['cancel', { id: t.id }], t && ['edit', { id: t.id, note: 'e' }],
+        ...(closedSales.length ? Array(3).fill(['edit', { id: pick(closedSales).id, amount }]) : []),
         t && t.type === 'sale' && ['edit', { id: t.id, amount }],
       ].filter(Boolean));
       try { b.do(...step); } catch (e) {
@@ -118,6 +126,12 @@ test('عشوائي: ٤٠ دفتر، الفلوس والبكش يقفلوا وا�
         else if (!e.code) throw e;
       }
     }
+    for (const q of b.s.settlements.filter(q => q.pending)) {
+      try { b.do('reconfirm', { id: q.id }); } catch (e) { if (e.code !== 'CONFIRM') throw e; b.do('reconfirm', { id: q.id }, { acceptClose: e.close }); }
+    }
+    assert.equal(b.s.settlements.some(q => q.pending), false);
+    confirms += b.s.live.filter(r => r.type === 'settlement_confirm' && r.closed).length;
+    settled += b.s.settlements.length;
     const s = b.s, sum = k => s.live.filter(r => r.type === k).reduce((t, r) => t + r.amount, 0);
     const out = sum('farm_payment') + sum('expense') + sum('driver_payment') + sum('driver_advance') + sum('factory_payment');
     const T = s.totals;
@@ -131,4 +145,5 @@ test('عشوائي: ٤٠ دفتر، الفلوس والبكش يقفلوا وا�
     assert.equal(boxes, 0, `بكش دفتر ${run}`);
     for (const st of s.settlements) assert.equal(st.commissionNow, st.expectedCommission, `عمولة دفتر ${run}`);
   }
+  assert.ok(confirms > 100 && settled > 200, `تصفيات ${settled}، تأكيدات بفرق ${confirms}`);
 });

@@ -1,6 +1,6 @@
 // كل الأرصدة من هنا. دالة نقية: نفس السجل = نفس الأرقام.
-import { buildIndex, rootOf, defaultFarmIn, WH } from './rules.js';
-import { commissionOf, commissionTarget } from './money.js';
+import { buildIndex, rootOf, defaultFarmIn, settledNow, WH } from './rules.js';
+import { commissionOf, commissionTarget, farmCharge } from './money.js';
 
 /* أثر كل حركة على الفلوس: [الحساب، المبلغ].
    الموجب: على المبيع · للمزرعة · للسواق · للمصنع. المكتب مالوش حساب. */
@@ -12,11 +12,12 @@ const MONEY = {
   driver_advance: r => [[r.driverId, -r.amount]],
   driver_payment: r => [[r.driverId, -r.amount]],
   factory_payment: r => [[r.factoryId, -r.amount]],
-  ice: r => [[r.factoryId, r.qty * r.supplierPrice], [r.farmId, -r.qty * r.farmPrice]],
-  trip: r => [[r.driverId, r.supplierFare], ...(r.farmId ? [[r.farmId, -r.farmFare]] : [])],
+  ice: r => [[r.factoryId, r.qty * r.supplierPrice], [r.farmId, -farmCharge(r)]],
+  trip: r => [[r.driverId, r.supplierFare], ...(r.farmId ? [[r.farmId, -farmCharge(r)]] : [])],
   expense: r => [[r.farmId, -r.amount]],
   settlement: r => [[r.farmId, -r.commission]],
   commission_adjust: r => [[r.farmId, -r.amount]],
+  settlement_confirm: r => [[r.farmId, -r.closed]], // اللي اتحاسب بره البرنامج
   opening_cash: r => [[r.entityId, r.amount]],
 };
 export const moneyEffects = r => MONEY[r.type]?.(r) || [];
@@ -38,11 +39,16 @@ function boxEffects(r) {
 
 export function derive(ledger, { asOf } = {}) {
   const idx = buildIndex(ledger);
-  const live = [...idx.current.values()].filter(r => r.type !== 'entity' && r.type !== 'season' && r.type !== 'period_lock'
-    && !(r.type === 'commission_adjust' && idx.dead.has(r.settlementId))
-    && (!asOf || r.date <= asOf));
-  const ord = r => idx.order.get(rootOf(r));
-  live.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : ord(a) - ord(b));
+  let live = [...idx.current.values()].filter(r => r.type !== 'entity' && r.type !== 'season' && r.type !== 'period_lock'
+    && !(r.settlementId && idx.dead.has(r.settlementId)));
+  // تصحيح التصفية وتأكيدها مكانهم جنب التصفية نفسها، عشان كشف التصفيات اللي بعدها مايتغيّرش
+  const ord = r => idx.order.get(rootOf(r)), host = r => r.settlementId ? idx.recs.get(r.settlementId) : r;
+  const key = new Map(live.map(r => [r, [host(r).date, ord(host(r)), ord(r)]]));
+  live.sort((a, b) => {
+    const x = key.get(a), y = key.get(b);
+    return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[1] - y[1] || x[2] - y[2];
+  });
+  if (asOf) live = live.filter(r => key.get(r)[0] <= asOf);
 
   const cash = new Map(), boxes = new Map(), driverDamage = new Map(), audits = [], cycles = new Map(), settlements = new Map();
   const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
@@ -50,7 +56,7 @@ export function derive(ledger, { asOf } = {}) {
     const b = boxes.get(loc) || { intact: 0, damaged: 0 };
     boxes.set(loc, { intact: b.intact + intact, damaged: b.damaged + damaged });
   };
-  for (const e of idx.entities.values()) if (e.kind === 'farm') cycles.set(e.entityId, { sales: [], drafts: [], total: 0 });
+  for (const e of idx.entities.values()) if (e.kind === 'farm') cycles.set(e.entityId, { sales: [], drafts: [], costs: [], total: 0, costTotal: 0 });
 
   for (const r of live) {
     for (const [acct, amt] of moneyEffects(r)) add(cash, acct, amt);
@@ -71,11 +77,22 @@ export function derive(ledger, { asOf } = {}) {
       c.sales.push(r); c.total += r.amount;
       if (!r.amount) c.drafts.push(r);
     } else if (r.type === 'settlement') {
-      const totalNow = r.sales.reduce((t, s) => t + (idx.current.get(s)?.amount || 0), 0);
-      settlements.set(r.id, { id: r.id, farmId: r.farmId, date: r.date, totalNow, commissionNow: r.commission, expectedCommission: commissionTarget(r, totalNow) });
+      const { total: totalNow, costTotal: costsNow } = settledNow(idx, r);
+      settlements.set(r.id, { id: r.id, farmId: r.farmId, date: r.date, totalNow, costsNow, commissionNow: r.commission, expectedCommission: commissionTarget(r, totalNow) });
+    } else if (r.type === 'commission_adjust') settlements.get(r.settlementId).commissionNow += r.amount;
+    else if (farmCharge(r) !== undefined && !idx.covered.has(rootOf(r))) {
+      const c = cycles.get(r.farmId);
+      c.costs.push(r); c.costTotal += farmCharge(r);
     }
   }
-  for (const r of live) if (r.type === 'commission_adjust' && settlements.has(r.settlementId)) settlements.get(r.settlementId).commissionNow += r.amount;
+  // محتاجة تأكيد: صافيها دلوقتي غير صافي آخر تأكيد (أو التصفية نفسها لو ماتأكدتش تاني)
+  for (const st of settlements.values()) {
+    const base = idx.confirms.get(st.id)?.at(-1) || idx.recs.get(st.id);
+    const oldNet = base.total - base.commission - base.costTotal;
+    st.net = st.totalNow - st.commissionNow - st.costsNow;
+    st.pending = st.totalNow === base.total && st.costsNow === base.costTotal && st.commissionNow === base.commission ? null
+      : { oldNet, newNet: st.net, diff: st.net - oldNet };
+  }
 
   // المؤرشف داخل الإجمالي دايماً
   const totals = { farm: 0, merchant: 0, driver: 0, factory: 0 };
@@ -105,7 +122,7 @@ export function statement(state, id) {
   const rows = [];
   for (const r of state.live) {
     const amount = moneyEffects(r).reduce((t, [acct, amt]) => acct === id ? t + amt : t, 0);
-    if (amount) rows.push({ id: r.id, type: r.type, date: r.date, note: r.note, amount, after: after += amount });
+    if (amount || r.type === 'settlement') rows.push({ id: r.id, settlementId: r.settlementId, type: r.type, date: r.date, note: r.note, amount, after: after += amount });
   }
   return rows;
 }

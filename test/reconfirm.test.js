@@ -151,3 +151,11 @@ test('إلغاء: آخر تأكيد بس يتلغي، والتصفية اللي 
   b.do('cancel', { id: s.id });
   assert.equal(b.s.settlements.length, 0);
 });
+
+test('تصفية صغيرة عمولتها صفر: الفرق يتقفل برضه', () => {
+  const { b, x, s } = start(500);
+  pay(b, 500);
+  accept(b, 'edit', { id: x.id, amount: EGP(400) });
+  assert.equal(accept(b, 'reconfirm', { id: s.id }).closed, -EGP(100));
+  assert.equal(b.cash('f1'), 0);
+});

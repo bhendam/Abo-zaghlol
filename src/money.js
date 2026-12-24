@@ -13,3 +13,24 @@ export function commissionTarget(settlement, total) {
   const manual = settlement.commission - settlement.autoCommission;
   return Math.max(0, commissionOf(total, settlement.num, settlement.den) + manual);
 }
+
+// اللي بيتخصم من المزرعة في الدورة: مصروف وتلج ومشوار. أي حركة تانية: undefined
+export function farmCharge(r) {
+  if (r.type === 'expense') return r.amount;
+  if (r.type === 'ice') return r.qty * r.farmPrice;
+  if (r.type === 'trip' && r.farmId) return r.farmFare;
+}
+
+/* تصفية قديمة اتغيّر صافيها بفرق diff، ونعرف قد إيه منه يتحاسب بره البرنامج.
+   stages: لكل تصفية من دي لحد آخر واحدة، الباقي بعد المدفوعات اللي بعدها.
+   اللي لسه ماتدفعش يفضل في الرصيد، واللي اتدفع (زيادة أو ناقص) هو بس اللي يتقفل. */
+export function outsidePart(diff, stages) {
+  let left = diff, closed = 0;
+  for (const stage of stages) {
+    const due = stage - closed, before = due - left;
+    const c = left < 0 ? Math.max(left, Math.min(0, due)) : before <= 0 ? Math.min(left, Math.max(0, due)) : 0;
+    closed += c; left -= c;
+    if (!left) break;
+  }
+  return closed || 0;
+}
