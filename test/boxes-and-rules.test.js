@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { accountStatement } from '../src/derive.js';
 import { months, monthSummary } from '../src/report.js';
 import { book, sale, settle, EGP } from './helpers.js';
 import { weekOf } from '../src/dates.js';
@@ -155,6 +156,11 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     assert.equal(months(s).reduce((t, m) => t + monthSummary(s, m).net, 0), wealth, `ملخص دفتر ${run}`);
     forgiven += s.live.filter(r => r.type === 'forgive').length;
     late += s.live.filter(r => r.type === 'late_cost').length;
+    // كشف كل جهة لازم يقفل على رصيدها، فلوس وبكش
+    for (const id of ['WH', 'm1', 'm2', 'f1', 'f2', 'f3', 'd1', 'i1']) {
+      const c = accountStatement(s, id);
+      assert.deepEqual([c.closing, { ...c.closingBoxes }], [b.cash(id), b.box(id)], `كشف ${id} دفتر ${run}`);
+    }
     let boxes = 0;
     for (const v of s.boxes.values()) boxes += v.intact + v.damaged;
     assert.equal(boxes, 0, `بكش دفتر ${run}`);
