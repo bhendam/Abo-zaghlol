@@ -1,5 +1,6 @@
 // اقتراح التصفية: العمولة ومجموع المصاريف، ومعاهم اتحسبوا إزاي. المستخدم يعدّلهم قبل الحفظ.
 import { commissionOf, farmCharge } from './money.js';
+import { iceMissing } from './trips.js';
 import { statement } from './derive.js';
 
 // نسبة المزرعة من بياناتها، وإلا آخر تصفية ليها، وإلا العامة من الإعدادات (٤ على ٩٦)
@@ -19,6 +20,8 @@ export function settleSuggestion(state, { farmId, date, num, den }) {
   g.commission = commissionOf(g.total, g.num, g.den);
   g.costTotal = g.ice + g.trips + g.expenses - g.cuts;
   g.net = g.total - g.commission - g.costTotal;
+  const days = new Set(c.sales.map(s => s.date));
+  g.iceMissing = iceMissing(state).filter(d => d.farmId === farmId && days.has(d.date) && (!date || d.date <= date)).map(d => d.date); // للعلم: مابتوقّفش التصفية
   return Object.assign(g, leftAfter(state, farmId, date, c, g.net));
 }
 

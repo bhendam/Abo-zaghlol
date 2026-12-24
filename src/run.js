@@ -6,7 +6,7 @@ import { derive } from './derive.js';
 
 // تاريخ بعد النهارده: سؤال مش منع، لأن الغلط ممكن يكون في ساعة الموبايل. التعديل اللي سايب التاريخ وتأكيد حاجة متسجّلة مابيسألوش
 const ALONE = ['undo', 'deliver', 'agree'];
-const CONFIRMS = ['confirmTrip', 'dismissTrip', 'confirmDay'];
+const CONFIRMS = ['confirmTrip', 'dismissTrip', 'confirmDay', 'noIce'];
 function askFuture(op, input, opts, state, ctx) {
   const date = input?.date;
   if (!date || date <= ctx.today || opts?.acceptFuture || CONFIRMS.includes(op) || state.idx.recs.get(input.id)?.date === date) return;

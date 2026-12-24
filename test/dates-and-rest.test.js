@@ -34,6 +34,7 @@ test('تأكيد حاجة متسجّلة بتاريخ جاي مابيسألش ت
   const b = book();
   b.do('sale', sale({ date: '2026-12-21', driverId: 'd1' }));
   assert.equal(run(b, 'confirmTrip', { driverId: 'd1', farmId: 'f1', date: '2026-12-21', supplierFare: EGP(700) })[0].type, 'trip');
+  assert.equal(run(b, 'noIce', { farmId: 'f1', date: '2026-12-21' })[0].type, 'ice_dismiss');
 });
 
 const parts = (b, input) => { const g = settleSuggestion(b.s, { farmId: 'f1', ...input }); return [g.before, g.net, g.paid, g.left]; };

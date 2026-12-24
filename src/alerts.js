@@ -1,7 +1,7 @@
 // اللي مستني المستخدم: تلج ورحلات ماتأكدوش، وأيام مصاريفها محتاجة تأكيد. محسوب كل مرة ومابيحرّكش رصيد.
 import { farmCharge } from './money.js';
 import { dayKey, WH } from './rules.js';
-import { tripSuggestions, tripWarnings } from './trips.js';
+import { tripSuggestions, tripWarnings, iceMissing } from './trips.js';
 import { listOf, boxEffects } from './derive.js';
 import { daysBetween } from './dates.js';
 import { buyerAges } from './buyers.js';
@@ -72,6 +72,7 @@ export function alerts(state, { today, backup, damaged }) {
   for (const s of wait.trips) confirm.push({ kind: 'trip', date: s.date, farmId: s.farmId, driverId: s.driverId, supplierFare: s.supplierFare, farmFare: s.farmFare });
   for (const r of tripWarnings(state)) confirm.push({ kind: 'trip_changed', id: r.id, date: r.date, farmId: r.farmId, driverId: r.driverId });
   for (const r of wait.ice) confirm.push({ kind: 'ice', id: r.id, date: r.date, farmId: r.farmId, qty: r.qty, farmPrice: r.farmPrice });
+  for (const d of iceMissing(state)) confirm.push({ kind: 'ice_missing', date: d.date, farmId: d.farmId });
   for (const d of expenseDays(state)) if (d.status === 'changed') confirm.push({ kind: 'day', farmId: d.farmId, date: d.date, total: d.total, confirmedAt: d.confirmedAt });
   for (const r of unsortedBoxes(state)) confirm.push({ kind: 'unsorted', id: r.id, date: r.date, from: r.from, count: r.unsorted });
 

@@ -90,6 +90,6 @@ test('تصفية اتعدّلت، ورحلة بيعتها اتغيّرت: محت
     return e.code === 'CONFIRM';
   });
   const list = todo(b);
-  assert.deepEqual(kinds({ items: list }), ['settlement', 'trip_changed']);
+  assert.deepEqual(kinds({ items: list }), ['settlement', 'trip_changed', 'ice_missing']);
   assert.equal(list[0].id, s.id);
 });
