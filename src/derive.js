@@ -40,7 +40,7 @@ function boxEffects(r) {
 
 export function derive(ledger, { asOf } = {}) {
   const idx = buildIndex(ledger);
-  let live = [...idx.current.values()].filter(r => r.type !== 'entity' && r.type !== 'company' && r.type !== 'season' && r.type !== 'period_lock'
+  let live = [...idx.current.values()].filter(r => r.type !== 'entity' && r.type !== 'company' && r.type !== 'season' && r.type !== 'period_lock' && r.type !== 'cycle_open'
     && !(r.settlementId && idx.dead.has(r.settlementId)));
   // تصحيح التصفية وتأكيدها مكانهم جنب التصفية نفسها، عشان كشف التصفيات اللي بعدها مايتغيّرش
   // رصيد البداية قبل أي حركة في يومه، حتى لو اتكتب بعدها
@@ -58,7 +58,7 @@ export function derive(ledger, { asOf } = {}) {
     const b = boxes.get(loc) || { intact: 0, damaged: 0 };
     boxes.set(loc, { intact: b.intact + intact, damaged: b.damaged + damaged });
   };
-  for (const e of idx.entities.values()) if (e.kind === 'farm') cycles.set(e.entityId, { sales: [], drafts: [], costs: [], total: 0, costTotal: 0 });
+  for (const e of idx.entities.values()) if (e.kind === 'farm') cycles.set(e.entityId, { open: idx.current.get(idx.cycles.get(e.entityId)) || null, sales: [], drafts: [], costs: [], total: 0, costTotal: 0 });
 
   for (const r of live) {
     for (const [acct, amt] of moneyEffects(r)) add(cash, acct, amt);
@@ -80,7 +80,7 @@ export function derive(ledger, { asOf } = {}) {
       if (!r.amount) c.drafts.push(r);
     } else if (r.type === 'settlement') {
       const { total: totalNow, costTotal: costsNow } = settledNow(idx, r);
-      settlements.set(r.id, { id: r.id, farmId: r.farmId, date: r.date, totalNow, costsNow, commissionNow: r.commission, expectedCommission: commissionTarget(r, totalNow) });
+      settlements.set(r.id, { id: r.id, farmId: r.farmId, start: idx.current.get(r.cycleId).date, date: r.date, totalNow, costsNow, commissionNow: r.commission, expectedCommission: commissionTarget(r, totalNow) });
     } else if (r.type === 'commission_adjust') settlements.get(r.settlementId).commissionNow += r.amount;
     else if (farmCharge(r) !== undefined && !idx.covered.has(rootOf(r))) {
       const c = cycles.get(r.farmId);

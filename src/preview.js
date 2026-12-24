@@ -14,7 +14,7 @@ export function preview(ledger, recs) {
     boxes.push({ loc, before, after, belowZero });
   }
   for (const [id, after] of b.cash) if (after !== (a.cash.get(id) || 0)) cash.push({ id, before: a.cash.get(id) || 0, after });
-  return { boxes: boxes.sort(by('loc')), cash: cash.sort(by('id')), similar: similar(a, recs[0]) };
+  return { boxes: boxes.sort(by('loc')), cash: cash.sort(by('id')), similar: similar(a, recs.find(r => r.type === 'sale' || r.type === 'box') || recs[0]) };
 }
 const by = k => (x, y) => x[k] < y[k] ? -1 : 1;
 

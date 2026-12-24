@@ -67,6 +67,7 @@ test('مزرعة افتراضية واحدة دايماً، والقديم ما�
 
 test('عميل على مزرعة منه رصيد مايتحذفش، ولو فاضي يتحذف بمزارعه', () => {
   const b = twoFarms();
+  b.do('cancel', { id: b.s.cycles.get('f1').open.id });
   const x = b.do('payFarm', { farmId: 'f3', amount: 5 });
   assert.throws(() => b.do('removeEntity', { entityId: 'c1' }), /رصيد/);
   b.do('cancel', { id: x.id });

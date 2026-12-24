@@ -1,7 +1,7 @@
 // مزرعة متخيّلة من أول بيعة لحد الدفع، والرصيد بعد كل حركة. التشغيل: npm run farm
 import { book, EGP } from '../test/helpers.js';
 import { expectedNet, statement } from '../src/derive.js';
-const b = book('2026-12-10');
+const b = book('2026-12-10', { cycles: false });
 const rows = [];
 const step = (label, name, input, opts) => {
   const before = b.cash('f1');
@@ -10,6 +10,7 @@ const step = (label, name, input, opts) => {
   return r;
 };
 const f = { farmId: 'f1' };
+step('فتحت دورة', 'openCycle', f);
 step('بيع 40 بكش', 'sale', { ...f, merchantId: 'm1', boxes: 40, amount: EGP(60000) });
 const ic = step('تلج 100 × 50 من المصنع، لسه ماتأكدش', 'ice', { ...f, factoryId: 'i1', qty: 100, supplierPrice: EGP(50), farmPrice: EGP(55) });
 step('أكّدت التلج على المزرعة × 55', 'confirmIce', { id: ic.id });

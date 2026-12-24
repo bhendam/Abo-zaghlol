@@ -94,7 +94,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     return ((t ^ (t >>> 14)) >>> 0) % n;
   };
   const pick = a => a[rnd(a.length)];
-  let confirms = 0, settled = 0, forgiven = 0, late = 0;
+  let confirms = 0, settled = 0, forgiven = 0, late = 0, forgottenSales = 0;
   for (let run = 0; run < 200; run++) {
     const b = book();
     b.do('setEntity', { entityId: 'f3', kind: 'farm', clientId: 'c1', name: 'مزرعة جيم' });
@@ -106,6 +106,8 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
       const t = editable.length ? pick(editable) : null;
       const closedSales = b.s.live.filter(r => r.type === 'sale' && b.s.idx.covered.has(r.root || r.id));
       const waiting = b.s.live.filter(r => r.type === 'ice' && !r.confirmed);
+      const lastSale = (f, d) => b.s.cycles.get(f).sales.reduce((m, r) => r.date > m ? r.date : m, d);
+      const forgotten = b.s.settlements.at(-1);
       const stale = b.s.settlements.filter(x => x.pending);
       const step = pick([
         stale.length && ['reconfirm', { id: pick(stale).id }], stale.length && ['reconfirm', { id: pick(stale).id }],
@@ -120,7 +122,9 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
         ['expense', { date, farmId, amount, note: 'x' }], ['openCash', { date, entityId: pick(['m1', 'f1', 'd1', 'i1']), amount: amount - 4000000 }],
         ['box', { date, from: merchantId, to: 'WH', intact: rnd(9), damaged: 1 + rnd(5) }],
         ['audit', { date, loc: merchantId, intact: rnd(50) }],
-        ['settle', { date, farmId, num: 4, den: 96 }], ['settle', { date, farmId, num: 5, den: 70 }],
+        ['settle', { date: lastSale(farmId, date), farmId, num: 4, den: 96 }], ['settle', { date: lastSale(farmId, date), farmId, num: 5, den: 70 }],
+        b.s.cycles.get(farmId).open && ['cancel', { id: b.s.cycles.get(farmId).open.id }], ['openCycle', { farmId, date }],
+        forgotten && ['sale', { date: forgotten.start, farmId: forgotten.farmId, merchantId, boxes: 1, amount }, { toSettled: forgotten.id }],
         ['companyExpense', { date, category: 'إيجار', amount }],
         ['box', { date, from: '#PURCHASE', to: 'WH', intact: 1 + rnd(9), cost: 1 + rnd(9999) }],
         ['forgive', { date, entityId: 'd1', amount: b.cash('d1'), note: 'x' }], ['forgive', { date, entityId: merchantId, amount: b.cash(merchantId), note: 'x' }],
@@ -130,7 +134,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
         t && t.type === 'sale' && ['edit', { id: t.id, amount }],
       ].filter(Boolean));
       try { b.do(...step); } catch (e) {
-        if (e.code === 'CONFIRM') b.do(...step, { acceptNetDelta: e.netDelta, acceptClose: e.close });
+        if (e.code === 'CONFIRM') b.do(step[0], step[1], { ...step[2], acceptNetDelta: e.netDelta, acceptClose: e.close });
         else if (e.code === 'PENDING' && step[0] === 'settle') b.do(...step, { acceptPending: true });
         else if (!e.code) throw e;
       }
@@ -155,6 +159,8 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     const wealth = T.merchant - T.farm - T.driver - T.factory - opened + sum('collection') - paid;
     assert.equal(months(s).reduce((t, m) => t + monthSummary(s, m).net, 0), wealth, `ملخص دفتر ${run}`);
     forgiven += s.live.filter(r => r.type === 'forgive').length;
+    for (const c of s.cycles.values()) if (c.sales.length) assert.ok(c.open && c.open.date <= c.sales[0].date, `بيع من غير دورة، دفتر ${run}`);
+    forgottenSales += s.live.filter(r => r.lateTo).length;
     late += s.live.filter(r => r.type === 'late_cost').length;
     // كشف كل جهة لازم يقفل على رصيدها، فلوس وبكش
     for (const id of ['WH', 'm1', 'm2', 'f1', 'f2', 'f3', 'd1', 'i1']) {
@@ -166,5 +172,5 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     assert.equal(boxes, 0, `بكش دفتر ${run}`);
     for (const st of s.settlements) assert.equal(st.commissionNow, st.expectedCommission, `عمولة دفتر ${run}`);
   }
-  assert.ok(confirms > 100 && settled > 200 && forgiven > 100 && late > 100, `تصفيات ${settled}، تأكيدات بفرق ${confirms}، متأخر ${late}`);
+  assert.ok(confirms > 100 && settled > 200 && forgiven > 100 && late > 100 && forgottenSales > 100, `تصفيات ${settled}، تأكيدات بفرق ${confirms}، متأخر ${late}، منسي ${forgottenSales}`);
 });

@@ -80,14 +80,15 @@ test('بيعة متصفّية ماترجعش مسوّدة وماتتنقلش ل�
   assert.throws(() => b.do('edit', { id: x.id, farmId: 'f2' }), /مزرعة/);
 });
 
-test('التصفية تغطّي لحد تاريخها، ومافيش تصفية فاضية ولا مرتين', () => {
+test('التصفية تغطّي الدورة كلها، ومافيش تصفية فاضية ولا مرتين', () => {
   const b = book();
   b.do('sale', sale({ date: '2026-12-10', amount: EGP(100000) }));
   b.do('sale', sale({ date: '2026-12-15', amount: EGP(50000) }));
-  b.do('settle', settle({ date: '2026-12-12' }));
-  assert.equal(b.commission(), EGP(4150));
-  assert.equal(b.s.cycles.get('f1').total, EGP(50000));
-  assert.throws(() => b.do('settle', settle({ date: '2026-12-12' })), /مافيش/);
+  assert.throws(() => b.do('settle', settle({ date: '2026-12-12' })), e => e.code === 'LATER_SALES');
+  b.do('settle', settle({ date: '2026-12-15' }));
+  assert.equal(b.commission(), EGP(6250));
+  assert.equal(b.s.cycles.get('f1').total, 0);
+  assert.throws(() => b.do('settle', settle({ date: '2026-12-15' })), /مافيش/);
 });
 
 test('إلغاء التصفية بعد تعديل يرجّع الدورة ويلغي فرق العمولة معاها', () => {

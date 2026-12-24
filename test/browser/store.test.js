@@ -31,7 +31,7 @@ const open = async c => {
 const seed = p => p.evaluate(async () => {
   await st.run('setEntity', { entityId: 'c1', kind: 'client', name: 'عميل', farmId: 'f1' });
   await st.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' });
-  await st.run('sale', { date: '2026-12-20', farmId: 'f1', merchantId: 'm1', boxes: 0, amount: 100000 });
+  await st.run('sale', { date: '2026-12-20', farmId: 'f1', merchantId: 'm1', boxes: 0, amount: 100000 }, { openCycle: true });
 });
 const bal = p => p.evaluate(() => st.state.cash.get('m1') || 0);
 
@@ -96,7 +96,7 @@ test('النسخة ماتبقاش «تمّت» غير بعد التأكيد، و
   });
   assert.deepEqual([out.a, out.z, out.since], [false, true, 0]);
   const c2 = await browser.newContext(); const q = await open(c2);
-  assert.equal(await q.evaluate(t => st.importText(t), out.text), 4);
+  assert.equal(await q.evaluate(t => st.importText(t), out.text), 5);
   assert.equal(await bal(q), 100000);
   const bad = out.text.replace('"amount":100000', '"amount":999');
   assert.match(await q.evaluate(t => st.importText(t).then(() => 'اتقبل', e => e.message), bad), /السلسلة/);

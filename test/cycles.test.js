@@ -54,7 +54,7 @@ test('القايمة المقترحة: الشغّال بس، والأحدث تط
   for (let i = 0; i < 120; i++) b.do('setEntity', { entityId: 'x' + i, kind: 'client', name: 'عميل ' + i, farmId: 'xf' + i });
   assert.equal(activeFarms(b.s).length, 0);
   open(b, 'xf7', '2026-12-15'); open(b, 'f1'); open(b, 'f3');
-  b.do('sale', sale({ date: '2026-12-19', driverId: 'd1' }));
+  b.do('sale', sale({ date: '2026-12-19' }));
   b.do('sale', sale({ date: '2026-12-19', boxes: 5, amount: 0 }));
   const [a, ...rest] = activeFarms(b.s);
   assert.deepEqual(a, { farmId: 'f1', farmName: 'مزرعة ألف', clientId: 'c1', clientName: 'عميل ألف', start: '2026-12-10', lastLoad: '2026-12-19', sales: 2, drafts: 1, total: EGP(100000) });
@@ -200,6 +200,7 @@ test('الاستيراد مايقبلش بيعة من غير دورة ولا ت�
   const x = b.do('sale', sale());
   b.do('sale', sale({ merchantId: 'm2' }));
   assert.throws(() => appendChecked(b.ledger, [{ ...x, id: 'z', farmId: 'f2' }]), /دورة/);
+  assert.throws(() => appendChecked(b.ledger, [{ ...x, id: 'z', date: '2026-12-01' }]), /دورة/, 'قبل بدايتها');
   const b2 = fresh(); open(b2);
   b2.do('sale', sale()); b2.do('sale', sale());
   const s = b2.do('settle', settle());
