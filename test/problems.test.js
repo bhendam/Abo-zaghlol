@@ -27,7 +27,7 @@ test('٢: مزرعة عليها فلوس بعد التصفية تفضل بالس
 test('٣: التلج حركة واحدة بسعرين', () => {
   const b = book();
   const before = b.ledger.length;
-  b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 100, supplierPrice: EGP(50), farmPrice: EGP(55) });
+  b.ice({ factoryId: 'i1', farmId: 'f1', qty: 100, supplierPrice: EGP(50), farmPrice: EGP(55) });
   assert.equal(b.ledger.length, before + 1);
   assert.equal(b.cash('i1'), EGP(5000));
   assert.equal(b.cash('f1'), -EGP(5500));
@@ -35,7 +35,7 @@ test('٣: التلج حركة واحدة بسعرين', () => {
 
 test('٣: سعر المزرعة يتملى بسعر المورد', () => {
   const b = book();
-  b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 10, supplierPrice: EGP(50) });
+  b.ice({ factoryId: 'i1', farmId: 'f1', qty: 10, supplierPrice: EGP(50) });
   assert.equal(b.cash('f1'), -EGP(500));
 });
 
@@ -52,7 +52,7 @@ test('٤: المشوار حركة واحدة للسواق وعلى المزرع�
 
 test('٥: مافيش حساب للمكتب، والسعرين محفوظين في الحركة', () => {
   const b = book();
-  const x = b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 100, supplierPrice: EGP(50), farmPrice: EGP(55) });
+  const x = b.ice({ factoryId: 'i1', farmId: 'f1', qty: 100, supplierPrice: EGP(50), farmPrice: EGP(55) });
   assert.deepEqual([x.supplierPrice, x.farmPrice], [EGP(50), EGP(55)], 'الفرق يتحسب من الحركة لو احتاجه بعدين');
   assert.equal('office' in b.s, false);
   assert.throws(() => b.do('expense', { on: 'office', amount: EGP(250), note: 'إيجار ميزان' }), /on/);

@@ -10,7 +10,7 @@ const settled = (o = {}) => {
   const b = book();
   b.do('setEntity', { entityId: 'd2', kind: 'driver', name: 'سواق باء' });
   b.do('sale', sale({ date: D, driverId: 'd1' }));
-  b.st = b.do('settle', settle({ date: '2026-12-19', ...o }), { acceptPendingTrips: true });
+  b.st = b.do('settle', settle({ date: '2026-12-19', ...o }), { acceptPending: true });
   return b;
 };
 const late = { date: D, farmId: 'f1', amount: EGP(200), note: 'عمال' };
@@ -39,7 +39,7 @@ test('المزرعة كانت قبضت: الفرق يتحاسب بره ويتأ�
   const e = ask(b, 'reconfirm', { id: b.st.id });
   assert.equal(e.close, -EGP(200));
   b.do('reconfirm', { id: b.st.id }, { acceptClose: e.close });
-  b.do('settle', settle(), { acceptPendingTrips: true });
+  b.do('settle', settle(), { acceptPending: true });
   assert.deepEqual(b.s.settlements.map(s => s.net), [EGP(95650), EGP(95850)], 'التصفية الجديدة مالهاش دعوة');
   assert.equal(b.cash('f1'), EGP(95850));
   assert.equal(statement(b.s, 'f1').at(-1).after, EGP(95850));
@@ -48,8 +48,10 @@ test('المزرعة كانت قبضت: الفرق يتحاسب بره ويتأ�
 test('التلج والرحلة زي المصروف، وسعر المزرعة بس هو اللي يأثّر', () => {
   const b = settled();
   const ice = { date: D, farmId: 'f1', factoryId: 'i1', qty: 10, supplierPrice: EGP(50), farmPrice: EGP(55) };
-  assert.equal(ask(b, 'ice', ice).netDelta, -EGP(550));
-  b.do('ice', ice, { acceptNetDelta: -EGP(550) });
+  const { id } = b.do('ice', ice); // التسجيل على المصنع بس، فمافيش سؤال
+  assert.equal(b.s.settlements[0].pending, null);
+  assert.equal(ask(b, 'confirmIce', { id }).netDelta, -EGP(550));
+  b.do('confirmIce', { id }, { acceptNetDelta: -EGP(550) });
   assert.equal(b.cash('i1'), EGP(500));
   const trip = { date: D, farmId: 'f1', driverId: 'd1', supplierFare: EGP(700), farmFare: EGP(800) };
   assert.equal(ask(b, 'confirmTrip', trip).netDelta, -EGP(800));
@@ -70,7 +72,7 @@ test('تعديله وإلغاؤه وإلغاء التصفية بعده', () => {
   b.do('expense', late, { acceptNetDelta: -EGP(200) });
   b.do('cancel', { id: b.st.id });
   assert.equal(b.s.cycles.get('f1').costTotal, EGP(200), 'رجع للدورة المفتوحة');
-  b.do('settle', settle(), { acceptPendingTrips: true });
+  b.do('settle', settle(), { acceptPending: true });
   assert.equal(b.s.settlements[0].net, EGP(95650));
 });
 

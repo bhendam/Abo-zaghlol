@@ -105,7 +105,7 @@ test('مصروف اتعدّل أو اتلغى بعد التصفية: نفس ال
   const b = book();
   b.do('sale', sale());
   const e = b.do('expense', { farmId: 'f1', amount: EGP(1000), note: 'عمال' });
-  const i = b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 10, supplierPrice: EGP(50) });
+  const i = b.ice({ factoryId: 'i1', farmId: 'f1', qty: 10, supplierPrice: EGP(50) });
   const s = b.do('settle', settle());
   assert.deepEqual([s.costs.length, s.costTotal], [2, EGP(1500)]);
   pay(b, 94350);

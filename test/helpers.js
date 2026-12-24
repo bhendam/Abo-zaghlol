@@ -17,6 +17,8 @@ export function book(today = '2026-12-20') {
       b.ledger = appendChecked(b.ledger, recs);
       return recs[0];
     },
+    // تلج متسجّل ومتأكد على المزرعة
+    ice: (input, opts) => b.do('confirmIce', { id: b.do('ice', input).id }, opts),
     cash: id => b.s.cash.get(id) || 0,
     commission: () => b.s.settlements.reduce((t, st) => t + st.commissionNow, 0),
     box: id => (b.s.boxes.get(id) || { intact: 0, damaged: 0 }),

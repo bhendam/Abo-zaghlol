@@ -135,8 +135,8 @@ test('من غير نوع افتراضي: الاقتراح يظهر والتأك�
 test('تصفية المزرعة تنبّه لو فيه رحلة مستنية، عشان تكلفتها ماتضيعش', () => {
   const b = withTypes();
   b.do('sale', load());
-  assert.throws(() => b.do('settle', settle()), e => e.code === 'PENDING_TRIPS' && e.trips.length === 1);
-  b.do('settle', settle(), { acceptPendingTrips: true });
+  assert.throws(() => b.do('settle', settle()), e => e.code === 'PENDING' && e.trips.length === 1);
+  b.do('settle', settle(), { acceptPending: true });
   assert.equal(b.cash('f1'), EGP(95850));
 });
 

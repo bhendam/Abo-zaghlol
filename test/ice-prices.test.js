@@ -14,17 +14,17 @@ const priced = () => {
 
 test('السعرين بييجوا من المصنع، ويتعدّلوا في الحركة', () => {
   const b = priced();
-  b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 10 });
+  b.ice({ factoryId: 'i1', farmId: 'f1', qty: 10 });
   assert.deepEqual([b.cash('i1'), b.cash('f1')], [EGP(500), -EGP(550)]);
-  b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 10, supplierPrice: EGP(52), farmPrice: EGP(60) });
+  b.ice({ factoryId: 'i1', farmId: 'f1', qty: 10, supplierPrice: EGP(52), farmPrice: EGP(60) });
   assert.deepEqual([b.cash('i1'), b.cash('f1')], [EGP(1020), -EGP(1150)]);
-  b.do('ice', { factoryId: 'i2', farmId: 'f2', qty: 2 });
+  b.ice({ factoryId: 'i2', farmId: 'f2', qty: 2 });
   assert.equal(b.cash('f2'), -EGP(90), 'مصنع من غير سعر عميل: سعر الشراء');
 });
 
 test('تغيير سعر المصنع مايغيّرش القديم، والكشف بسعر الشراء بس', () => {
   const b = priced();
-  b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 10 });
+  b.ice({ factoryId: 'i1', farmId: 'f1', qty: 10 });
   b.do('setEntity', { entityId: 'i1', price: EGP(80), farmPrice: EGP(90) });
   assert.deepEqual([b.cash('i1'), b.cash('f1')], [EGP(500), -EGP(550)]);
   const [row] = iceStatement(b.s, 'i1').rows;
@@ -33,7 +33,7 @@ test('تغيير سعر المصنع مايغيّرش القديم، والكش�
 
 test('من غير سعر في المصنع ولا في الحركة: يترفض', () => {
   const b = book();
-  assert.throws(() => b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 10 }), /سعر/);
+  assert.throws(() => b.ice({ factoryId: 'i1', farmId: 'f1', qty: 10 }), /سعر/);
   assert.throws(() => b.do('setEntity', { entityId: 'm1', farmPrice: 5 }), /المصنع/);
   assert.throws(() => b.do('setEntity', { entityId: 'm1', price: 5 }), /المصنع/);
 });
@@ -58,7 +58,7 @@ test('اقتراح التلج في التطليع: المصنع وسعر الع�
 
 test('سعر الشراء يتعدّل من ناحية المصنع، وحساب العميل ثابت حتى بعد التصفية', () => {
   const b = priced();
-  const x = b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 10, farmPrice: EGP(60) });
+  const x = b.ice({ factoryId: 'i1', farmId: 'f1', qty: 10, farmPrice: EGP(60) });
   assert.equal(b.cash('i1'), EGP(500), 'سعر الشراء من بيانات المصنع لوحده');
   const y = b.do('edit', { id: x.id, supplierPrice: EGP(48) });
   assert.deepEqual([b.cash('i1'), b.cash('f1')], [EGP(480), -EGP(600)]);

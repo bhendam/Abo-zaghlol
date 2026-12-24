@@ -104,6 +104,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
       const editable = b.s.live.filter(r => r.type !== 'entity' && r.type !== 'commission_adjust');
       const t = editable.length ? pick(editable) : null;
       const closedSales = b.s.live.filter(r => r.type === 'sale' && b.s.idx.covered.has(r.root || r.id));
+      const waiting = b.s.live.filter(r => r.type === 'ice' && !r.confirmed);
       const stale = b.s.settlements.filter(x => x.pending);
       const step = pick([
         stale.length && ['reconfirm', { id: pick(stale).id }], stale.length && ['reconfirm', { id: pick(stale).id }],
@@ -112,6 +113,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
         ['collect', { date, merchantId, amount }], ['payFarm', { date, farmId, amount }],
         ['discount', { date, merchantId, amount: 1 + rnd(9999), kind: pick(['discount', 'bad_debt']), note: 'x' }],
         ['ice', { date, factoryId: 'i1', farmId, qty: 1 + rnd(99), supplierPrice: 1 + rnd(9999), farmPrice: 1 + rnd(9999) }],
+        ...(waiting.length ? Array(2).fill(['confirmIce', { id: pick(waiting).id, farmPrice: 1 + rnd(9999) }]) : []), ['confirmDay', { date, farmId }],
         ['trip', { date, driverId: 'd1', farmId, supplierFare: 1 + rnd(9999), farmFare: 1 + rnd(9999) }],
         ['trip', { date, driverId: 'd1', supplierFare: 1 + rnd(9999) }],
         ['expense', { date, farmId, amount, note: 'x' }], ['openCash', { date, entityId: pick(['m1', 'f1', 'd1', 'i1']), amount: amount - 4000000 }],
@@ -128,6 +130,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
       ].filter(Boolean));
       try { b.do(...step); } catch (e) {
         if (e.code === 'CONFIRM') b.do(...step, { acceptNetDelta: e.netDelta, acceptClose: e.close });
+        else if (e.code === 'PENDING' && step[0] === 'settle') b.do(...step, { acceptPending: true });
         else if (!e.code) throw e;
       }
     }
@@ -142,7 +145,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     const T = s.totals;
     const outside = s.live.reduce((t, r) => t + (r.type === 'settlement_confirm' ? r.closed : 0), 0);
     // اللي بيفضل بين الأطراف = العمولة وفروق السعرين ناقص الخصومات. محسوب هنا من الحركات، مش من المحرك
-    const margin = s.live.reduce((t, r) => t + (r.type === 'ice' ? r.qty * (r.farmPrice - r.supplierPrice)
+    const margin = s.live.reduce((t, r) => t + (r.type === 'ice' ? r.qty * ((r.confirmed ? r.farmPrice : 0) - r.supplierPrice)
       : r.type === 'trip' ? (r.farmFare || 0) - r.supplierFare : r.type === 'discount' ? -r.amount : r.type === 'forgive' ? (r.entityId === 'd1' ? r.amount : -r.amount) : 0), b.commission());
     const opened = s.live.reduce((t, r) => t + (r.type === 'opening_cash' ? (r.entityId === 'm1' ? r.amount : -r.amount) : 0), 0);
     assert.equal(T.merchant - T.farm - T.driver - T.factory - margin - opened, out + outside - sum('collection'), `دفتر ${run}`);

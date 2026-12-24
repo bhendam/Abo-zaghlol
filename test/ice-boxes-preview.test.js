@@ -13,7 +13,7 @@ const look = (b, name, input, opts) => preview(b.ledger, ops[name](b.s, input, b
 
 test('السواق على التلج بيان بس: مافيش اقتراح رحلة ولا رصيد', () => {
   const b = book();
-  const x = b.do('ice', ice({ driverId: 'd1' }));
+  const x = b.ice(ice({ driverId: 'd1' }));
   assert.equal(x.driverId, 'd1');
   assert.equal(b.cash('d1'), 0);
   assert.equal(b.cash('f1'), -EGP(500));
