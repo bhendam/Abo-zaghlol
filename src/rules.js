@@ -21,7 +21,7 @@ const SHAPES = {
   driver_advance: { driverId: 'driver', amount: 'pos' },
   driver_payment: { driverId: 'driver', amount: 'pos' },
   factory_payment: { factoryId: 'factory', amount: 'pos' },
-  ice: { factoryId: 'factory', farmId: 'farm', driverId: 'driver?', qty: 'pos', supplierPrice: 'pos', farmPrice: 'zero' },
+  ice: { factoryId: 'factory', farmId: 'farm', driverId: 'driver?', qty: 'pos', supplierPrice: 'pos', farmPrice: 'zero', confirmed: 'bool?' },
   trip: { driverId: 'driver', routeId: 'route?', farmId: 'farm?', supplierFare: 'pos', farmFare: 'zero?', suggested: 'bool?' },
   trip_dismiss: { driverId: 'driver', farmId: 'farm' },
   expense: { farmId: 'farm', driverId: 'driver?', amount: 'pos' },
@@ -37,23 +37,26 @@ const SHAPES = {
   settlement_confirm: { settlementId: 'text', farmId: 'farm', total: 'zero', commission: 'zero', costTotal: 'zero', closed: 'int' },
   commission_adjust: { settlementId: 'text', farmId: 'farm', saleRoot: 'text', amount: 'int' },
   late_cost: { settlementId: 'text', farmId: 'farm', costRoot: 'text' },
+  day_confirm: { farmId: 'farm', items: 'roots' },
   period_lock: { until: 'any' },
   season: { name: 'text' },
   void: { voidOf: 'text' },
 };
-const NOT_EDITABLE = ['entity', 'company', 'settlement', 'settlement_confirm', 'commission_adjust', 'late_cost', 'period_lock', 'season', 'void'];
-const NOT_VOIDABLE = ['entity', 'company', 'commission_adjust', 'late_cost', 'period_lock', 'season', 'void'];
+const NOT_EDITABLE = ['entity', 'company', 'day_confirm', 'settlement', 'settlement_confirm', 'commission_adjust', 'late_cost', 'period_lock', 'season', 'void'];
+const NOT_VOIDABLE = ['entity', 'company', 'day_confirm', 'commission_adjust', 'late_cost', 'period_lock', 'season', 'void'];
 const LOCK_FREE = ['entity', 'company', 'period_lock', 'season'];
 
 /* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
 export const rootOf = r => r.root || r.id;
-export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), lateCosts: new Map(), openings: new Map(), confirms: new Map(), company: {}, lockedUntil: '' });
+export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), lateCosts: new Map(), dayConfirms: new Map(), openings: new Map(), confirms: new Map(), company: {}, lockedUntil: '' });
 
 const COMPANY = ['name', 'phone', 'logo'];
 const LOGO_MAX = 300000; // حروف، يعني حوالي ٢٢٠ كيلو. الشاشة تصغّر الصورة قبل ما تبعتها
 export const companyOf = x => Object.fromEntries(COMPANY.map(k => [k, x.company[k]?.value ?? '']));
 
 const openingKey = r => r.type === 'opening_cash' ? 'cash:' + r.entityId : r.type === 'opening_box' ? 'box:' + r.loc : null;
+
+export const dayKey = r => r.date + '|' + r.farmId;
 
 // مصاريف التصفية: اللي كانت فيها، واللي اتكتبت متأخر على تطليعاتها
 const costRoots = (x, st) => [...st.costs, ...(x.lateCosts.get(st.id) || [])];
@@ -89,6 +92,7 @@ export function indexAdd(x, r) {
   x.current.set(root, r);
   if (openingKey(r)) x.openings.set(openingKey(r), r.id);
   if (r.type === 'settlement') [...r.sales, ...r.costs].forEach(s => x.covered.set(s, r.id));
+  if (r.type === 'day_confirm') x.dayConfirms.set(dayKey(r), r);
   if (r.type === 'late_cost') { x.covered.set(r.costRoot, r.settlementId); x.lateCosts.set(r.settlementId, [...(x.lateCosts.get(r.settlementId) || []), r.costRoot]); }
   if (r.type === 'settlement_confirm') x.confirms.set(r.settlementId, [...(x.confirms.get(r.settlementId) || []), r]);
   return x;
@@ -232,6 +236,12 @@ const EXTRA = {
     const st = x.recs.get(r.settlementId);
     if (!st || st.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId || !st.sales.includes(r.saleRoot) || !r.amount) fail('SETTLE', 'فرق عمولة من غير تصفية');
   },
+  day_confirm(x, r) {
+    for (const id of r.items) {
+      const c = x.recs.get(id);
+      if (!c || x.dead.has(id) || farmCharge(c) === undefined || dayKey(c) !== dayKey(r)) fail('DAY', 'مصروف مش من مصاريف اليوم ده');
+    }
+  },
   late_cost(x, r) {
     const st = x.recs.get(r.settlementId), c = x.current.get(r.costRoot);
     if (!st || st.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId || !c || farmCharge(c) === undefined || c.farmId !== r.farmId || c.date > st.date || x.covered.has(r.costRoot)) fail('SETTLE', 'مصروف متأخر على تصفية مش مظبوطة');
@@ -282,7 +292,9 @@ export function checkNext(x, r) {
       if (r.farmId !== t.farmId) fail('SETTLE', 'البيعة متصفّية: عشان تغيّر المزرعة الغيها وسجّلها من جديد');
     }
     if (r.type !== 'sale' && x.covered.has(r.root) && (r.farmId !== t.farmId)) fail('SETTLE', 'المصروف متصفّي: عشان تغيّر المزرعة الغيه وسجّله من جديد');
+    if (t.confirmed && !r.confirmed && x.covered.has(r.root)) fail('SETTLE', 'التلج متصفّي: عشان تشيله من على المزرعة الغيه');
   } else if (r.root) fail('TARGET', 'أصل من غير تعديل');
+  else if (r.confirmed) fail('FIELD', 'التلج بيتسجّل الأول، والتأكيد لوحده');
   EXTRA[r.type]?.(x, r);
   const key = openingKey(r), has = key && x.openings.get(key);
   if (has && has !== r.replaces) fail('OPENING', 'الجهة ليها رصيد افتتاحي، عدّله بدل ما تضيف تاني');

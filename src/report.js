@@ -1,18 +1,22 @@
 // ملخص الشهر: كل رقم محسوب من الحركات. مافيش رصيد ولا حساب للمكتب.
 import { fail } from './errors.js';
+import { farmCharge } from './money.js';
 
 const monthOf = r => r.date.slice(0, 7);
 
 /* الصافي = العمولة + فرق سعر التلج + فرق سعر الرحلات − خصومات − ديون معدومة − سماح − شراء بكش − مصاريف الشركة.
    ده مكسب على الورق مش فلوس في الإيد: المبيع ممكن يكون لسه مادفعش.
-   العمولة بشهر التصفية، والتصحيح بيرجع لشهر التصفية نفسها. waiting: بيع لحد آخر الشهر لسه ماتصفّاش. */
+   العمولة بشهر التصفية، والتصحيح بيرجع لشهر التصفية نفسها. waiting: بيع لحد آخر الشهر لسه ماتصفّاش، وتلج الشهر اللي لسه ماتأكدش. */
 export function monthSummary(state, month) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) fail('FIELD', 'شهر غلط');
-  const m = { month, commission: 0, iceMargin: 0, tripMargin: 0, discounts: 0, badDebts: 0, forgiven: 0, boxPurchases: 0, companyExpenses: 0, byCategory: {}, net: 0, waiting: { farms: 0, sales: 0, amount: 0 } };
+  const m = { month, commission: 0, iceMargin: 0, tripMargin: 0, discounts: 0, badDebts: 0, forgiven: 0, boxPurchases: 0, companyExpenses: 0, byCategory: {}, net: 0, waiting: { farms: 0, sales: 0, amount: 0, ice: 0, iceAmount: 0 } };
   for (const s of state.settlements) if (monthOf(s) === month) m.commission += s.commissionNow;
   for (const r of state.live) {
     if (monthOf(r) !== month) continue;
-    if (r.type === 'ice') m.iceMargin += r.qty * (r.farmPrice - r.supplierPrice);
+    if (r.type === 'ice') {
+      m.iceMargin += (farmCharge(r) || 0) - r.qty * r.supplierPrice; // المستني تكلفته على الشركة لحد ما يتأكد
+      if (!r.confirmed) { m.waiting.ice++; m.waiting.iceAmount += r.qty * r.farmPrice; }
+    }
     // رحلة من غير مزرعة تكلفتها كلها على الشركة
     else if (r.type === 'trip') m.tripMargin += (r.farmFare || 0) - r.supplierFare;
     else if (r.type === 'discount') m[r.kind === 'bad_debt' ? 'badDebts' : 'discounts'] += r.amount;

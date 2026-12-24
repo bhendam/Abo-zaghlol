@@ -17,7 +17,7 @@ export function commissionTarget(settlement, total) {
 // اللي بيتخصم من المزرعة في الدورة: مصروف وتلج ومشوار. أي حركة تانية: undefined
 export function farmCharge(r) {
   if (r.type === 'expense') return r.amount;
-  if (r.type === 'ice') return r.qty * r.farmPrice;
+  if (r.type === 'ice') return r.confirmed ? r.qty * r.farmPrice : undefined; // قبل التأكيد: على المصنع بس
   if (r.type === 'trip' && r.farmId) return r.farmFare;
 }
 

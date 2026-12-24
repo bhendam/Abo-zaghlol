@@ -26,9 +26,8 @@ test('٢: مزرعة عليها فلوس بعد التصفية تفضل بالس
 
 test('٣: التلج حركة واحدة بسعرين', () => {
   const b = book();
-  const before = b.ledger.length;
   b.ice({ factoryId: 'i1', farmId: 'f1', qty: 100, supplierPrice: EGP(50), farmPrice: EGP(55) });
-  assert.equal(b.ledger.length, before + 1);
+  assert.equal(b.s.live.length, 1);
   assert.equal(b.cash('i1'), EGP(5000));
   assert.equal(b.cash('f1'), -EGP(5500));
 });

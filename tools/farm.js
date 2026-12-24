@@ -11,7 +11,8 @@ const step = (label, name, input, opts) => {
 };
 const f = { farmId: 'f1' };
 step('بيع 40 بكش', 'sale', { ...f, merchantId: 'm1', boxes: 40, amount: EGP(60000) });
-step('تلج 100 × (50 مصنع / 55 مزرعة)', 'ice', { ...f, factoryId: 'i1', qty: 100, supplierPrice: EGP(50), farmPrice: EGP(55) });
+const ic = step('تلج 100 × 50 من المصنع، لسه ماتأكدش', 'ice', { ...f, factoryId: 'i1', qty: 100, supplierPrice: EGP(50), farmPrice: EGP(55) });
+step('أكّدت التلج على المزرعة × 55', 'confirmIce', { id: ic.id });
 step('مشوار 700 سواق / 800 مزرعة', 'trip', { ...f, driverId: 'd1', supplierFare: EGP(700), farmFare: EGP(800) });
 step('مصروف عمال', 'expense', { ...f, amount: EGP(1200), note: 'عمال' });
 step('دفعت للمزرعة قبل التصفية', 'payFarm', { ...f, amount: EGP(20000) });

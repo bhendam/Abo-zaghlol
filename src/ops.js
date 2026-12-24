@@ -4,6 +4,7 @@ import { rootOf, defaultFarmIn, editTarget, voidTarget, checkNext } from './rule
 import { commissionOf, commissionTarget, farmCharge, outsidePart } from './money.js';
 import { statement } from './derive.js';
 import { tripSuggestions } from './trips.js';
+import { pendingCosts, expenseDays } from './alerts.js';
 
 function maker(ctx) {
   const opId = ctx.newId();
@@ -53,11 +54,28 @@ export function forgive(state, input, ctx) {
 }
 
 // السعرين بييجوا من بيانات المصنع ويتنسخوا جوه الحركة، فتغييرهم بعدين مابيلمسش القديم
-export function ice(state, raw, ctx, opts) {
+// التسجيل على المصنع بس. المزرعة بتتحمّل بيه لما confirmIce يتعمل
+export function ice(state, raw, ctx) {
   const input = withFarm(state, raw), factory = state.idx.entities.get(input.factoryId);
   const supplierPrice = input.supplierPrice ?? factory?.price;
   if (factory && !supplierPrice) fail('FIELD', 'سجّل سعر الشراء في بيانات المصنع');
-  return lateFix(state, [maker(ctx)('ice', { ...input, supplierPrice, farmPrice: input.farmPrice ?? factory?.farmPrice ?? supplierPrice })], ctx, opts);
+  return [maker(ctx)('ice', { ...input, supplierPrice, farmPrice: input.farmPrice ?? factory?.farmPrice ?? supplierPrice })];
+}
+// تأكيد التلج على المزرعة: نسخة جديدة من نفس الحركة، فلو العدد اتغيّر هنا بيتغيّر عند المصنع كمان
+export function confirmIce(state, input, ctx, opts) {
+  const old = editTarget(state.idx, input.id);
+  if (old.type !== 'ice') fail('TARGET', 'دي مش حركة تلج');
+  if (old.confirmed) fail('TARGET', 'التلج ده متأكد');
+  return edit(state, { ...input, confirmed: true }, ctx, opts);
+}
+// زرار تأكيد مصاريف المزرعة في يوم: بيحفظ هي كانت إيه وقت التأكيد، ومابيغيّرش أي رصيد
+export function confirmDay(state, raw, ctx) {
+  const input = withFarm(state, raw), date = input.date || ctx.today;
+  const d = expenseDays(state, { farmId: input.farmId }).find(x => x.date === date);
+  if (d && (d.pending.ice.length || d.pending.trips.length)) fail('PENDING', 'فيه تلج أو رحلة لسه ماتأكدوش في اليوم ده', d.pending);
+  if (!d) fail('EMPTY', 'مافيش مصاريف في اليوم ده');
+  if (d.status === 'confirmed') fail('EMPTY', 'مافيش جديد من آخر تأكيد');
+  return [maker(ctx)('day_confirm', { ...input, date, items: d.items })];
 }
 
 // السعر بيتنسخ من نوع المشوار جوه الرحلة، فتغيير الإعدادات مابيلمسش القديم
@@ -113,6 +131,7 @@ function mustBeEmpty(state, e) {
   const id = e.entityId;
   if (state.cash.get(id)) fail('BALANCE', `${e.name}: عليها رصيد، أرشفها بدل الحذف`);
   if (state.boxes.get(id)?.intact) fail('BALANCE', `${e.name}: معاها بكش، أرشفها بدل الحذف`);
+  if (pendingCosts(state, { farmId: id }).ice.length && e.kind === 'farm') fail('BALANCE', `${e.name}: عليها تلج لسه ماتأكدش`);
   if (state.driverDamage.get(id)) fail('BALANCE', `${e.name}: عليه تالف متابعة، أرشفه بدل الحذف`);
   if (state.cycles.get(id)?.sales.length) fail('BALANCE', `${e.name}: ليها دورة مفتوحة، أرشفها بدل الحذف`);
 }
@@ -125,15 +144,18 @@ export function removeEntity(state, { entityId }, ctx) {
   return all.map(x => make('entity', { entityId: x.entityId, ...Object.fromEntries(ENTITY_FIELDS.map(k => [k, x[k]])), deleted: true }));
 }
 
-export function settle(state, raw, ctx, { acceptPendingTrips } = {}) {
+export function settle(state, raw, ctx, { acceptPending } = {}) {
   const input = withFarm(state, raw), date = input.date || ctx.today;
   const open = (state.cycles.get(input.farmId)?.sales || []).filter(s => s.date <= date);
   if (!open.length) fail('SETTLE', 'مافيش بيعات للتصفية');
   if (state.settlements.some(s => s.farmId === input.farmId && s.pending)) fail('RECONFIRM', 'فيه تصفية قديمة للمزرعة اتعدّلت. أكّدها الأول');
   const drafts = open.filter(s => !s.amount);
   if (drafts.length) fail('DRAFTS', `فيه ${drafts.length} بيعة من غير سعر. اكتب سعرها الأول`, { ids: drafts.map(s => s.id) });
-  const trips = tripSuggestions(state, { farmId: input.farmId }).filter(t => t.date <= date);
-  if (trips.length && !acceptPendingTrips) fail('PENDING_TRIPS', `فيه ${trips.length} رحلة مستنية تأكيد، وتكلفتها مش داخلة التصفية`, { trips });
+  const { ice: waiting, trips } = pendingCosts(state, { farmId: input.farmId, to: date });
+  if ((trips.length || waiting.length) && !acceptPending) {
+    const what = [waiting.length && `${waiting.length} تلج`, trips.length && `${trips.length} رحلة`].filter(Boolean).join(' و');
+    fail('PENDING', `فيه ${what} مستني تأكيد، وتكلفته مش داخلة التصفية`, { ice: waiting, trips });
+  }
   const total = open.reduce((t, s) => t + s.amount, 0);
   const costs = state.cycles.get(input.farmId).costs.filter(c => c.date <= date);
   const autoCommission = commissionOf(total, input.num, input.den);
@@ -188,8 +210,8 @@ export function edit(state, { id, ...patch }, ctx, { acceptNetDelta } = {}) {
   const old = editTarget(state.idx, id), make = maker(ctx);
   const { seq, hash, prevHash, id: _, opId, createdAt, ...body } = old;
   const rec = make(old.type, { ...body, ...patch, replaces: old.id, root: rootOf(old) });
-  // مصروف مفتوح اتنقل ليوم أو مزرعة أو سواق تطليعته متصفّية
-  const moved = ['date', 'farmId', 'driverId'].some(k => rec[k] !== old[k]);
+  // تلج اتأكد، أو مصروف مفتوح اتنقل ليوم أو مزرعة أو سواق تطليعته متصفّية
+  const moved = farmCharge(old) === undefined || ['date', 'farmId', 'driverId'].some(k => rec[k] !== old[k]);
   if (moved && !state.idx.covered.has(rootOf(old))) return lateFix(state, [rec], ctx, { acceptNetDelta });
   // السعر الفاضي والمزرعة الجديدة بيترفضوا في rules.js، فمانسألش عن عمولة تعديل مرفوض
   const willRefuse = rec.farmId !== old.farmId || (old.type === 'sale' && !rec.amount);
