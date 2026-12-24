@@ -18,6 +18,7 @@ const MONEY = {
   settlement: r => [[r.farmId, -r.commission]],
   commission_adjust: r => [[r.farmId, -r.amount]],
   settlement_confirm: r => [[r.farmId, -r.closed]], // اللي اتحاسب بره البرنامج
+  forgive: r => [[r.entityId, -r.amount]],
   opening_cash: r => [[r.entityId, r.amount]],
 };
 export const moneyEffects = r => MONEY[r.type]?.(r) || [];
@@ -42,7 +43,8 @@ export function derive(ledger, { asOf } = {}) {
   let live = [...idx.current.values()].filter(r => r.type !== 'entity' && r.type !== 'company' && r.type !== 'season' && r.type !== 'period_lock'
     && !(r.settlementId && idx.dead.has(r.settlementId)));
   // تصحيح التصفية وتأكيدها مكانهم جنب التصفية نفسها، عشان كشف التصفيات اللي بعدها مايتغيّرش
-  const ord = r => idx.order.get(rootOf(r)), host = r => r.settlementId ? idx.recs.get(r.settlementId) : r;
+  // رصيد البداية قبل أي حركة في يومه، حتى لو اتكتب بعدها
+  const ord = r => r.type.startsWith('opening_') ? -1 : idx.order.get(rootOf(r)), host = r => r.settlementId ? idx.recs.get(r.settlementId) : r;
   const key = new Map(live.map(r => [r, [host(r).date, ord(host(r)), ord(r)]]));
   live.sort((a, b) => {
     const x = key.get(a), y = key.get(b);
@@ -111,6 +113,14 @@ export function boxKind(state, { from, to }) {
 export const listOf = (state, kind, { archived = false, clientId } = {}) => [...state.idx.entities.values()]
   .filter(e => e.kind === kind && !e.deleted && (archived || !e.archived) && (!clientId || e.clientId === clientId))
   .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+
+// الأرصدة اللي لسه ماتكتبلهاش رصيد بداية. اللي بادئ من صفر يتكتبله صفر، فمايظهرش هنا
+export function withoutOpening(state) {
+  const hasBoxes = ['farm', 'merchant'], rows = [{ id: WH, cash: false, boxes: !state.idx.openings.has('box:' + WH) }];
+  for (const kind of [...hasBoxes, 'driver', 'factory']) for (const { entityId: id } of listOf(state, kind))
+    rows.push({ id, cash: !state.idx.openings.has('cash:' + id), boxes: hasBoxes.includes(kind) && !state.idx.openings.has('box:' + id) });
+  return rows.filter(r => r.cash || r.boxes);
+}
 
 export const defaultFarm = (state, clientId) => defaultFarmIn(state.idx, clientId);
 

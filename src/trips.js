@@ -5,22 +5,23 @@ export function defaultRoute(state, business) {
   for (const e of state.idx.entities.values()) if (e.kind === 'route' && e.business === business && e.isDefault && !e.deleted && !e.archived) return e;
 }
 
-// تطليعة التلج: بتاعة سواقه، أو الوحيدة في يوم المزرعة. لو أكتر من واحدة مانخمّنش (undefined)
+// تطليعة التلج أو المصروف: بتاعة سواقه، أو الوحيدة في يوم المزرعة. لو أكتر من واحدة مانخمّنش (undefined)
 const dayOf = r => r.date + '|' + r.farmId;
 function byDay(all) {
   const m = new Map();
   for (const l of all) m.set(dayOf(l), [...(m.get(dayOf(l)) || []), l]);
   return m;
 }
-function loadOfIce(ice, days) {
-  const day = days.get(dayOf(ice)) || [];
-  return (ice.driverId && day.find(l => l.driverId === ice.driverId)) || (day.length === 1 ? day[0] : undefined);
+const isCost = r => r.type === 'ice' || r.type === 'expense';
+function loadOfCost(r, days) {
+  const day = days.get(dayOf(r)) || [];
+  return (r.driverId && day.find(l => l.driverId === r.driverId)) || (day.length === 1 ? day[0] : undefined);
 }
-// تلج يومه فيه كذا تطليعة ومش معروف بتاع أنهي. المستخدم يختار بإنه يكتب سواقه
-export function unassignedIce(state, { farmId } = {}) {
+// تلج أو مصروف يومه فيه كذا تطليعة ومش معروف بتاع أنهي. المستخدم يختار بإنه يكتب سواقه
+export function unassignedCosts(state, { farmId } = {}) {
   const days = byDay(loads(state));
-  return state.live.filter(r => r.type === 'ice' && (!farmId || r.farmId === farmId)
-    && days.has(dayOf(r)) && !loadOfIce(r, days));
+  return state.live.filter(r => isCost(r) && (!farmId || r.farmId === farmId)
+    && days.has(dayOf(r)) && !loadOfCost(r, days));
 }
 
 // مرات التطليع: بيعات نفس اليوم ونفس المزرعة ونفس السواق تطليعة واحدة، حتى لو اتوزّعت على كذا مبيع
@@ -34,15 +35,16 @@ export function loads(state, { clientId, farmId, driverId, from, to } = {}) {
     if (r.type !== 'sale') continue;
     const owner = state.idx.entities.get(r.farmId).clientId;
     const k = keyOf(r);
-    const l = out.get(k) || { date: r.date, clientId: owner, farmId: r.farmId, driverId: r.driverId, sales: [], ice: [], iceQty: 0, boxes: 0, amount: 0, drafts: 0, trip: r.driverId ? trips.get(k) || 'pending' : 'none' };
+    const l = out.get(k) || { date: r.date, clientId: owner, farmId: r.farmId, driverId: r.driverId, sales: [], ice: [], iceQty: 0, expenses: [], expenseTotal: 0, boxes: 0, amount: 0, drafts: 0, trip: r.driverId ? trips.get(k) || 'pending' : 'none' };
     l.sales.push(r.id); l.boxes += r.boxes; l.amount += r.amount;
     if (!r.amount) l.drafts++;
     out.set(k, l);
   }
   const days = byDay(out.values());
   for (const r of state.live) {
-    const l = r.type === 'ice' && loadOfIce(r, days);
-    if (l) { l.ice.push(r.id); l.iceQty += r.qty; }
+    const l = isCost(r) && loadOfCost(r, days);
+    if (!l) continue;
+    if (r.type === 'ice') { l.ice.push(r.id); l.iceQty += r.qty; } else { l.expenses.push(r.id); l.expenseTotal += r.amount; }
   }
   return [...out.values()].filter(l => (!clientId || l.clientId === clientId) && (!farmId || l.farmId === farmId)
     && (!driverId || l.driverId === driverId) && (!from || l.date >= from) && (!to || l.date <= to));

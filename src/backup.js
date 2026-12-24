@@ -29,3 +29,12 @@ export function backupStatus(ledger, confirmed) {
   const i = confirmed ? ledger.findIndex(r => r.id === confirmed.lastId) : -1;
   return { done: i >= 0, since: ledger.length - 1 - i, at: i >= 0 ? confirmed.at : null, via: i >= 0 ? confirmed.via : null };
 }
+
+// النسخة التلقائية: كل ١٢ ساعة من آخر رفع مؤكد على Drive، لو فيه جديد. الشاشة تسأل وهي مفتوحة وفيه نت
+const EVERY = 12 * 3600 * 1000;
+export function backupDue(status, count, now) {
+  if (!count) return false;
+  if (status.via !== 'drive') return true;
+  const age = Date.parse(now) - Date.parse(status.at);
+  return status.since > 0 && !(age >= 0 && age < EVERY); // سالب = ساعة الموبايل رجعت، فمانستناش
+}

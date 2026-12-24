@@ -33,6 +33,7 @@ export const advance = simple('driver_advance');
 export const payDriver = simple('driver_payment');
 export const payFactory = simple('factory_payment');
 export const expense = simple('expense');
+export const companyExpense = simple('company_expense');
 export const box = simple('box', () => ({ intact: 0, damaged: 0 }));
 export const fixBoxes = simple('box_fix');
 export const audit = simple('audit');
@@ -41,6 +42,14 @@ export const openCash = simple('opening_cash');
 export const openBox = simple('opening_box');
 export const newSeason = simple('season');
 export const lockPeriod = (state, { until }, ctx) => [{ ...maker(ctx)('period_lock', {}), until }];
+
+// سماح: يقفل الباقي كله. المبلغ لازم يطابق الرصيد، عشان المستخدم يبقى شاف هو سايب كام
+export function forgive(state, input, ctx) {
+  const left = state.cash.get(input.entityId) || 0;
+  const rec = maker(ctx)('forgive', { ...input, amount: left });
+  if (left && rec.note && input.amount !== left) fail('CONFIRM', 'أكّد المبلغ اللي هيتقفل', { amount: left });
+  return [rec];
+}
 
 // السعرين بييجوا من بيانات المصنع ويتنسخوا جوه الحركة، فتغييرهم بعدين مابيلمسش القديم
 export function ice(state, raw, ctx) {
@@ -79,7 +88,15 @@ export function setCompany(state, input, ctx) {
 }
 
 const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'price', 'farmPrice', 'business', 'fare', 'farmFare', 'isDefault', 'num', 'den', 'archived', 'deleted'];
-export function setEntity(state, { farmId, farmName, ...input }, ctx) {
+// ومعاها رصيد البداية لو اتكتب. رصيد العميل الجديد بينزل على مزرعته الافتراضية
+export function setEntity(state, { openingCash, openingBoxes, ...input }, ctx) {
+  const recs = entityRecs(state, input, ctx), make = maker(ctx), id = (recs[0].kind === 'client' && recs[1] ? recs[1] : recs[0]).entityId;
+  const open = (type, fields) => ({ ...make(type, { date: input.date, ...fields }), opId: recs[0].opId });
+  if (openingCash !== undefined) recs.push(open('opening_cash', { entityId: id, amount: openingCash }));
+  if (openingBoxes !== undefined) recs.push(open('opening_box', { loc: id, intact: openingBoxes }));
+  return recs;
+}
+function entityRecs(state, { farmId, farmName, ...input }, ctx) {
   const isNew = !state.idx.entities.has(input.entityId);
   if ((farmId || farmName) && !(isNew && input.kind === 'client')) fail('FIELD', 'المزرعة الافتراضية بتتكتب مع عميل جديد بس');
   const old = state.idx.entities.get(input.entityId) || {};

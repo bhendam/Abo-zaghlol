@@ -97,7 +97,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
   for (let run = 0; run < 200; run++) {
     const b = book();
     b.do('setEntity', { entityId: 'f3', kind: 'farm', clientId: 'c1', name: 'مزرعة جيم' });
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 80; i++) {
       const date = `2026-12-${String(1 + rnd(20)).padStart(2, '0')}`;
       const amount = 1 + rnd(9000000);
       const farmId = pick(['f1', 'f2', 'f3']), merchantId = pick(['m1', 'm2']);

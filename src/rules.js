@@ -24,7 +24,9 @@ const SHAPES = {
   ice: { factoryId: 'factory', farmId: 'farm', driverId: 'driver?', qty: 'pos', supplierPrice: 'pos', farmPrice: 'zero' },
   trip: { driverId: 'driver', routeId: 'route?', farmId: 'farm?', supplierFare: 'pos', farmFare: 'zero?', suggested: 'bool?' },
   trip_dismiss: { driverId: 'driver', farmId: 'farm' },
-  expense: { farmId: 'farm', amount: 'pos' },
+  expense: { farmId: 'farm', driverId: 'driver?', amount: 'pos' },
+  company_expense: { category: 'text', amount: 'pos' },
+  forgive: { entityId: 'any', amount: 'int' },
   box: { from: 'text', to: 'text', intact: 'zero', damaged: 'zero', driverId: 'driver?', negligence: 'bool?', cost: 'pos?' },
   box_fix: { to: 'text', count: 'pos' },
   audit: { loc: 'loc', intact: 'zero', damaged: 'zero?' },
@@ -175,6 +177,12 @@ const EXTRA = {
     if (r.routeId && x.entities.get(r.routeId).business !== 'fish') fail('FIELD', 'المشوار ده خاص بالعلف');
   },
   expense(x, r) { needNote(r); },
+  forgive(x, r) {
+    const { kind } = entity(x, r.entityId, null, 'entityId');
+    if (kind !== 'merchant' && kind !== 'driver') fail('PARTY', 'السماح للمبيع والسواق بس');
+    if (!r.amount) fail('EMPTY', 'مافيش باقي يتقفل');
+    needNote(r);
+  },
   box(x, r) {
     const { from, to } = r;
     if (from === to) fail('BOX', 'الطرفين نفس المكان');

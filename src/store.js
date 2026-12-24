@@ -3,7 +3,7 @@ import { fail } from './errors.js';
 import { derive } from './derive.js';
 import { appendChecked } from './rules.js';
 import { chain, verifyChain } from './chain.js';
-import { exportBook, planImport, backupStatus } from './backup.js';
+import { exportBook, planImport, backupStatus, backupDue } from './backup.js';
 import { preview } from './preview.js';
 import * as ops from './ops.js';
 
@@ -29,6 +29,7 @@ export async function openStore() {
   const st = {
     ledger: [], state: null, health: null, canWrite: false,
     get backup() { return backupStatus(st.ledger, confirmed); },
+    backupDue: () => backupDue(st.backup, st.ledger.length, new Date().toISOString()),
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
     verify: () => verifyChain(st.ledger),
 

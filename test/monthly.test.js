@@ -94,8 +94,8 @@ test('سماح: يقفل باقي المبيع أو السواق للصفر في
   assert.deepEqual([b.cash('m1'), b.cash('d1')], [0, 0]);
   assert.throws(() => b.do('forgive', { entityId: 'm1', amount: 0, note: 'فرق' }), /مافيش باقي/);
   b.do('openCash', { entityId: 'f1', amount: EGP(50) });
-  assert.throws(() => b.do('forgive', { entityId: 'f1', amount: EGP(50), note: 'فرق' }), /المبيع والسواق/);
-  assert.throws(() => b.do('edit', { id: x.id, entityId: 'f1' }), /المبيع والسواق/);
+  assert.throws(() => b.do('forgive', { entityId: 'f1', amount: EGP(50), note: 'فرق' }), /للمبيع والسواق/);
+  assert.throws(() => b.do('edit', { id: x.id, entityId: 'f1' }), /للمبيع والسواق/);
   b.do('cancel', { id: x.id });
   assert.equal(b.cash('d1'), -EGP(30));
 });
