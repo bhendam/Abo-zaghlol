@@ -132,3 +132,20 @@ export function statement(state, id) {
   }
   return rows;
 }
+
+/* كشف مصنع التلج للمراجعة معاه: السواق أخد كام بلاطة لأنهي مزرعة، والمدفوع والرصيد.
+   مع فلتر سواق أو مزرعة بيبقى تلج بس من غير رصيد، لأن الرصيد ساعتها يبقى ناقص. */
+export function iceStatement(state, factoryId, { driverId, farmId, from, to } = {}) {
+  const part = !!(driverId || farmId), rows = [];
+  let after = 0, opening = 0, qty = 0, iceAmount = 0;
+  for (const r of state.live) {
+    const amount = moneyEffects(r).reduce((t, [acct, amt]) => acct === factoryId ? t + amt : t, 0);
+    if (!amount || (to && r.date > to)) continue;
+    after += amount;
+    if (from && r.date < from) { opening = after; continue; }
+    if (part && (r.type !== 'ice' || (driverId && r.driverId !== driverId) || (farmId && r.farmId !== farmId))) continue;
+    if (r.type === 'ice') { qty += r.qty; iceAmount += amount; }
+    rows.push({ id: r.id, type: r.type, date: r.date, driverId: r.driverId, farmId: r.farmId, qty: r.qty, price: r.supplierPrice, amount, after: part ? null : after });
+  }
+  return { rows, qty, iceAmount, opening: part ? null : opening, closing: part ? null : after };
+}

@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { book, sale, settle, EGP } from './helpers.js';
-import { loads, tripSuggestions, tripWarnings } from '../src/trips.js';
-import { boxKind } from '../src/derive.js';
+import { loads, tripSuggestions } from '../src/trips.js';
+import { boxKind, iceStatement } from '../src/derive.js';
 import { preview } from '../src/preview.js';
 import * as ops from '../src/ops.js';
 
@@ -11,49 +11,51 @@ const ice = (o = {}) => ({ factoryId: 'i1', farmId: 'f1', qty: 10, supplierPrice
 const one = { driverId: 'd1', farmId: 'f1', date: '2026-12-20' };
 const look = (b, name, input, opts) => preview(b.ledger, ops[name](b.s, input, b.ctx(), opts));
 
-test('سواق على التلج: اقتراح بس، ومن غير سواق مافيش اقتراح', () => {
+test('السواق على التلج بيان بس: مافيش اقتراح رحلة ولا رصيد', () => {
   const b = book();
-  b.do('ice', ice());
-  assert.equal(tripSuggestions(b.s).length, 0);
   const x = b.do('ice', ice({ driverId: 'd1' }));
+  assert.equal(x.driverId, 'd1');
   assert.equal(b.cash('d1'), 0);
-  assert.equal(b.cash('f1'), -EGP(1000));
-  assert.deepEqual(tripSuggestions(b.s).map(t => [t.driverId, t.farmId, t.ice]), [['d1', 'f1', [x.id]]]);
-  assert.equal(loads(b.s).length, 0, 'التلج لوحده مش تطليعة');
-  b.do('confirmTrip', { ...one, supplierFare: EGP(700) });
-  assert.equal(b.cash('d1'), EGP(700));
-  assert.throws(() => b.do('settle', settle()), /مافيش/);
-});
-
-test('تلج وتطليع لنفس السواق والمزرعة واليوم: رحلة واحدة', () => {
-  for (const iceFirst of [true, false]) {
-    const b = book();
-    if (iceFirst) b.do('ice', ice({ driverId: 'd1' }));
-    b.do('sale', sale({ driverId: 'd1', boxes: 5 }));
-    if (!iceFirst) b.do('confirmTrip', { ...one, supplierFare: EGP(700) });
-    if (!iceFirst) b.do('ice', ice({ driverId: 'd1' }));
-    else {
-      assert.equal(tripSuggestions(b.s).length, 1);
-      b.do('confirmTrip', { ...one, supplierFare: EGP(700) });
-    }
-    assert.equal(tripSuggestions(b.s).length, 0);
-    assert.equal(b.cash('d1'), EGP(700));
-    assert.equal(loads(b.s)[0].sales.length, 1);
-  }
-  const b = book();
-  b.do('ice', ice({ driverId: 'd1', date: '2026-12-19' }));
+  assert.equal(b.cash('f1'), -EGP(500));
+  assert.equal(tripSuggestions(b.s).length, 0);
+  assert.throws(() => b.do('confirmTrip', { ...one, supplierFare: EGP(700) }), e => e.code === 'NO_SUGGESTION');
   b.do('sale', sale({ driverId: 'd1' }));
-  assert.equal(tripSuggestions(b.s).length, 2, 'يومين مختلفين رحلتين');
+  assert.equal(tripSuggestions(b.s).length, 1, 'الاقتراح من البيعة بس');
 });
 
-test('البيعة اتلغت والتلج لسه بنفس السواق: الرحلة المؤكدة سليمة', () => {
+test('التلج جوه تطليعة نفس المزرعة ونفس اليوم، ومايتعدّش مرتين', () => {
   const b = book();
-  const i = b.do('ice', ice({ driverId: 'd1' })), x = b.do('sale', sale({ driverId: 'd1' }));
-  const t = b.do('confirmTrip', { ...one, supplierFare: EGP(700) });
-  b.do('cancel', { id: x.id });
-  assert.equal(tripWarnings(b.s).length, 0);
-  b.do('edit', { id: i.id, driverId: null });
-  assert.deepEqual(tripWarnings(b.s).map(w => w.id), [t.id]);
+  b.do('setEntity', { entityId: 'd2', kind: 'driver', name: 'سواق باء' });
+  b.do('sale', sale({ driverId: 'd1' }));
+  const a = b.do('ice', ice());
+  const c = b.do('ice', ice({ driverId: 'd2', qty: 5 }));
+  b.do('ice', ice({ farmId: 'f2' }));
+  b.do('ice', ice({ date: '2026-12-19' }));
+  assert.deepEqual(loads(b.s).map(l => [l.ice, l.iceQty]), [[[a.id, c.id], 15]], 'تطليعة واحدة: كل تلج اليوم فيها');
+  b.do('sale', sale({ driverId: 'd2' }));
+  assert.deepEqual(loads(b.s).map(l => [l.driverId, l.iceQty]), [['d1', 10], ['d2', 5]], 'تطليعتين: التلج مع سواقه');
+  assert.equal(loads(b.s, { driverId: 'd2' })[0].iceQty, 5);
+});
+
+test('كشف المصنع: مين أخد إيه لأنهي مزرعة، والرصيد بعد كل سطر', () => {
+  const b = book();
+  b.do('openCash', { entityId: 'i1', amount: EGP(100), date: '2026-12-01' });
+  b.do('ice', ice({ driverId: 'd1', date: '2026-12-05' }));
+  b.do('ice', ice({ driverId: 'd1', date: '2026-12-10', qty: 20, farmPrice: EGP(60) }));
+  b.do('ice', ice({ farmId: 'f2', date: '2026-12-11', qty: 4 }));
+  b.do('payFactory', { factoryId: 'i1', amount: EGP(600), date: '2026-12-12' });
+  const all = iceStatement(b.s, 'i1', { from: '2026-12-10', to: '2026-12-31' });
+  assert.deepEqual(all.rows.map(r => [r.type, r.date, r.driverId, r.farmId, r.qty, r.amount, r.after]), [
+    ['ice', '2026-12-10', 'd1', 'f1', 20, EGP(1000), EGP(1600)],
+    ['ice', '2026-12-11', undefined, 'f2', 4, EGP(200), EGP(1800)],
+    ['factory_payment', '2026-12-12', undefined, undefined, undefined, -EGP(600), EGP(1200)],
+  ]);
+  assert.deepEqual([all.opening, all.closing, all.qty, all.iceAmount], [EGP(600), EGP(1200), 24, EGP(1200)]);
+  assert.equal(all.closing, b.cash('i1'));
+  const d = iceStatement(b.s, 'i1', { driverId: 'd1' });
+  assert.deepEqual([d.rows.length, d.qty, d.iceAmount], [2, 30, EGP(1500)]);
+  assert.deepEqual([d.opening, d.closing, d.rows[0].after], [null, null, null], 'مع الفلتر مافيش رصيد، لأنه يبقى ناقص');
+  assert.equal(iceStatement(b.s, 'i1', { farmId: 'f2' }).qty, 4);
 });
 
 test('بكش فاضي من مزرعة لمبيع: العدد يتنقل ومافيش بيعة ولا فلوس', () => {
@@ -103,16 +105,4 @@ test('معاينة حركة قديمة قبل جرد: الرصيد بعد الج
   b.do('audit', { loc: 'f1', intact: 20, date: '2026-12-10' });
   const p = look(b, 'box', { from: 'f1', to: 'm1', intact: 5, date: '2026-12-05' });
   assert.deepEqual(p.boxes.map(r => r.loc), ['m1']);
-});
-
-test('«مافيش رحلة» على التلج الصبح ماتلغيش رحلة تطليع اتسجّل بعدها', () => {
-  const b = book();
-  b.do('ice', ice({ driverId: 'd1' }));
-  b.do('dismissTrip', one);
-  assert.equal(tripSuggestions(b.s).length, 0);
-  b.do('sale', sale({ driverId: 'd1' }));
-  assert.equal(tripSuggestions(b.s).length, 1);
-  b.do('dismissTrip', one);
-  b.do('sale', sale({ driverId: 'd1', merchantId: 'm2' }));
-  assert.equal(tripSuggestions(b.s).length, 0, 'نفس التطليعة اتقال عليها خلاص');
 });
