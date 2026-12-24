@@ -147,7 +147,7 @@ export function statement(state, id) {
   const rows = [];
   for (const r of state.live) {
     const amount = moneyEffects(r).reduce((t, [acct, amt]) => acct === id ? t + amt : t, 0);
-    if (amount || r.type === 'settlement') rows.push({ id: r.id, settlementId: r.settlementId, type: r.type, date: r.date, note: r.note, amount, after: after += amount });
+    if (amount || (r.type === 'settlement' && r.farmId === id)) rows.push({ id: r.id, settlementId: r.settlementId, type: r.type, date: r.date, note: r.note, amount, after: after += amount });
   }
   return rows;
 }
