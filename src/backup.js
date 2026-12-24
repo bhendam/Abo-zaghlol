@@ -1,28 +1,45 @@
 // النسخة الاحتياطية: ملف كامل، وفحص كل حركة قبل ما أي حاجة تتكتب.
 import { fail } from './errors.js';
 import { verifyChain, strip, bodyOf } from './chain.js';
-import { appendChecked } from './rules.js';
+import { checkIntegrity } from './rules.js';
+import { derive } from './derive.js';
 
-const APP = 'daftar2';
-export const exportBook = ledger => JSON.stringify({ app: APP, format: 1, count: ledger.length, tip: ledger.at(-1)?.hash || '', ledger });
+const APP = 'daftar2', FORMAT = 1; // يزيد لما شكل الحركات يتغيّر
+export const exportBook = ledger => JSON.stringify({ app: APP, format: FORMAT, count: ledger.length, tip: ledger.at(-1)?.hash || '', ledger });
 
-// يرجّع الحركات الناقصة عندنا بس. أي غلطة في الملف ترفضه كله.
-export async function planImport(local, text) {
+async function read(text) {
   let f;
   try { f = JSON.parse(text); } catch { fail('FILE', 'الملف مش نسخة سليمة'); }
-  if (f?.app !== APP || f.format !== 1 || !Array.isArray(f.ledger) || f.count !== f.ledger.length) fail('FILE', 'الملف مش نسخة من دفتر السماكة ٢');
+  if (f?.app !== APP || !Array.isArray(f.ledger) || f.count !== f.ledger.length) fail('FILE', 'الملف مش نسخة من دفتر السماكة ٢');
+  if (f.format !== FORMAT) fail('UPDATE', 'النسخة دي من إصدار أحدث. حدّث البرنامج الأول');
   const v = await verifyChain(f.ledger);
   if (!v.ok || (v.tip || '') !== f.tip) fail('CHAIN', 'السلسلة مكسورة: الملف اتلعب فيه أو ناقص');
-  const mine = new Map(local.map(r => [r.id, r]));
-  const fresh = [];
-  for (const r of f.ledger) {
-    const m = mine.get(r.id);
-    if (!m) fresh.push(strip(r));
-    else if (bodyOf(m) !== bodyOf(r)) fail('FILE', 'نفس رقم الحركة ببيانات مختلفة');
-  }
-  appendChecked(local, fresh);
-  return fresh;
+  const list = f.ledger.map(strip);
+  checkIntegrity(list);
+  derive(list); // لو الأرصدة ماتتحسبش منه يترفض هنا، قبل ما يتكتب
+  return list;
 }
+const side = l => ({ count: l.length, last: l.reduce((d, r) => r.date > d ? r.date : d, '') });
+/* نعرض للمستخدم قبل أي حاجة تتكتب:
+   merge الموبايل هو بداية الملف، فبيتزاد عليه · nothing الملف كله موجود هنا · replace اتفرّعوا، فالاستبدال بس
+   leaving: كام حركة هتخرج من الموبايل لو اختار الاستبدال */
+function compare(local, file) {
+  let same = 0;
+  while (same < local.length && same < file.length && bodyOf(local[same]) === bodyOf(file[same])) same++;
+  const mode = same === file.length ? 'nothing' : same === local.length ? 'merge' : 'replace';
+  return { mode, same, leaving: local.length - same, mine: side(local), file: side(file) };
+}
+export const inspectImport = async (local, text) => compare(local, await read(text));
+
+// الحركات اللي تتزاد على الموبايل. دفترين اتفرّعوا مايتدمجوش، لأن التحصيل اللي اتكتب في الاتنين هيتحسب مرتين
+export async function planImport(local, text) {
+  const file = await read(text), c = compare(local, file);
+  if (c.mode === 'nothing') fail('NOTHING', 'مافيش جديد في الملف ده', c);
+  if (c.mode === 'replace') fail('DIVERGED', 'الملف مش تكملة للي على الموبايل، فماينفعش يتدمج', c);
+  return file.slice(local.length);
+}
+// الملف كله مكان اللي على الموبايل. store.js بيحفظ القديم على جنب الأول
+export const planReplace = read;
 
 // since: عدد العمليات (جديد أو تعديل أو إلغاء) بعد آخر حركة مؤكدة في السجل، مش طرح رقمين، فعمره ما يبقى بالسالب
 const at = (ledger, mark) => mark ? ledger.findIndex(r => r.id === mark.lastId) : -1;

@@ -1,13 +1,12 @@
 // اقتراح التصفية: العمولة ومجموع المصاريف، ومعاهم اتحسبوا إزاي. المستخدم يعدّلهم قبل الحفظ.
 import { commissionOf, farmCharge } from './money.js';
 
-const RATIO = { num: 4, den: 96 };
-// نسبة المزرعة من بياناتها، وإلا آخر تصفية ليها، وإلا ٤ على ٩٦
+// نسبة المزرعة من بياناتها، وإلا آخر تصفية ليها، وإلا العامة من الإعدادات (٤ على ٩٦)
 function ratioOf(state, farmId) {
   const farm = state.idx.entities.get(farmId);
   if (farm?.num && farm.den) return farm;
   const last = state.settlements.findLast(s => s.farmId === farmId);
-  return last ? state.idx.recs.get(last.id) : RATIO;
+  return last ? state.idx.recs.get(last.id) : state.settings;
 }
 
 export function settleSuggestion(state, { farmId, date, num, den }) {

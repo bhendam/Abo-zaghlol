@@ -1,7 +1,7 @@
 // شكل كل حركة وقواعد قبولها. أي حركة، من نموذج أو من استيراد، بتعدّي من هنا.
 import { fail } from './errors.js';
 import { isDate } from './dates.js';
-import { commissionOf, farmCharge } from './money.js';
+import { commissionOf, farmCharge, ROUND_TO } from './money.js';
 
 export const WH = 'WH';
 const EXT_FROM = ['#PURCHASE', '#REPLACE', '#EXT'];
@@ -15,7 +15,7 @@ const SHAPES = {
   entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', farmPrice: 'zero?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
   company: { name: 'text?', phone: 'any?', logo: 'any?' },
   cycle_open: { farmId: 'farm' },
-  settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?' },
+  settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?', num: 'ratio?', den: 'ratio?', boxCounts: 'counts?', iceCounts: 'counts?', farmItems: 'names?', companyItems: 'names?', discountReasons: 'names?', plus: 'names?' },
   sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', amount: 'zero', lateTo: 'text?' },
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
@@ -26,7 +26,8 @@ const SHAPES = {
   ice: { factoryId: 'factory', farmId: 'farm', driverId: 'driver?', qty: 'pos', supplierPrice: 'pos', farmPrice: 'zero', confirmed: 'bool?' },
   trip: { driverId: 'driver', routeId: 'route?', farmId: 'farm?', supplierFare: 'pos', farmFare: 'zero?', suggested: 'bool?' },
   trip_dismiss: { driverId: 'driver', farmId: 'farm' },
-  expense: { farmId: 'farm', driverId: 'driver?', amount: 'pos' },
+  ice_dismiss: { farmId: 'farm' },
+  expense: { category: 'text', farmId: 'farm', driverId: 'driver?', amount: 'pos' },
   expense_cut: { farmId: 'farm', amount: 'pos' },
   company_expense: { category: 'text', amount: 'pos' },
   forgive: { entityId: 'any', amount: 'int' },
@@ -36,7 +37,7 @@ const SHAPES = {
   driver_damage_clear: { driverId: 'driver', count: 'pos' },
   opening_cash: { entityId: 'any', amount: 'int', recent: 'zero?' },
   opening_box: { loc: 'loc', intact: 'int', damaged: 'int?' },
-  settlement: { farmId: 'farm', cycleId: 'text', num: 'ratio', den: 'ratio', sales: 'list', total: 'pos', costs: 'roots', costTotal: 'zero', autoCommission: 'zero', commission: 'zero', reason: 'text?' },
+  settlement: { farmId: 'farm', cycleId: 'text', num: 'ratio', den: 'ratio', round: 'pos', fix: 'text?', sales: 'list', total: 'pos', costs: 'roots', costTotal: 'zero', autoCommission: 'zero', commission: 'zero', reason: 'text?' },
   settlement_confirm: { settlementId: 'text', farmId: 'farm', total: 'zero', commission: 'zero', costTotal: 'zero', closed: 'int' },
   commission_adjust: { settlementId: 'text', farmId: 'farm', saleRoot: 'text', amount: 'int' },
   settlement_reason: { settlementId: 'text', farmId: 'farm', reason: 'text' },
@@ -45,24 +46,26 @@ const SHAPES = {
   period_lock: { until: 'any' },
   season: { name: 'text' },
   void: { voidOf: 'text' },
+  undo: { undoOf: 'text' },
 };
-const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'settlement_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'period_lock', 'season', 'void'];
-const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'period_lock', 'season', 'void'];
-const LOCK_FREE = ['entity', 'company', 'settings', 'period_lock', 'season'];
+const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'settlement_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'period_lock', 'season', 'void', 'undo'];
+const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'period_lock', 'season', 'void', 'undo'];
+const LOCK_FREE = ['entity', 'company', 'settings', 'period_lock', 'season', 'undo'];
 
 /* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
 export const rootOf = r => r.root || r.id;
-export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), company: {}, settings: {}, lockedUntil: '' });
+export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), company: {}, settings: {}, lockedUntil: '', undone: new Set(), lastOp: null });
 
-const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'], SETTINGS = [...DAYS, 'lateDays', 'backupWarn', 'backupAuto'];
-// كل حقل بآخر قيمة ليه، فتغيير التليفون مايكررش اللوجو في السجل
-function latest(into, keys, r) {
-  for (const k of keys) if (r[k] !== undefined && !(into[k]?.at > r.createdAt)) into[k] = { value: r[k], at: r.createdAt };
-}
-// أيام الحساب: السواقين الخميس والتلج الجمعة، وتتغيّر من الإعدادات
-export const settingsOf = x => ({ driverDay: x.settings.driverDay?.value ?? 4, iceDay: x.settings.iceDay?.value ?? 5, lateDays: x.settings.lateDays?.value ?? 7, backupWarn: x.settings.backupWarn?.value ?? 10, backupAuto: x.settings.backupAuto?.value ?? 20 });
+const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'];
+// بداية الإعدادات. النسبة الفاضية معناها ٤ على ٩٦، و plus الفاضية معناها ترتيب الشاشة
+const DEFAULTS = { driverDay: 4, iceDay: 5, lateDays: 7, backupWarn: 10, backupAuto: 20, num: 4, den: 96, boxCounts: [70, 84, 60], iceCounts: [60, 70, 90],
+  farmItems: ['عمال', 'نثريات'], companyItems: ['إيجار', 'مرتبات', 'كهربا', 'بنزين', 'أخرى'], discountReasons: ['سماح', 'خصم بضاعة', 'فرق حساب'], plus: [] };
+const SETTINGS = Object.keys(DEFAULTS);
+// كل حقل بآخر قيمة ليه في ترتيب السجل، مش بالساعة لأنها ممكن تكون غلط. وتغيير التليفون مايكررش اللوجو
+function latest(into, keys, r) { for (const k of keys) if (r[k] !== undefined) into[k] = r[k]; }
+export const settingsOf = x => ({ ...DEFAULTS, ...x.settings });
 const LOGO_MAX = 300000; // حروف، يعني حوالي ٢٢٠ كيلو. الشاشة تصغّر الصورة قبل ما تبعتها
-export const companyOf = x => Object.fromEntries(COMPANY.map(k => [k, x.company[k]?.value ?? '']));
+export const companyOf = x => Object.fromEntries(COMPANY.map(k => [k, x.company[k] ?? '']));
 
 const openingKey = r => r.type === 'opening_cash' ? 'cash:' + r.entityId : r.type === 'opening_box' ? 'box:' + r.loc : null;
 
@@ -78,10 +81,9 @@ export function indexAdd(x, r) {
   const root = rootOf(r);
   // التعديل ياخد ترتيب الأصل، عشان تعديل بيان ماينقلش الحركة بعد جرد نفس اليوم
   if (!x.order.has(root)) x.order.set(root, x.order.size);
-  if (r.type === 'entity') {
-    const old = x.entities.get(r.entityId);
-    if (!old || r.createdAt >= old.createdAt) x.entities.set(r.entityId, r);
-  } else if (r.type === 'company') latest(x.company, COMPANY, r);
+  x.lastOp = r.opId;
+  if (r.type === 'entity') x.entities.set(r.entityId, r);
+  else if (r.type === 'company') latest(x.company, COMPANY, r);
   else if (r.type === 'settings') { latest(x.settings, SETTINGS, r);
   } else if (r.type === 'period_lock') x.lockedUntil = r.until;
   else if (r.type === 'void') {
@@ -118,7 +120,24 @@ export function indexAdd(x, r) {
   if (r.type === 'settlement_confirm') x.confirms.set(r.settlementId, [...(x.confirms.get(r.settlementId) || []), r]);
   return x;
 }
-export const buildIndex = ledger => ledger.reduce(indexAdd, newIndex());
+
+/* التراجع: حركة واحدة بتشيل أثر آخر عملية كلها، كأنها ماحصلتش. حركات العملية بتفضل في السجل.
+   بيرجّع السجل الفعّال من غير المتراجع عنه. strict: تراجع عن حاجة غير آخر عملية = غلط */
+function effective(ledger, strict) {
+  const stack = [], undone = new Set(), dropped = new Set();
+  for (const r of ledger) {
+    if (r.type === 'undo') {
+      if (stack.at(-1) === r.undoOf) undone.add(stack.pop());
+      else if (strict) fail('NOT_LAST', 'تراجع عن عملية مش الأخيرة');
+    } else if (stack.at(-1) !== r.opId) stack.push(r.opId);
+  }
+  const list = ledger.filter(r => r.type !== 'undo' && !undone.has(r.opId) || (dropped.add(r.id), false));
+  return { list, dropped, lastOp: stack.at(-1) ?? null };
+}
+export function buildIndex(ledger) {
+  const { list, dropped, lastOp } = effective(ledger);
+  return Object.assign(list.reduce(indexAdd, newIndex()), { undone: dropped, lastOp });
+}
 
 /* ---- القبول ---- */
 const isInt = v => Number.isSafeInteger(v);
@@ -132,6 +151,8 @@ const CHECK = {
   pos: v => (isInt(v) && v > 0) || 'لازم عدد صحيح بالقرش أو بالصندوق، وأكبر من صفر',
   ratio: v => (typeof v === 'number' && v > 0 && Number.isFinite(v) && Math.abs(Math.round(v * 100) - v * 100) < 1e-6) || 'نسبة غلط',
   roots: v => (Array.isArray(v) && new Set(v).size === v.length) || 'قائمة متكررة',
+  names: v => (Array.isArray(v) && v.length <= 100 && new Set(v).size === v.length && v.every(n => typeof n === 'string' && n.trim())) || 'قايمة أسامي غلط',
+  counts: v => (Array.isArray(v) && v.length <= 100 && new Set(v).size === v.length && v.every(n => isInt(n) && n > 0)) || 'قايمة أعداد غلط',
   list: v => (Array.isArray(v) && v.length > 0 && new Set(v).size === v.length) || 'قائمة فاضية أو متكررة',
 };
 
@@ -141,21 +162,21 @@ function entity(x, id, kind, key, deletedOk) {
   if (e.deleted && !deletedOk) fail('PARTY', `${e.name}: جهة محذوفة`);
   return e;
 }
-function location(x, id, key) {
+function location(x, id, key, deletedOk) {
   if (id === WH) return;
-  const e = entity(x, id, null, key);
+  const e = entity(x, id, null, key, deletedOk);
   if (e.kind !== 'farm' && e.kind !== 'merchant') fail('BOX', `${e.name}: مالوش عهدة بكش`);
 }
 
-function checkShape(x, r) {
+function checkShape(x, r, lax) {
   const was = r.replaces && x.recs.get(r.replaces);
   const shape = SHAPES[r.type] || fail('TYPE', `نوع حركة مش معروف: ${r.type}`);
   for (const k of Object.keys(r)) if (!(k in shape) && !(k in COMMON)) fail('FIELD', `حقل مش معروف: ${k}`);
   for (const [k, spec] of [...Object.entries(COMMON), ...Object.entries(shape)]) {
     const kind = spec.replace('?', '');
     if (r[k] === undefined) { if (kind === spec && kind !== 'any') fail('FIELD', `ناقص: ${k}`); continue; }
-    if (KINDS.includes(kind)) entity(x, r[k], kind, k, was && was[k] === r[k]); // تعديل حركة قديمة على جهة اتحذفت بعدها
-    else if (kind === 'loc') location(x, r[k], k);
+    if (KINDS.includes(kind)) entity(x, r[k], kind, k, lax || (was && was[k] === r[k])); // تعديل حركة قديمة على جهة اتحذفت بعدها
+    else if (kind === 'loc') location(x, r[k], k, lax);
     else { const ok = CHECK[kind](r[k]); if (ok !== true) fail('FIELD', `${k}: ${ok}`); }
   }
 }
@@ -229,15 +250,21 @@ const EXTRA = {
     if (!!r.farmId !== (r.farmFare !== undefined)) fail('FIELD', 'سعر المزرعة محتاج مزرعة، والعكس');
     if (r.routeId && x.entities.get(r.routeId).business !== 'fish') fail('FIELD', 'المشوار ده خاص بالعلف');
   },
+  ice_dismiss(x, r) {
+    for (const c of x.current.values()) if (c.farmId === r.farmId && c.date === r.date && rootOf(c) !== rootOf(r)) {
+      if (c.type === 'ice') fail('DAY', 'المزرعة عليها تلج في اليوم ده');
+      if (c.type === 'ice_dismiss') fail('DAY', '«مافيش تلج» متسجّل للمزرعة في اليوم ده');
+    }
+  },
   settings(x, r) {
     const v = DAYS.map(k => r[k]).filter(d => d !== undefined);
     if (!SETTINGS.some(k => r[k] !== undefined)) fail('EMPTY', 'مافيش حاجة اتغيّرت');
     if (v.some(d => d > 6)) fail('FIELD', 'يوم الأسبوع غلط');
+    if (!r.num !== !r.den) fail('FIELD', 'النسبة محتاجة الرقمين');
     if (r.lateDays > 365) fail('FIELD', 'عدد أيام التأخير لحد ٣٦٥');
     const now = settingsOf(x);
     if ((r.backupWarn ?? now.backupWarn) > (r.backupAuto ?? now.backupAuto)) fail('FIELD', 'تنبيه النسخة لازم ييجي قبل معاد النسخة نفسها');
   },
-  expense(x, r) { needNote(r); },
   expense_cut(x, r) { needNote(r); },
   forgive(x, r) {
     const { kind } = entity(x, r.entityId, null, 'entityId');
@@ -293,7 +320,7 @@ const EXTRA = {
       if (charge === undefined || c.farmId !== r.farmId || c.date > r.date || x.covered.has(root)) fail('SETTLE', 'مصروف في التصفية مش مظبوط');
       costs += charge;
     }
-    if (costs !== r.costTotal || total !== r.total || commissionOf(total, r.num, r.den) !== r.autoCommission) fail('SETTLE', 'حساب التصفية مش مطابق للبيعات');
+    if (costs !== r.costTotal || total !== r.total || commissionOf(total, r.num, r.den) !== r.autoCommission || r.round !== ROUND_TO) fail('SETTLE', 'حساب التصفية مش مطابق للبيعات');
     if (r.commission !== r.autoCommission && !r.reason) fail('REASON', 'العمولة اتغيّرت باليد: اكتب السبب');
   },
   // كلام بس: مابيلمسش رقم ولا بيطلب تأكيد
@@ -356,7 +383,8 @@ export const voidTarget = (x, id) => aliveTarget(x, id, NOT_VOIDABLE);
 
 export function checkNext(x, r) {
   checkShape(x, r);
-  if (x.recs.has(r.id)) fail('ID', 'رقم حركة متكرر');
+  if (x.recs.has(r.id) || x.undone.has(r.id)) fail('ID', 'رقم حركة متكرر');
+  if (r.type === 'undo') { if (!x.lastOp || r.undoOf !== x.lastOp) fail('NOT_LAST', 'التراجع عن آخر عملية بس'); return; }
   if (!LOCK_FREE.includes(r.type)) checkLock(x, r.date);
   if (r.type === 'void') return checkVoid(x, voidTarget(x, r.voidOf));
   if (r.replaces) {
@@ -377,7 +405,30 @@ export function checkNext(x, r) {
 
 // يا كل الحركات تتقبل يا ولا واحدة. السجل القديم مابيتغيّرش.
 export function appendChecked(ledger, recs) {
-  const x = buildIndex(ledger);
-  for (const r of recs) { checkNext(x, r); indexAdd(x, r); }
-  return [...ledger, ...recs];
+  let x = buildIndex(ledger);
+  const out = [...ledger];
+  for (const r of recs) {
+    checkNext(x, r);
+    out.push(r);
+    x = r.type === 'undo' ? buildIndex(out) : indexAdd(x, r);
+  }
+  return out;
+}
+
+/* سلامة سجل راجع من نسخة: شكل كل حركة، وإن كل رابط بيشاور على حركة موجودة قبلها ولسه عايشة.
+   من غير قواعد القبول: دي للجديد بس، فتغييرها مايخلّيش نسخة قديمة ماترجعش */
+export function checkIntegrity(ledger) {
+  const { list } = effective(ledger, true), x = newIndex(), bad = () => fail('LINK', 'فيه حركة مربوطة بحركة مش موجودة');
+  if (new Set(ledger.map(r => r.id)).size !== ledger.length) fail('ID', 'رقم حركة متكرر');
+  const alive = id => x.recs.has(id) && !x.dead.has(id) ? x.recs.get(id) : bad();
+  for (const r of list) {
+    checkShape(x, r, true);
+    if (r.replaces) { const t = alive(r.replaces); if (t.type !== r.type || r.root !== rootOf(t)) bad(); } else if (r.root) bad();
+    if (r.voidOf) alive(r.voidOf);
+    for (const id of [r.settlementId, r.replaces ? undefined : r.lateTo]) if (id && alive(id).type !== 'settlement') bad();
+    for (const root of [r.cycleId, r.saleRoot, r.costRoot, r.fix, ...(r.sales || []), ...(r.costs || [])]) if (root && !x.current.has(root)) bad();
+    if (r.items && !r.items.every(id => x.recs.has(id))) bad();
+    if (r.clientId && !x.entities.has(r.clientId)) bad();
+    indexAdd(x, r);
+  }
 }

@@ -72,7 +72,8 @@ export function iceSuggestion(state, farmId, date) {
   const last = past.findLast(r => r.farmId === farmId) || past.at(-1);
   const f = last ? state.idx.entities.get(last.factoryId) : usable.length === 1 ? usable[0] : undefined;
   const recorded = state.live.reduce((t, r) => r.type === 'ice' && r.farmId === farmId && r.date === date ? t + r.qty : t, 0);
-  return { factoryId: f?.entityId, farmPrice: f?.farmPrice ?? f?.price, recorded };
+  const none = !recorded && state.live.some(r => r.type === 'ice_dismiss' && r.farmId === farmId && r.date === date);
+  return { factoryId: f?.entityId, farmPrice: f?.farmPrice ?? f?.price, recorded, none };
 }
 
 // سواق التطليع المقترح: بتاع آخر صادر بكش للمزرعة في نفس اليوم. اقتراح بس، والمستخدم يشيله أو يغيّره

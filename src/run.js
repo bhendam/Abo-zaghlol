@@ -1,0 +1,23 @@
+// حفظة واحدة فيها كذا عملية: التطليعة بمبايعها ودورتها ومصاريفها. كل خطوة شايفة اللي قبلها.
+import { fail } from './errors.js';
+import * as ops from './ops.js';
+import { appendChecked } from './rules.js';
+import { derive } from './derive.js';
+
+/* steps: [{ op, input, opts }]. بترجّع حركات برقم عملية واحد، أو ترمي أول غلطة ومعاها step رقم السطر من صفر */
+export function plan(ledger, steps, ctx, state = derive(ledger)) {
+  if (!steps.length) fail('EMPTY', 'مافيش حاجة تتحفظ');
+  const opId = ctx.newId(), out = [];
+  let l = ledger;
+  steps.forEach(({ op, input, opts }, step) => {
+    try {
+      if (!Object.hasOwn(ops, op)) fail('FIELD', 'عملية مش معروفة');
+      if (op === 'undo' && steps.length > 1) fail('FIELD', 'التراجع بيتحفظ لوحده');
+      if (step) state = derive(l);
+      const recs = ops[op](state, input, ctx, opts).map(r => ({ ...r, opId }));
+      l = appendChecked(l, recs);
+      out.push(...recs);
+    } catch (e) { e.step = step; throw e; }
+  });
+  return out;
+}

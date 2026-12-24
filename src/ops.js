@@ -1,7 +1,7 @@
 // العمليات: كل دالة ترجّع حركات عملية واحدة، تتحفظ كلها مع بعض. مافيش هنا حفظ ولا تعديل.
 import { fail } from './errors.js';
 import { rootOf, defaultFarmIn, editTarget, voidTarget, checkNext, inCycleOf, WH } from './rules.js';
-import { commissionTarget, farmCharge, outsidePart } from './money.js';
+import { commissionTarget, farmCharge, outsidePart, ROUND_TO } from './money.js';
 import { statement } from './derive.js';
 import { tripSuggestions } from './trips.js';
 import { pendingCosts, expenseDays, unsortedBoxes } from './alerts.js';
@@ -83,6 +83,8 @@ export const payDriver = simple('driver_payment');
 export const payFactory = simple('factory_payment');
 const plainExpense = simple('expense', undefined, { active: true });
 export const expense = (state, input, ctx, opts) => lateFix(state, plainExpense(state, input, ctx), ctx, opts);
+// «مافيش تلج النهارده»: علامة لمزرعة في يوم، من غير أي رصيد
+export const noIce = simple('ice_dismiss', undefined, { active: true });
 export const companyExpense = simple('company_expense');
 export const box = simple('box', () => ({ intact: 0, damaged: 0 }));
 export const fixBoxes = simple('box_fix');
@@ -228,16 +230,17 @@ export function settle(state, raw, ctx, { acceptPending } = {}) {
   const g = settleSuggestion(state, { ...input, date }), make = maker(ctx);
   const fix = costFix(g, costTotal, { farmId: input.farmId, date, note: costReason }, make);
   const changed = input.commission !== undefined && input.commission !== g.commission;
-  return [...fix, make('settlement', { num: g.num, den: g.den, commission: g.commission, ...input, reason: input.reason?.trim() || (changed ? NO_REASON : undefined), cycleId: rootOf(cycle.open), sales: open.map(rootOf), total: g.total,
+  return [...fix, make('settlement', { num: g.num, den: g.den, round: ROUND_TO, commission: g.commission, ...input, reason: input.reason?.trim() || (changed ? NO_REASON : undefined), fix: fix[0]?.id, cycleId: rootOf(cycle.open), sales: open.map(rootOf), total: g.total,
     costs: [...g.costs, ...fix].map(rootOf), costTotal: g.costTotal + fix.reduce((t, c) => t + farmCharge(c), 0), autoCommission: g.commission })];
 }
 /* المستخدم غيّر مجموع المصاريف: الفرق بيتسجّل بند باسمه، فالمجموع يفضل مساوي لبنوده. من غير سبب اسمه «فرق مصاريف».
    زيادة = مصروف كان منسي · نقصان = تنازل للمزرعة على حساب الشركة */
+const DIFF = 'فرق مصاريف';
 function costFix(g, wanted, fields, make) {
   if (wanted === undefined || wanted === g.costTotal) return [];
   if (!(wanted >= 0)) fail('FIELD', 'مجموع المصاريف مايبقاش سالب');
   const diff = wanted - g.costTotal;
-  return [make(diff > 0 ? 'expense' : 'expense_cut', { ...fields, note: fields.note?.trim() || 'فرق مصاريف', amount: Math.abs(diff) })];
+  return [make(diff > 0 ? 'expense' : 'expense_cut', { ...fields, category: diff > 0 ? DIFF : undefined, note: fields.note?.trim() || DIFF, amount: Math.abs(diff) })];
 }
 
 // تعديل حركة متصفّية: نحسب الصافي القديم والجديد، ومانسجّلش غير لما المستخدم يوافق على نفس الفرق
@@ -299,8 +302,14 @@ export function edit(state, { id, ...patch }, ctx, { acceptNetDelta, openCycle }
   return [rec, ...(willRefuse ? [] : settledFix(state, old, rec, make, acceptNetDelta))];
 }
 
+// opId: العملية اللي الشاشة عرضتها، فضغطتين مايتراجعوش عن عمليتين. الأخيرة دلوقتي: state.idx.lastOp
+export const undo = (state, { opId }, ctx) => [maker(ctx)('undo', { undoOf: opId })];
+
 export function cancel(state, { id, note }, ctx, { acceptNetDelta } = {}) {
   const old = voidTarget(state.idx, id), make = maker(ctx);
   const rec = make('void', { voidOf: id, note });
+  // فرق المصاريف اتعمل مع التصفية، فبيتلغي معاها
+  const fix = old.type === 'settlement' && old.fix && state.idx.current.get(old.fix);
+  if (fix) return [rec, make('void', { voidOf: fix.id, note })];
   return [rec, ...settledFix(state, old, null, make, acceptNetDelta, rec.opId)];
 }

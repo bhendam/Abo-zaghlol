@@ -15,7 +15,7 @@ step('بيع 40 بكش', 'sale', { ...f, merchantId: 'm1', boxes: 40, amount: EG
 const ic = step('تلج 100 × 50 من المصنع، لسه ماتأكدش', 'ice', { ...f, factoryId: 'i1', qty: 100, supplierPrice: EGP(50), farmPrice: EGP(55) });
 step('أكّدت التلج على المزرعة × 55', 'confirmIce', { id: ic.id });
 step('مشوار 700 سواق / 800 مزرعة', 'trip', { ...f, driverId: 'd1', supplierFare: EGP(700), farmFare: EGP(800) });
-step('مصروف عمال', 'expense', { ...f, amount: EGP(1200), note: 'عمال' });
+step('مصروف عمال', 'expense', { category: 'عمال', ...f, amount: EGP(1200), note: 'عمال' });
 step('دفعت للمزرعة قبل التصفية', 'payFarm', { ...f, amount: EGP(20000) });
 const d = step('بيع 25 بكش من غير سعر', 'sale', { ...f, merchantId: 'm2', boxes: 25, amount: 0 });
 try { b.do('settle', { ...f, num: 4, den: 96 }); } catch (e) { rows.push({ الحركة: `محاولة تصفية اترفضت: ${e.message}`, الأثر: 0, رصيد_المزرعة: b.cash('f1') / 100 }); }
