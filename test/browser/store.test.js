@@ -115,6 +115,28 @@ test('بيانات الشركة واللوجو يفضلوا ويرجعوا مع 
   await c.close(); await c2.close();
 });
 
+test('حركة ناقصة تتحفظ وترجع بعد قفل البرنامج، وتتشال مع حفظ الحركة نفسها', async () => {
+  const c = await browser.newContext(); const p = await open(c);
+  await seed(p);
+  const n = await p.evaluate(() => st.ledger.length);
+  const id = await p.evaluate(() => st.saveForm({ op: 'collect', input: { merchantId: 'm1', amount: '' } }));
+  await p.evaluate(id => st.saveForm({ id, op: 'collect', input: { merchantId: 'm1', amount: '', note: 'نص' } }), id);
+  await p.evaluate(() => st.saveForm({ op: 'box', input: { from: 'm1' } }));
+  assert.match(await p.evaluate(() => st.saveForm({ op: 'nope', input: {} }).then(() => 'اتقبل', e => e.message)), /عملية/);
+  await p.close();
+  const q = await open(c);
+  assert.deepEqual(await q.evaluate(() => st.forms.map(f => [f.op, f.input.note])), [['collect', 'نص'], ['box', undefined]]);
+  assert.equal(await q.evaluate(() => st.ledger.length), n, 'مش في السجل ولا الأرصدة');
+  assert.equal(await q.evaluate(id => st.run('collect', { merchantId: 'm1', amount: 0 }, { formId: id }).then(() => 1, () => st.forms.length), id), 2, 'حفظ مرفوض: الناقصة تفضل');
+  await q.evaluate(id => st.run('collect', { merchantId: 'm1', amount: 500 }, { formId: id }), id);
+  assert.deepEqual(await q.evaluate(() => [st.forms.length, st.ledger.length]), [1, n + 1]);
+  await q.evaluate(() => st.dropForm(st.forms[0].id));
+  await q.close();
+  const r = await open(c);
+  assert.equal(await r.evaluate(() => st.forms.length), 0);
+  await c.close();
+});
+
 test('معاد النسخة ظاهر من طبقة الحفظ', async () => {
   const c = await browser.newContext(); const p = await open(c);
   assert.equal(await p.evaluate(() => st.backupDue()), false);
@@ -131,8 +153,8 @@ test('المعاينة ترجّع قبل وبعد ومابتحفظش', async () 
   const r = await p.evaluate(async () => {
     const n = st.ledger.length, v = st.preview('box', { from: 'f1', to: 'm1', intact: 7 });
     await st.reload();
-    return { v: v.boxes.map(b => [b.loc, b.after.intact, b.belowZero]), same: st.ledger.length === n };
+    return { v: v.boxes.map(b => [b.loc, b.after.intact]), same: st.ledger.length === n };
   });
-  assert.deepEqual(r, { v: [['f1', -7, true], ['m1', 7, false]], same: true });
+  assert.deepEqual(r, { v: [['f1', -7], ['m1', 7]], same: true });
   await c.close();
 });

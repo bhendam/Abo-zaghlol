@@ -84,26 +84,25 @@ test('اسم حركة البكش من الطرفين', () => {
     ['warehouse_to_farm', 'warehouse_to_merchant', 'farm_to_warehouse', 'merchant_to_warehouse', 'merchant_to_farm', 'farm_to_farm', 'merchant_to_merchant', 'purchase_to_warehouse', 'warehouse_to_recycle', 'merchant_to_loss']);
 });
 
-test('معاينة: كل طرف قبل وبعد، والسالب متعلّم، ومافيش حاجة اتحفظت', () => {
+test('معاينة: كل طرف قبل وبعد، والسالب عادي من غير تنبيه، ومافيش حاجة اتحفظت', () => {
   const b = book();
   b.do('box', { from: '#PURCHASE', to: 'WH', intact: 100 });
   b.do('box', { from: 'WH', to: 'f1', intact: 30 });
   const n = b.ledger.length;
   const p = look(b, 'box', { from: 'f1', to: 'm1', intact: 40 });
   assert.deepEqual(p.boxes, [
-    { loc: 'f1', before: { intact: 30, damaged: 0 }, after: { intact: -10, damaged: 0 }, belowZero: true },
-    { loc: 'm1', before: { intact: 0, damaged: 0 }, after: { intact: 40, damaged: 0 }, belowZero: false },
+    { loc: 'f1', before: { intact: 30, damaged: 0 }, after: { intact: -10, damaged: 0 } },
+    { loc: 'm1', before: { intact: 0, damaged: 0 }, after: { intact: 40, damaged: 0 } },
   ]);
   assert.equal(b.ledger.length, n);
-  assert.equal(look(b, 'box', { from: 'f1', to: 'm1', intact: 30 }).boxes[0].belowZero, false, 'صفر مش سالب');
-  assert.equal(look(b, 'box', { from: 'WH', to: '#RECYCLE', damaged: 1 }).boxes[0].belowZero, true, 'تالف المخزن كمان');
+  assert.deepEqual(look(b, 'box', { from: 'm1', to: 'WH', unsorted: 5 }).unsorted, { before: 0, after: 5 });
 });
 
 test('معاينة بيعة وتعديل: البكش والفلوس، ورجوع من السالب مش تنبيه', () => {
   const b = book();
   const x = b.do('sale', sale({ boxes: 10 }));
   const p = look(b, 'edit', { id: x.id, boxes: 4, amount: EGP(90000) });
-  assert.deepEqual(p.boxes.map(r => [r.loc, r.before.intact, r.after.intact, r.belowZero]), [['f1', -10, -4, false], ['m1', 10, 4, false]]);
+  assert.deepEqual(p.boxes.map(r => [r.loc, r.before.intact, r.after.intact]), [['f1', -10, -4], ['m1', 10, 4]]);
   assert.deepEqual(p.cash, [{ id: 'f1', before: EGP(100000), after: EGP(90000) }, { id: 'm1', before: EGP(100000), after: EGP(90000) }]);
   assert.throws(() => look(b, 'box', { from: 'f1', to: 'm1', intact: 0 }), /عدد/);
 });

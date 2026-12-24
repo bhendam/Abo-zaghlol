@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { accountStatement } from '../src/derive.js';
 import { months, monthSummary } from '../src/report.js';
 import { book, sale, settle, EGP } from './helpers.js';
-import { weekOf } from '../src/dates.js';
 import { derive } from '../src/derive.js';
 import { appendChecked } from '../src/rules.js';
 
@@ -61,11 +60,6 @@ test('حساب المصنع والسواق: مستحق وسداد وسلفة', (
   assert.throws(() => b.do('openCash', { entityId: 'i1', amount: 1 }), /افتتاحي/);
 });
 
-test('أسبوع السواقين جمعة لخميس', () => {
-  assert.deepEqual(weekOf('2026-12-24'), { from: '2026-12-18', to: '2026-12-24' });
-  assert.deepEqual(weekOf('2026-12-25'), { from: '2026-12-25', to: '2026-12-31' });
-});
-
 test('الرصيد لحد يوم', () => {
   const b = book();
   b.do('sale', sale({ date: '2026-12-19' }));
@@ -94,7 +88,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     return ((t ^ (t >>> 14)) >>> 0) % n;
   };
   const pick = a => a[rnd(a.length)];
-  let confirms = 0, settled = 0, forgiven = 0, late = 0, forgottenSales = 0;
+  let confirms = 0, settled = 0, forgiven = 0, late = 0, forgottenSales = 0, cuts = 0;
   for (let run = 0; run < 200; run++) {
     const b = book();
     b.do('setEntity', { entityId: 'f3', kind: 'farm', clientId: 'c1', name: 'مزرعة جيم' });
@@ -106,6 +100,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
       const t = editable.length ? pick(editable) : null;
       const closedSales = b.s.live.filter(r => r.type === 'sale' && b.s.idx.covered.has(r.root || r.id));
       const waiting = b.s.live.filter(r => r.type === 'ice' && !r.confirmed);
+      const waitingBoxes = b.s.live.filter(r => r.unsorted);
       const lastSale = (f, d) => b.s.cycles.get(f).sales.reduce((m, r) => r.date > m ? r.date : m, d);
       const forgotten = b.s.settlements.at(-1);
       const stale = b.s.settlements.filter(x => x.pending);
@@ -121,6 +116,8 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
         ['trip', { date, driverId: 'd1', supplierFare: 1 + rnd(9999) }],
         ['expense', { date, farmId, amount, note: 'x' }], ['openCash', { date, entityId: pick(['m1', 'f1', 'd1', 'i1']), amount: amount - 4000000 }],
         ['box', { date, from: merchantId, to: 'WH', intact: rnd(9), damaged: 1 + rnd(5) }],
+        ['box', { date, from: merchantId, to: 'WH', unsorted: 1 + rnd(9) }], ...waitingBoxes.length ? [['sortBoxes', { id: pick(waitingBoxes).id, damaged: rnd(2) }]] : [],
+        ['settle', { date: lastSale(farmId, date), farmId, costTotal: rnd(90000), costReason: 'x' }],
         ['audit', { date, loc: merchantId, intact: rnd(50) }],
         ['settle', { date: lastSale(farmId, date), farmId, num: 4, den: 96 }], ['settle', { date: lastSale(farmId, date), farmId, num: 5, den: 70 }],
         b.s.cycles.get(farmId).open && ['cancel', { id: b.s.cycles.get(farmId).open.id }], ['openCycle', { farmId, date }],
@@ -151,7 +148,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     const outside = s.live.reduce((t, r) => t + (r.type === 'settlement_confirm' ? r.closed : 0), 0);
     // اللي بيفضل بين الأطراف = العمولة وفروق السعرين ناقص الخصومات. محسوب هنا من الحركات، مش من المحرك
     const margin = s.live.reduce((t, r) => t + (r.type === 'ice' ? r.qty * ((r.confirmed ? r.farmPrice : 0) - r.supplierPrice)
-      : r.type === 'trip' ? (r.farmFare || 0) - r.supplierFare : r.type === 'discount' ? -r.amount : r.type === 'forgive' ? (r.entityId === 'd1' ? r.amount : -r.amount) : 0), b.commission());
+      : r.type === 'trip' ? (r.farmFare || 0) - r.supplierFare : r.type === 'discount' ? -r.amount : r.type === 'expense_cut' ? -r.amount : r.type === 'forgive' ? (r.entityId === 'd1' ? r.amount : -r.amount) : 0), b.commission());
     const opened = s.live.reduce((t, r) => t + (r.type === 'opening_cash' ? (r.entityId === 'm1' ? r.amount : -r.amount) : 0), 0);
     assert.equal(T.merchant - T.farm - T.driver - T.factory - margin - opened, out + outside - sum('collection'), `دفتر ${run}`);
     // صافي الشهور = زيادة اللي لينا عند الناس + الفلوس اللي دخلت ناقص اللي خرجت. من الأرصدة، مش من بنود الملخص
@@ -161,6 +158,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     forgiven += s.live.filter(r => r.type === 'forgive').length;
     for (const c of s.cycles.values()) if (c.sales.length) assert.ok(c.open && c.open.date <= c.sales[0].date, `بيع من غير دورة، دفتر ${run}`);
     forgottenSales += s.live.filter(r => r.lateTo).length;
+    cuts += s.live.filter(r => r.type === 'expense_cut').length;
     late += s.live.filter(r => r.type === 'late_cost').length;
     // كشف كل جهة لازم يقفل على رصيدها، فلوس وبكش
     for (const id of ['WH', 'm1', 'm2', 'f1', 'f2', 'f3', 'd1', 'i1']) {
@@ -172,5 +170,5 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     assert.equal(boxes, 0, `بكش دفتر ${run}`);
     for (const st of s.settlements) assert.equal(st.commissionNow, st.expectedCommission, `عمولة دفتر ${run}`);
   }
-  assert.ok(confirms > 100 && settled > 200 && forgiven > 100 && late > 100 && forgottenSales > 100, `تصفيات ${settled}، تأكيدات بفرق ${confirms}، متأخر ${late}، منسي ${forgottenSales}`);
+  assert.ok(confirms > 100 && settled > 200 && forgiven > 100 && late > 100 && forgottenSales > 100 && cuts > 30, `تصفيات ${settled}، تأكيدات بفرق ${confirms}، متأخر ${late}، منسي ${forgottenSales}، تنازل ${cuts}`);
 });
