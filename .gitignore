@@ -1,0 +1,7 @@
+node_modules/
+# النسخ الاحتياطية فيها ديون وأسامي حقيقية: ممنوعة على ريبو عام
+*.json
+!package.json
+!package-lock.json
+!manifest.json
+!tests/fixtures/*.json
