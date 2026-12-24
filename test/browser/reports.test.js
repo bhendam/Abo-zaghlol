@@ -30,7 +30,7 @@ test('التسليم بيتسجّل، والتعديل بعده بيظهر، و�
   await a.R('[data-a=hdl]'); await a.quiet();
   assert.equal((await a.ledger()).at(-1).type, 'day_delivery');
   await a.run('collect', { merchantId: 'm1', amount: 12300 });
-  await a.rep.getByText('اتغيّر').first().waitFor({ timeout: 5000 });
+  await a.rep.getByText('تغيّر').first().waitFor({ timeout: 5000 });
   await a.R('[data-a=hpdf]');
   const [d] = await Promise.all([a.page.waitForEvent('download'), (async () => { await a.rep.locator('.pv canvas,#pvs canvas').first().waitFor(); await a.R('[data-a=psv]'); })()]);
   const f = fs.readFileSync(await d.path()); assert.equal(f.subarray(0, 5).toString(), '%PDF-'); assert.ok(f.length > 5000);
@@ -52,5 +52,17 @@ test('شكل الورقة من الإعدادات بيتحفظ في الدفتر
   await a.rep.locator('.ov').waitFor(); await a.R('[data-a=shz]'); await a.R('[data-a=shs]'); await a.quiet();
   assert.equal((await a.ledger()).at(-1).type, 'report_shape');
   await a.page.waitForTimeout(200); assert.equal(await a.on(), 'screens');
+  clean(a); await a.c.close();
+});
+
+test('ورقة التصفية من صفحة المصفّاة: PDF بيفتح ويرجع، وواتساب بياخد الملف', async () => {
+  const a = await open();
+  const id = await a.page.evaluate(() => { const s = HOST.book.state.settlements.at(-1); return HOST.book.state.idx.recs.get(s.id).root || s.id; });
+  await a.page.evaluate(v => HOST.show('screens', f => f.open('arcv', v, '')), id);
+  await a.f.locator('[data-a=spdf]').click(); await a.rep.locator('.pv canvas,#pvs canvas').first().waitFor();
+  await a.page.goBack(); await a.page.waitForTimeout(200); assert.equal(await a.on(), 'screens'); assert.equal(await a.f.locator('[data-a=swa]').count(), 1);
+  await a.page.evaluate(() => { navigator.canShare = d => !!d.files?.length; navigator.share = async d => { window.sent = [d.files[0].name, d.files[0].type, d.files[0].size]; }; });
+  await a.f.locator('[data-a=swa]').click(); await a.page.waitForFunction(() => window.sent);
+  const [n, t, z] = await a.page.evaluate(() => sent); assert.match(n, /^تصفية .*\.pdf$/); assert.equal(t, 'application/pdf'); assert.ok(z > 5000); assert.equal(await a.on(), 'screens');
   clean(a); await a.c.close();
 });

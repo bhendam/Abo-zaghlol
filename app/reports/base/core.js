@@ -64,7 +64,7 @@ function seed(){
 let db,X;
 const EFF={open:r=>r.p=='WH'?[]:[[r.p,r.amt]],sale:r=>r.amt?[[r.m,r.amt],[r.f,r.amt]]:[],coll:r=>[[r.m,-r.amt]],disc:r=>[[r.m,-r.amt]],payF:r=>[[r.f,-r.amt]],adv:r=>[[r.d,-r.amt]],payD:r=>[[r.d,-r.amt]],payI:r=>[[r.i,-r.amt]],
  ice:r=>[[r.i,r.q*r.sp],...(r.wt?[]:[[r.f,-r.q*r.fp]])],trip:r=>[[r.d,r.sf],...(r.f?[[r.f,-r.ff]]:[])],exp:r=>[[r.f,-r.amt]],settle:r=>[[r.f,-r.comm-(r.adj||0)]]};
-const TYPE={open:'رصيد بداية',sale:'فاتورة بيع',coll:'تحصيل',disc:'خصم',payF:'دفعت للعميل',adv:'سلفة',payD:'دفعت للسواق',payI:'دفعت للمصنع',ice:'تلج',trip:'رحلة',exp:'مصروف',settle:'تصفية',box:'بكش',no:'مافيش',cx:'مصروف شركة',bfix:'تصحيح بكش',audit:'جرد',dclr:'تصفير عدّاد'};
+const TYPE={open:'رصيد بداية',sale:'فاتورة بيع',coll:'تحصيل',disc:'خصم',payF:'دفعت للعميل',adv:'سلفة',payD:'دفعت للسائق',payI:'دفعت للمصنع',ice:'ثلج',trip:'رحلة',exp:'مصروف',settle:'تصفية',box:'بكش',no:'لا يوجد',cx:'مصروف شركة',bfix:'تصحيح بكش',audit:'جرد',dclr:'تصفير عدّاد'};
 // أثر البكش: [المكان، سليم، تالف]. اللي عند جهة خرج سليم، فيتخصم منها سليم حتى لو رجع تالف
 const boxEff=r=>r.type=='open'?(r.boxes?[[r.p,r.boxes,r.bad||0]]:[]):r.type=='sale'?(r.boxes?[[r.f,-r.boxes,0],[r.m,r.boxes,0]]:[]):r.type=='box'?[r.from=='WH'||r.from[0]=='#'?[r.from,-r.ok,-r.bad]:[r.from,-r.ok-r.bad,0],[r.to,r.ok,r.bad]]:r.type=='bfix'?[['WH',r.to=='ok'?r.n:-r.n,r.to=='ok'?-r.n:r.n]]:[];
 function calc(){
@@ -105,13 +105,13 @@ const avgBox=()=>{const s=X.live.filter(r=>r.type=='sale'&&r.amt&&r.boxes).slice
 const oddPrice=(a,b)=>{const v=avgBox();if(!a||!b||!v)return'';const p=a/b;return p<v*.5||p>v*1.8?`البكشة طالعة بـ ${N(Math.round(p))}، والمعتاد حوالي ${N(round50(v))}. راجع الأصفار.`:''};
 
 const isP=id=>!!id&&id!='WH'&&id[0]!='#';
-const $=(q,r=document)=>r.querySelector(q);const nW=(n,a,b,c)=>n==1?a:n==2?b:`${n} ${c}`;
-function opN(r){if(r.type=='open')return'رصيد بداية';if(r.type=='sale')return'فاتورة بيع';if(r.type=='audit')return'جرد';if(r.type=='bfix')return r.to=='ok'?'تالف طلع سليم':'سليم بقى تالف';
+const $=(q,r=document)=>r.querySelector(q);const nU=(n,a='بكشة',b='بكش')=>{const k=Math.abs(n)%100;return k>2&&k<11?b:a},nW=(n,a,b,c)=>n==1?a:n==2?b:`${n} ${nU(n,a.replace(/ واحدة?(?= |$)/,''),c)}`;
+function opN(r){if(r.type=='open')return'رصيد بداية';if(r.type=='sale')return'فاتورة بيع';if(r.type=='audit')return'جرد';if(r.type=='bfix')return r.to=='ok'?'تالف أصبح سليمًا':'سليم أصبح تالفًا';
  const{from:f,to:t}=r;if(f=='#BUY')return'شراء جديد';if(f=='#REP')return'استبدال: السليم اللي دخل';if(t=='#REP')return'استبدال: التالف اللي خرج';if(t=='#REC')return'تدوير';if(t=='#LOST')return'فاقد';if(f=='#EXT')return'دخل من غير مصدر';
  if(t=='WH')return'رجع للمخزن';if(f=='WH')return'خرج من المخزن';return'من جهة لجهة'}
 // كشف بكش أي مكان: كل حركة والرصيد بعدها
 function bled(loc){let a=0,b=0;const o=[];for(const r of X.live){const e=r.type=='audit'?(r.loc==loc?[[loc,X.aud[r.id].dOk,X.aud[r.id].dBad]]:[]):boxEff(r).filter(x=>x[0]==loc);if(!e.length)continue;const i=sum(e,x=>x[1]),j=sum(e,x=>x[2]);a+=i;b+=j;o.push({r,i,j,a,b})}return o}
 const bAt=(loc,d)=>bled(loc).filter(x=>x.r.date<=d).pop()||{a:0,b:0};
 const isBox=r=>['box','bfix','audit'].includes(r.type)||(['sale','open'].includes(r.type)&&r.boxes);
-const ago=d=>{const n=Math.round((dt(today())-dt(d))/864e5);return n<1?'النهارده':n==1?'امبارح':`من ${nW(n,'يوم','يومين',n>10?'يوم':'أيام')}`};
+const ago=d=>{const n=Math.round((dt(today())-dt(d))/864e5);return n<1?'اليوم':n==1?'أمس':`منذ ${nW(n,'يوم','يومين',n>10?'يوم':'أيام')}`};
 const bN=r=>r.type=='sale'?r.boxes:r.type=='bfix'?r.n:r.type=='audit'?0:r.ok+r.bad;

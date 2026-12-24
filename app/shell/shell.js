@@ -152,6 +152,7 @@ function openSample(on) { const u = new URL(location.href); u.search = on ? '?sa
 const HOST = window.HOST = {
   version: VERSION, name: NAME, sample, key: KEY, project, stepsOf, commissionOf: money.commissionOf,
   engine: { ...derive, ...feed, ...money }, figures, ask, show, backup, backupNow, restore, asides, openSample, api: n => views[n]?.api, guard: arm, shareFile, download, theme,
+  loaded: load, // شاشة تجهز من غير ما تظهر
   words: e => formal(e.message),
   run: async (steps, from) => { try { return await book.run(steps, { from }); } catch (e) { e.message = formal(e.message || ''); throw e; } },
   get book() { return book; }, get store() { return st; },

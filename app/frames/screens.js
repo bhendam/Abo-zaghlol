@@ -99,6 +99,8 @@ APP.open=(a,v,from)=>{ret=from;toast=null;if(a!='tab'&&S.d&&!S.d.inl)S.d=null;X2
 X2.st=v=>{const n=S.fnd;S.fnd=0;H.show('reports',r=>r.open('st',v,'screens'));if(n)S.fnd=n};
 {const s0=SG;SG=()=>{const L=s0();L.splice(-1,0,['shp','pdf','شكل التقارير','محتوى كل ورقة وترتيبها، والختم والتوقيع',SHAPES.map(([k,ic,t])=>['shp',k,ic,t,'',''])]);return L}}
 IC.pdf='M7 3h12l6 6v20H7zM19 3v6h6M12 16h8M12 22h8';
+X2.spdf=v=>H.show('reports',r=>r.open('spdf',v,'screens'));
+X2.swa=v=>{H.loaded('reports').then(r=>r.setWa(v)).catch(e=>{tell(words(e));draw()})};
 X2.shp=k=>H.show('reports',r=>r.open('shp',k,'screens'));
 
 fresh();S.mode=ui.mode||'';S.w??='price';S.op=NK(S.op);

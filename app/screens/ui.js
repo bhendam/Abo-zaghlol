@@ -82,7 +82,10 @@ const keepF=()=>{const F={...S.fm};let d=S.d,ov=d&&!d.inl&&d.tc?{...d,bk:null}:0
 addEventListener('pagehide',()=>keepF());
 // 3 لـ10 بكش، وغيرهم بكشة
 const WB=h=>h.replace(/(\d[\d,]*)((?:<\/\w+>)? |<\/b><small>)بكش(?![ء-ي])/g,(t,n,x)=>{const v=+n.replace(/,/g,'')%100;return`${n}${x}${v>2&&v<11?'بكش':'بكشة'}`});
-function draw(){flipA();setRf(S.d);const mn=$('main'),bd=$('.fl .bd'),sy=mn?.scrollTop||0,by=bd?.scrollTop||0,k=S.tab+(S.lk||'')+(S.sid||'')+S.w+S.flt+(S.tab=='ops'?S.op:''),st=S.ed?'ed':S.d&&S.d.op,H=(t,x)=>`<header>${isSub()?B('back','',I('back'),'ib','aria-label="رجوع"'):''}<h1>${t}</h1>${modeB()}</header><div class="pg">${x}</div>`,P=S.tab,ov=S.d&&!S.d.inl,inl=P=='ops'&&S.d?.inl,ft=P=='blk'?blFt():inl?foot(S.d):'',pad=inl&&padOn(S.d);
+// المسودات: كل ما الصفحة تتفتح، أول سعر ناقص يبقى جاهز للكتابة
+let pxT='';
+const pxF=()=>{const d=S.d,on=S.tab=='ops'&&d?.op=='px'&&d.inl;if(on){const L=pxL().flat(),ok=L.some(r=>'p:'+r.id==d.act);if(d.act&&!ok||!d.act&&pxT!='on')d.act=(q=>q?'p:'+q.id:'')(L.find(r=>!num(d.px[r.id]))||L[0])}pxT=on?'on':''};
+function draw(){flipA();pxF();setRf(S.d);const mn=$('main'),bd=$('.fl .bd'),sy=mn?.scrollTop||0,by=bd?.scrollTop||0,k=S.tab+(S.lk||'')+(S.sid||'')+S.w+S.flt+(S.tab=='ops'?S.op:''),st=S.ed?'ed':S.d&&S.d.op,H=(t,x)=>`<header>${isSub()?B('back','',I('back'),'ib','aria-label="رجوع"'):''}<h1>${t}</h1>${modeB()}</header><div class="pg">${x}</div>`,P=S.tab,ov=S.d&&!S.d.inl,inl=P=='ops'&&S.d?.inl,ft=P=='blk'?blFt():inl?foot(S.d):'',pad=inl&&padOn(S.d);
  document.documentElement.dataset.m=S.mode;$('#app').className='c t-'+S.tab+(pad?' pdn':'')+(P=='ops'?' g-'+S.og:'');
  $('#body').innerHTML=WB(`<main>${P=='log'?H('التقارير',kT()+logPg()):P=='ops'?opsPg():P=='kk'?H('التقارير',kT()+repS()+kPg()):P=='st'?H(esc(nm(S.sid)),doB(S.sid)+stPg()):P=='items'?H(LS[S.il].t,itPg()):P=='plus'?H('زر +',plusPg()):P=='set'?H('الإعدادات',setPg()):P=='list'?H(KD[S.lk].t,listPg()):P=='arc'?H('ورقة تصفية',arcV()):P=='blk'?H(BLK[S.bl.k][0],blkPg()):dash()}</main>${ft}${bar()}${ov?`<div class="ov ${S.enter?'enter':''}">${sheet(S.d)}</div>`:''}${S.ed?`<div class="ov">${edPg()}</div>`:''}${S.fnd?`<div class="ov ovf">${fndPg()}</div>`:''}`);
  const s0=P=='ops'&&!ov&&$('.sale0');if(s0)s0.style.minHeight=$('main').clientHeight-($('main>.swh')?.offsetHeight||0)+'px';

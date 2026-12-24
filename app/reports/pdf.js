@@ -46,7 +46,7 @@ function paper(doc){const P=[],PW=doc.a5?419.53:595.28,PH=doc.a5?595.28:841.89,n
   const hOf=r=>rh(r,cellH(cs,r,cw,z)),fh=foot.length?hOf(foot[0]):0;
   need(gh+17+(t.rows[0]?hOf(t.rows[0]):0)+(t.rows.length<3?t.rows.slice(1).reduce((a,r)=>a+hOf(r),0)+fh:20));hd();const acc=cs.map(()=>0);
   const cry=l=>t.run?{k:'t',c:cs.map((k,i)=>t.run.includes(i)?cF(cs[i])(acc[i]):i==t.lab?l:'')}:t.bal!=null?{k:'t',c:cs.map((k,i)=>t.bal.includes(i)?acc[i]:i==t.lab?l:'')}:0;
-  t.rows.forEach((r,i)=>{const last=i==t.rows.length-1;if(i&&y+hOf(r)+(last?fh:cry('')?nf?30:19:0)>B){const q=P.length;if(cry(''))draw1(cry(t.run?'المجموع لحد هنا':'الرصيد لحد هنا'));page();hd();if(cry(''))draw1(cry(`من صفحة ${q}`))}
+  t.rows.forEach((r,i)=>{const last=i==t.rows.length-1;if(i&&y+hOf(r)+(last?fh:cry('')?nf?30:19:0)>B){const q=P.length;if(cry(''))draw1(cry(t.run?'المجموع حتى هنا':'الرصيد حتى هنا'));page();hd();if(cry(''))draw1(cry(`من صفحة ${q}`))}
    draw1(r,i);if(t.run)t.run.forEach(j=>acc[j]+=r.v?.[j]||0);if(t.bal)t.bal.forEach(j=>acc[j]=r.c[j])});
   if(foot.length)draw1(foot[0])};
  const hOf0=(t,r,w)=>Math.max(...cellH(t.cols,r,widths(t.cols,w,[...t.rows,...(t.foot?[{c:t.foot}]:[])]),9.5).map(l=>l.length))*13+6;

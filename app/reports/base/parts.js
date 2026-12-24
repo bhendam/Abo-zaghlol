@@ -4,8 +4,8 @@ const IC={out:'M4 14h16v14H4zM4 20h16M9 14v14M15 14v14M23 21h7M27 17l4 4-4 4',in
 const I=n=>`<svg class="i" viewBox="0 0 32 32" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
 const B=(a,v,t,c='',x='')=>`<button type="button" class="${c}" data-a="${a}" data-v="${esc(v)}" ${x}>${t}</button>`;
 const seg=(a,cur,o)=>`<div class="seg">${o.map(([v,t])=>B(a,v,t,v==cur?'on':'',`aria-pressed="${v==cur}"`)).join('')}</div>`;
-const KN={merch:'المبايع',farm:'المزارع',driver:'السواقين',ice:'التلج'};
-const hold=v=>v<0?`ليه عندنا ${m$(-v)}`:`عنده ${m$(v)}`;
+const KN={merch:'المبايع',farm:'المزارع',driver:'السائقون',ice:'الثلج'};
+const hold=v=>v<0?`له عندنا ${m$(-v)}`:`عنده ${m$(v)}`;
 const col=id=>id=='WH'?'wh':id=='#ICE'||X.E[id]?.kind=='ice'?'ic':X.E[id]?.kind||'ex';
 const short=id=>{const e=X.E[id];return e?.kind=='farm'&&farms(e.c).length>1?`${X.E[e.c].name.split(' ')[0]} · ${e.name}`:nm(id)};
 const fv=(d,k,l,v,c='',al='')=>`<button type="button" class="fd ${d.act==k?'on':''} ${c}" data-a="act" data-v="${k}" ${al?`aria-label="${al}${v?` ${v}`:' فاضي'}"`:''}><small>${l}</small><b class="n">${v?m$(+v):d.act==k?'<i></i>':al&&c?'<s>—</s>':'<s>0</s>'}</b></button>`;

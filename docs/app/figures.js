@@ -101,7 +101,7 @@ export function figures(ledger, { today }) {
 
   const moS = (from, to) => {
     const m = periodSummary(state, { from, to });
-    const R = [['العمولة', m.commission], ['فرق سعر التلج', m.iceMargin], ['فرق سعر الرحلات', m.tripMargin], ['خصومات', -m.discounts], ['ديون معدومة', -m.badDebts], ['سماح', -m.forgiven], ['تنازل عن مصاريف', -m.expenseCuts], ['شراء بكش', -m.boxPurchases], ['مصاريف الشركة', -m.companyExpenses]].filter((x, i) => !i || x[1]);
+    const R = [['العمولة', m.commission], ['فرق سعر الثلج', m.iceMargin], ['فرق سعر الرحلات', m.tripMargin], ['خصومات', -m.discounts], ['ديون معدومة', -m.badDebts], ['سماح', -m.forgiven], ['تنازل عن مصاريف', -m.expenseCuts], ['شراء بكش', -m.boxPurchases], ['مصاريف الشركة', -m.companyExpenses]].filter((x, i) => !i || x[1]);
     return { R, net: m.net, wf: m.waiting.farms, ws: m.waiting.amount, wi: m.waiting.ice, wa: m.waiting.iceAmount };
   };
 
@@ -140,6 +140,6 @@ export function figures(ledger, { today }) {
 // الأرقام زي ما كانت بعد السجل ده بالظبط، مهما اتعدّل بعده
 export function figuresAt(ledger, id, { today }) {
   const i = ledger.findIndex(r => r.id === id);
-  if (i < 0) throw new Error('السجل ده مش موجود');
+  if (i < 0) throw new Error('هذا السجل غير موجود');
   return figures(ledger.slice(0, i + 1), { today });
 }

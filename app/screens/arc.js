@@ -10,6 +10,7 @@ const arcV=()=>{const s=X.live.find(r=>r.type=='settle'&&X.rt(r)==S.arc);if(!s)r
  return`${coHead()}<div class="hd0"><div class="fr0"><span class="fl0">المزرعة</span><span class="fv0"><b>${esc(nm(s.f))}</b></span></div><div class="fr0"><span class="fl0">الدورة</span><span class="fv0"><b><span class="n">${dm(a)}</span> إلى <span class="n">${dm(b)}</span></b></span></div><div class="fr0"><span class="fl0">تاريخ التصفية</span><span class="fv0"><b class="n">${dm(s.date)}</b></span></div></div>
  <table class="stt arct"><tr class="thd"><td>المبيع</td><td>العدد</td><td>المبلغ</td></tr>${I0.filter(r=>r.type=='sale').map(r=>`<tr><td>${esc(nm(r.m))}<small> <span class="n">${dm(r.date)}</span></small></td><td><span class="n">${m$(r.boxes)}</span></td><td><span class="n">${r.amt?m$(r.amt):'مسودة'}</span></td></tr>`).join('')}</table>
  <table class="stt">${R.map(([x,v])=>`<tr><td>${esc(x)}</td><td><b class="n">${m$(v)}</b></td></tr>`).join('')}<tr class="tt lft"><td>صافي التصفية</td><td><b class="n">${m$(sNet(s))}</b></td></tr>${l>0?`<tr><td>المتبقي للمزرعة</td><td><b class="n">${m$(l)}</b></td></tr>`:''}</table>
- <div class="do arcb">${l>0?B('go',`pay|b|${s.f}|${l}`,'دفع المتبقي','g-cash'):''}${B('edit',s.id,'تعديل','g-fish')}</div>`};
-Object.assign(X2,{arcv(v){go('arc');S.arc=v}});
+ <div class="do arcb">${l>0?B('go',`pay|b|${s.f}|${l}`,'دفع المتبقي','g-cash'):''}${B('spdf',X.rt(s),'PDF','g-fish')}${B('swa',X.rt(s),'واتساب','g-fish')}${B('edit',s.id,'تعديل','g-fish')}</div>`};
+// البرنامج الحقيقي بيوصّل الاتنين دول بورقة التقارير. v رقم التصفية الثابت (X.rt)
+Object.assign(X2,{spdf(){say('الورقة تُطبع من البرنامج المثبّت',0)},swa(){say('الإرسال يعمل في البرنامج المثبّت',0)},arcv(v){go('arc');S.arc=v}});
 document.addEventListener('input',e=>{if(e.target.id=='aq'){S.aq=e.target.value;$('#arcl').innerHTML=arcRows(S.aq.trim())}});

@@ -3,7 +3,7 @@ const OPS={
  out:{t:'صادر بكش',v:'خرج',to:['farm','merch'],from:'WH',drv:1,ic:'out'},
  in:{t:'وارد بكش',v:'رجع',from:['merch','farm'],to:'WH',bad:1,drv:1,ic:'in'},
  sale:{t:'فاتورة بيع',v:'اتباع',from:['farm'],to:['merch'],ic:'fish'},
- ice:{t:'تلج',v:'تلج',to:['farm'],from:'#ICE',ic:'ice'},
+ ice:{t:'ثلج',v:'ثلج',to:['farm'],from:'#ICE',ic:'ice'},
  emp:{t:'فارغ لمبيع',v:'فارغ',from:['farm'],to:['merch'],drv:1,ic:'emp'},
  mf:{t:'فارغ لمزرعة',v:'فارغ',from:['merch'],to:['farm'],drv:1,ic:'emp',x:'من مبيع لمزرعة'},
  mm:{t:'بين مبيعين',v:'نقل',from:['merch'],to:['merch'],drv:1,ic:'emp',x:'من مبيع لمبيع'},
@@ -11,11 +11,11 @@ const OPS={
  buy:{t:'شراء بكش',v:'شراء',from:'#BUY',to:'WH',ic:'in',x:'جديد يدخل المخزن'},
  rec:{t:'تدوير تالف',v:'تدوير',from:'WH',to:'#REC',only:1,ic:'out',x:'تالف يخرج من المخزن'}};
 OPS.coll={t:'تحصيل',v:'دفع',from:['merch'],to:'#CASH',m:1};OPS.pay={t:'دفع',v:'دفعت',from:'#CASH',to:['farm','driver','ice'],m:1};
-Object.assign(OPS,{mv:{t:'نقل بكش',v:'نقل',from:['merch','farm'],to:['merch','farm'],drv:1,ic:'mv'},audit:{t:'جرد المخزن',from:'WH',to:'#AUD',ic:'aud'},exp:{t:'مصاريف مزرعة',from:['farm'],to:'#CASH',m:1,cat:'cats',ic:'tag'},settle:{t:'تصفية مزرعة',from:['farm'],to:'#CASH',m:1,ic:'set2'},disc:{t:'خصم أو سماح',from:['merch'],to:'#CASH',m:1,ic:'pct'},trip:{t:'رحلة سواق',from:'#CASH',to:['driver'],m:1,ic:'truck'},cx:{t:'مصروف شركة',from:'#CASH',to:'#CX',m:1,cat:'ccats',ic:'bld'}});
+Object.assign(OPS,{mv:{t:'نقل بكش',v:'نقل',from:['merch','farm'],to:['merch','farm'],drv:1,ic:'mv'},audit:{t:'جرد المخزن',from:'WH',to:'#AUD',ic:'aud'},exp:{t:'مصاريف مزرعة',from:['farm'],to:'#CASH',m:1,cat:'cats',ic:'tag'},settle:{t:'تصفية مزرعة',from:['farm'],to:'#CASH',m:1,ic:'set2'},disc:{t:'خصم أو سماح',from:['merch'],to:'#CASH',m:1,ic:'pct'},trip:{t:'رحلة سائق',from:'#CASH',to:['driver'],m:1,ic:'truck'},cx:{t:'مصروف شركة',from:'#CASH',to:'#CX',m:1,cat:'ccats',ic:'bld'}});
 Object.assign(OPS.coll,{ic:'cash'});Object.assign(OPS.pay,{ic:'pay'});OPS.buy.ic='buy';
 // المجموعات: لكل نوع لون واحد في البرنامج كله
 OPS.px={t:'مسودات',from:'#P',to:'#P',m:1,ic:'fish'};
-const GR=[['bk','البكش',['out','in','emp','mv','buy','audit']],['fish','السمك والمزارع',['sale','exp','settle']],['cash','الفلوس',['coll','pay','disc']],['drv','السواقين',['trip']],['ice','التلج',['ice']],['co','الشركة',['cx']]];
+const GR=[['bk','البكش',['out','in','emp','mv','buy','audit']],['fish','السمك والمزارع',['sale','exp','settle']],['cash','المبالغ',['coll','pay','disc']],['drv','السائقون',['trip']],['ice','الثلج',['ice']],['co','الشركة',['cx']]];
 const OX={sale:'التطليع: من مزرعة لمبيع أو أكتر',out:'من المخزن لمزرعة أو مبيع',in:'راجع من أي حد للمخزن',emp:'بكش فارغ من مزرعة لمبيع',mv:'من جهة لجهة من غير المخزن',buy:'جديد يدخل المخزن',audit:'العدد الفعلي في المخزن',exp:'عمال وغيره، بتتخصم في التصفية',settle:'العمولة وقفل الحساب',coll:'فلوس داخلة من مبيع',pay:'لعميل أو سواق أو مصنع',disc:'فرق صغير ينزل من حساب مبيع',trip:'أجرة رحلة، على مزرعة أو لأ',ice:'سحب من مصنع لمزرعة',cx:'إيجار ومرتبات وغيره'};
 const grp=o=>o=='px'?'fish':GR.find(g=>g[2].includes(o))?.[0]||'bk';
 const kd=id=>id=='WH'||id?.[0]=='#'?id:X.E[id]?.kind;
