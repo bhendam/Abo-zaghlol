@@ -1,0 +1,105 @@
+// الحفظ في IndexedDB حقيقي على Chromium. مافيش شاشات في المرحلة 1، فالاختبار بينادي طبقة الحفظ مباشرة.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = path.resolve(import.meta.dirname, '../../src');
+let server, browser, url;
+
+before(async () => {
+  server = http.createServer((q, r) => {
+    const f = path.join(root, path.basename(q.url));
+    if (q.url === '/') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end('<!doctype html><title>t</title>'); }
+    if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+    r.writeHead(200, { 'content-type': 'text/javascript' }); r.end(fs.readFileSync(f));
+  });
+  await new Promise(d => server.listen(0, '127.0.0.1', d));
+  url = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch();
+});
+after(async () => { await browser?.close(); server?.close(); });
+
+const open = async c => {
+  const p = await c.newPage();
+  await p.goto(url);
+  await p.evaluate(async () => { window.st = await (await import('/store.js')).openStore(); });
+  return p;
+};
+const seed = p => p.evaluate(async () => {
+  await st.run('setEntity', { entityId: 'f1', kind: 'farm', name: 'مزرعة' });
+  await st.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' });
+  await st.run('sale', { date: '2026-12-20', farmId: 'f1', merchantId: 'm1', boxes: 0, amount: 100000 });
+});
+const bal = p => p.evaluate(() => st.state.cash.get('m1') || 0);
+
+test('الحركات تفضل بعد قفل البرنامج وفتحه والسلسلة سليمة', async () => {
+  const c = await browser.newContext(); const p = await open(c);
+  await seed(p); await p.close();
+  const q = await open(c);
+  assert.equal(await bal(q), 100000);
+  assert.equal(await q.evaluate(() => st.health.ok), true);
+  await c.close();
+});
+
+test('تبويبين: واحد يكتب والتاني قراءة ورقمه محدّث', async () => {
+  const c = await browser.newContext(); const p = await open(c);
+  await seed(p);
+  const q = await open(c);
+  assert.deepEqual([await p.evaluate(() => st.canWrite), await q.evaluate(() => st.canWrite)], [true, false]);
+  await p.evaluate(() => st.run('collect', { date: '2026-12-20', merchantId: 'm1', amount: 40000 }));
+  await q.waitForFunction(() => st.state.cash.get('m1') === 60000);
+  assert.match(await q.evaluate(() => st.run('collect', { date: '2026-12-20', merchantId: 'm1', amount: 1 }).then(() => 'اتقبل', e => e.message)), /تبويب/);
+  await p.close();
+  await q.waitForFunction(() => st.canWrite);
+  await q.evaluate(() => st.run('collect', { date: '2026-12-20', merchantId: 'm1', amount: 10000 }));
+  assert.equal(await bal(q), 50000);
+  assert.equal(await q.evaluate(async () => (await st.verify()).ok), true);
+  await c.close();
+});
+
+test('ضغطتين ورا بعض: الاتنين يتسجّلوا بالترتيب والسلسلة سليمة', async () => {
+  const c = await browser.newContext(); const p = await open(c);
+  await seed(p);
+  await p.evaluate(() => Promise.all([1, 2, 3].map(() => st.run('collect', { date: '2026-12-20', merchantId: 'm1', amount: 1000 }))));
+  assert.equal(await bal(p), 97000);
+  assert.equal(await p.evaluate(async () => (await st.verify()).ok), true);
+  await c.close();
+});
+
+test('فشل في نص العملية: ولا حركة منها تتكتب', async () => {
+  const c = await browser.newContext(); const p = await open(c);
+  await seed(p);
+  const r = await p.evaluate(async () => {
+    const id = st.ledger.at(-1).id;
+    await st.run('settle', { date: '2026-12-20', farmId: 'f1', num: 4, den: 96 });
+    const n = st.ledger.length, add = IDBObjectStore.prototype.add; let k = 0;
+    IDBObjectStore.prototype.add = function (...a) { if (this.name === 'ledger' && ++k === 2) throw new Error('عطل'); return add.apply(this, a); };
+    const err = await st.run('edit', { id, amount: 9000000 }, { acceptCommissionDelta: 375000 - 5000 * Math.round(100000 * 4 / 96 / 5000) }).then(() => '', e => e.message);
+    IDBObjectStore.prototype.add = add;
+    await st.reload();
+    return { err, k, same: st.ledger.length === n, ok: (await st.verify()).ok };
+  });
+  assert.deepEqual(r, { err: 'عطل', k: 2, same: true, ok: true });
+  await c.close();
+});
+
+test('النسخة ماتبقاش «تمّت» غير بعد التأكيد، وترجع على موبايل فاضي', async () => {
+  const c = await browser.newContext(); const p = await open(c);
+  await seed(p);
+  const out = await p.evaluate(async () => {
+    const b = await st.prepareBackup(); const a = st.backup.done;
+    await st.confirmBackup(b.token, 'drive');
+    return { a, z: st.backup.done, since: st.backup.since, text: b.text };
+  });
+  assert.deepEqual([out.a, out.z, out.since], [false, true, 0]);
+  const c2 = await browser.newContext(); const q = await open(c2);
+  assert.equal(await q.evaluate(t => st.importText(t), out.text), 3);
+  assert.equal(await bal(q), 100000);
+  const bad = out.text.replace('"amount":100000', '"amount":999');
+  assert.match(await q.evaluate(t => st.importText(t).then(() => 'اتقبل', e => e.message), bad), /السلسلة/);
+  assert.equal(await bal(q), 100000);
+  await c.close(); await c2.close();
+});

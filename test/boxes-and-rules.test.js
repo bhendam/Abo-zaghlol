@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { book, sale, settle, EGP } from './helpers.js';
+import { weekOf } from '../src/dates.js';
+import { derive, officeBetween } from '../src/derive.js';
+import { appendChecked } from '../src/rules.js';
+
+test('مرتجع ٧٠ سليم و١٠ تالف: الجهة تنقص ٨٠ سليم والتالف في المخزن', () => {
+  const b = book();
+  b.do('box', { from: 'WH', to: 'm1', intact: 100 });
+  b.do('box', { from: 'm1', to: 'WH', intact: 70, damaged: 10, driverId: 'd1', negligence: true });
+  assert.deepEqual(b.box('m1'), { intact: 20, damaged: 0 });
+  assert.deepEqual(b.box('WH'), { intact: -30, damaged: 10 });
+  assert.equal(b.s.driverDamage.get('d1'), 10);
+  assert.equal(b.cash('d1'), 0, 'متابعة لا مديونية');
+  b.do('clearDamage', { driverId: 'd1', count: 10 });
+  assert.equal(b.s.driverDamage.get('d1'), 0);
+  assert.equal(b.box('WH').damaged, 10, 'تصفية العدّاد مابترجّعش صناديق');
+});
+
+test('التالف مايدخلش عهدة جهة، والسواق مالوش عهدة', () => {
+  const b = book();
+  assert.throws(() => b.do('box', { from: 'WH', to: 'm1', damaged: 5 }), /تالف/);
+  assert.throws(() => b.do('box', { from: 'm1', to: 'f1', damaged: 5 }), /تالف/);
+  assert.throws(() => b.do('box', { from: 'WH', to: 'd1', intact: 5 }), /عهدة/);
+  assert.throws(() => b.do('audit', { loc: 'm1', intact: 5, damaged: 1 }), /تالف/);
+});
+
+test('شراء وتدوير واستبدال أطراف خارجية، وثمن الشراء على المكتب', () => {
+  const b = book();
+  b.do('box', { from: '#PURCHASE', to: 'WH', intact: 100, cost: EGP(3000) });
+  assert.equal(b.s.office.net, -EGP(3000));
+  b.do('box', { from: 'WH', to: '#LOSS', intact: 2 });
+  assert.equal(b.s.lost, 2);
+  b.do('fixBoxes', { to: 'damaged', count: 8 });
+  assert.deepEqual(b.box('WH'), { intact: 90, damaged: 8 });
+  b.do('box', { from: 'WH', to: '#REPLACE', damaged: 5 });
+  b.do('box', { from: '#REPLACE', to: 'WH', intact: 5 });
+  b.do('box', { from: 'WH', to: '#RECYCLE', damaged: 3 });
+  assert.deepEqual(b.box('WH'), { intact: 95, damaged: 0 });
+});
+
+test('السالب يتعرض ومايتمنعش', () => {
+  const b = book();
+  b.do('collect', { merchantId: 'm1', amount: EGP(10) });
+  assert.equal(b.cash('m1'), -EGP(10));
+});
+
+test('حساب المصنع والسواق: مستحق وسداد وسلفة', () => {
+  const b = book();
+  b.do('openCash', { entityId: 'i1', amount: EGP(100) });
+  b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 12, supplierPrice: EGP(22.5) });
+  b.do('payFactory', { factoryId: 'i1', amount: EGP(100) });
+  assert.equal(b.cash('i1'), EGP(270));
+  b.do('trip', { driverId: 'd1', supplierFare: EGP(500) });
+  b.do('advance', { driverId: 'd1', amount: EGP(200) });
+  b.do('payDriver', { driverId: 'd1', amount: EGP(300) });
+  assert.equal(b.cash('d1'), 0);
+  assert.throws(() => b.do('openCash', { entityId: 'i1', amount: 1 }), /افتتاحي/);
+});
+
+test('أسبوع السواقين جمعة لخميس', () => {
+  assert.deepEqual(weekOf('2026-12-24'), { from: '2026-12-18', to: '2026-12-24' });
+  assert.deepEqual(weekOf('2026-12-25'), { from: '2026-12-25', to: '2026-12-31' });
+});
+
+test('دخل المكتب في فترة، والرصيد لحد يوم', () => {
+  const b = book();
+  b.do('expense', { on: 'office', amount: 100, note: 'أ', date: '2026-11-01' });
+  b.do('expense', { on: 'office', amount: 50, note: 'ب', date: '2026-12-01' });
+  assert.equal(officeBetween(b.s, '2026-12-01', '2026-12-31').net, -50);
+  b.do('sale', sale({ date: '2026-12-19' }));
+  assert.equal(derive(b.ledger, { asOf: '2026-12-18' }).cash.get('m1') || 0, 0);
+});
+
+test('العملية كلها أو ولا حاجة، والسجل القديم مابيتلمسش', () => {
+  const b = book();
+  const x = b.do('sale', sale());
+  const frozen = JSON.stringify(b.ledger);
+  const good = { ...x, id: 'g' };
+  const bad = { ...x, id: 'h', amount: -1 };
+  const was = b.ledger;
+  assert.throws(() => appendChecked(b.ledger, [good, bad]));
+  assert.equal(b.ledger, was);
+  b.do('edit', { id: x.id, amount: 5 });
+  assert.equal(JSON.stringify(b.ledger.slice(0, was.length)), frozen);
+});
+
+test('عشوائي: ٤٠ دفتر، الفلوس والبكش يقفلوا والعمولة مضبوطة', () => {
+  let seed = 7;
+  const rnd = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  const pick = a => a[rnd(a.length)];
+  for (let run = 0; run < 40; run++) {
+    const b = book();
+    for (let i = 0; i < 60; i++) {
+      const date = `2026-12-${String(1 + rnd(20)).padStart(2, '0')}`;
+      const amount = 1 + rnd(9000000);
+      const farmId = pick(['f1', 'f2']), merchantId = pick(['m1', 'm2']);
+      const editable = b.s.live.filter(r => r.type !== 'entity' && r.type !== 'commission_adjust');
+      const t = editable.length ? pick(editable) : null;
+      const step = pick([
+        ['sale', { date, farmId, merchantId, boxes: rnd(30) + 1, amount: rnd(6) ? amount : 0 }],
+        ['sale', { date, farmId, merchantId, boxes: rnd(30), amount }],
+        ['collect', { date, merchantId, amount }], ['payFarm', { date, farmId, amount }],
+        ['discount', { date, merchantId, amount: 1 + rnd(9999), kind: pick(['discount', 'bad_debt']), note: 'x' }],
+        ['ice', { date, factoryId: 'i1', farmId, qty: 1 + rnd(99), supplierPrice: 1 + rnd(9999), farmPrice: 1 + rnd(9999) }],
+        ['trip', { date, driverId: 'd1', farmId, supplierFare: 1 + rnd(9999), farmFare: 1 + rnd(9999) }],
+        ['trip', { date, driverId: 'd1', supplierFare: 1 + rnd(9999) }],
+        ['expense', { date, on: 'farm', farmId, amount, note: 'x' }],
+        ['expense', { date, on: 'office', amount, note: 'x' }],
+        ['box', { date, from: merchantId, to: 'WH', intact: rnd(9), damaged: 1 + rnd(5) }],
+        ['audit', { date, loc: merchantId, intact: rnd(50) }],
+        ['settle', { date, farmId, num: 4, den: 96 }], ['settle', { date, farmId, num: 5, den: 70 }],
+        t && ['cancel', { id: t.id }], t && ['edit', { id: t.id, note: 'e' }],
+        t && t.type === 'sale' && ['edit', { id: t.id, amount }],
+      ].filter(Boolean));
+      try { b.do(...step); } catch (e) {
+        if (e.code === 'CONFIRM') b.do(...step, { acceptCommissionDelta: e.commissionDelta });
+        else if (!e.code) throw e;
+      }
+    }
+    const s = b.s, sum = k => s.live.filter(r => r.type === k).reduce((t, r) => t + r.amount, 0);
+    const out = sum('farm_payment') + sum('expense') + sum('driver_payment') + sum('driver_advance') + sum('factory_payment');
+    const T = s.totals;
+    assert.equal(T.merchant - T.farm - T.driver - T.factory - s.office.net, out - sum('collection'), `دفتر ${run}`);
+    let boxes = 0;
+    for (const v of s.boxes.values()) boxes += v.intact + v.damaged;
+    assert.equal(boxes, 0, `بكش دفتر ${run}`);
+    for (const st of s.settlements) assert.equal(st.commissionNow, st.expectedCommission, `عمولة دفتر ${run}`);
+  }
+});
