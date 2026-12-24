@@ -38,7 +38,6 @@ test('النسبة: بتاعة المزرعة، وإلا آخر تصفية لي�
 
 test('تعديل المجموع بالزيادة: الفرق بيتسجّل مصروف ببيان، والبنود تساوي المجموع', () => {
   const b = cycle();
-  assert.throws(() => b.do('settle', settle({ costTotal: EGP(1700) })), e => e.code === 'REASON' && e.diff === EGP(150));
   const n = b.ledger.length;
   b.do('settle', settle({ costTotal: EGP(1700), costReason: 'نقل مانزلش' }));
   assert.equal(new Set(b.ledger.slice(n).map(r => r.opId)).size, 1);
@@ -63,6 +62,17 @@ test('تعديل المجموع بالنقصان: تنازل باسمه، وال
   assert.equal(settleSuggestion(b.s, { farmId: 'f1' }).cuts, EGP(50));
   b.do('settle', settle());
   assert.equal(st(b).costsNow, EGP(1500), 'مايتخصمش مرتين');
+});
+
+test('من غير سبب: الحفظ مايقفش، والبند اسمه «فرق مصاريف» ويتغيّر بعد كده من غير ما الصافي يتحرك', () => {
+  for (const [costTotal, type] of [[EGP(1700), 'expense'], [EGP(1500), 'expense_cut']]) {
+    const b = cycle();
+    b.do('settle', settle({ costTotal, costReason: ' ' }));
+    const fix = b.s.live.filter(r => r.type === type).at(-1), net = st(b).net;
+    assert.equal(fix.note, 'فرق مصاريف');
+    const e = b.do('edit', { id: fix.id, note: 'نقل مانزلش' });
+    assert.deepEqual([e.note, st(b).net, !!st(b).pending], ['نقل مانزلش', net, false]);
+  }
 });
 
 test('نفس المجموع أو خانة فاضية: مافيش حركة زيادة. والمصاريف ممكن تبقى صفر', () => {

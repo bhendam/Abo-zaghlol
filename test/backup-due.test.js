@@ -31,7 +31,7 @@ test('العدّ بالعمليات: الجديد والتعديل والإلغ�
   b.do('cancel', { id: y.id });
   assert.equal(since(b, m), 3);
   const before = b.ledger.length;
-  b.do('setEntity', { kind: 'client', name: 'عميل تاء', farmName: 'مزرعة تاء', openingCash: EGP(5), openingBoxes: 3 });
+  b.do('setEntity', { entityId: 'c9', kind: 'client', name: 'عميل تاء', farmId: 'f9', farmName: 'مزرعة تاء', openingCash: EGP(5), openingBoxes: 3 });
   assert.ok(b.ledger.length - before > 1);
   assert.equal(since(b, m), 4, 'عملية واحدة بكذا حركة');
   assert.throws(() => b.do('collect', { merchantId: 'm1', amount: 0 }));

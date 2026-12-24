@@ -39,7 +39,7 @@ test('عدّاد النسخ عمره ما يبقى بالسالب', () => {
   assert.equal(backupStatus(b.ledger, done).since, 0);
   b.do('sale', sale());
   assert.equal(backupStatus(b.ledger, done).since, 1);
-  assert.equal(backupStatus(b.ledger, { lastId: 'مش موجود', at: 'x' }).since, b.ledger.length);
+  assert.equal(backupStatus(b.ledger, { lastId: 'مش موجود', at: 'x' }).since, new Set(b.ledger.map(r => r.opId)).size);
   assert.equal(backupStatus([], done).since, 0);
   assert.equal(backupStatus(b.ledger, null).done, false);
 });
