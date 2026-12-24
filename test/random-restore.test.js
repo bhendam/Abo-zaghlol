@@ -28,6 +28,7 @@ function randomBook(seed, steps, done) {
       ['ice', { date, farmId, factoryId: 'i1', qty: 1 + upTo(9), supplierPrice: 100 }], ['confirmIce', { id: any }],
       ['trip', { date, farmId, driverId: 'd1', supplierFare: amount }], ['noIce', { date, farmId }],
       ['box', { date, from: farmId, to: 'WH', unsorted: 1 + upTo(20) }], ['sortBoxes', { id: any, damaged: upTo(3) }],
+      ['swapBoxes', { date, damaged: 1 + upTo(5), intact: 1 + upTo(5), cost: pick([undefined, 100]) }],
       ['audit', { date, loc: 'WH', intact: upTo(50) }], ['openCash', { date, entityId: merchantId, amount }],
       ['settle', { farmId, costTotal: pick([undefined, amount]), commission: pick([undefined, amount]) }], ['settle', { farmId }],
       ['reconfirm', { id: settled }], ['confirmDay', { farmId, date }],
@@ -59,5 +60,5 @@ test('كل سجل مقبول بيرجع من نسخته بنفس الأرصدة'
     const back = await planImport([], exportBook(await chain('', ledger)));
     assert.deepEqual(seen(derive(back)), seen(derive(ledger)), `دفتر ${k}`);
   }
-  for (const op of ['sale', 'ice', 'confirmIce', 'trip', 'sortBoxes', 'audit', 'settle', 'reconfirm', 'confirmDay', 'edit', 'cancel', 'undo', 'openCash', 'noIce']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
+  for (const op of ['sale', 'ice', 'confirmIce', 'trip', 'sortBoxes', 'swapBoxes', 'audit', 'settle', 'reconfirm', 'confirmDay', 'edit', 'cancel', 'undo', 'openCash', 'noIce']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
 });

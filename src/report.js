@@ -6,7 +6,7 @@ import { accountStatement } from './derive.js';
 
 const monthOf = r => r.date.slice(0, 7);
 
-/* الصافي = العمولة + فرق سعر التلج + فرق سعر الرحلات − خصومات − ديون معدومة − سماح − تنازل عن مصاريف − شراء بكش − مصاريف الشركة.
+/* الصافي = العمولة + فرق سعر التلج + فرق سعر الرحلات − خصومات − ديون معدومة − سماح − تنازل عن مصاريف − شراء بكش واستبداله − مصاريف الشركة.
    ده مكسب على الورق مش فلوس في الإيد: المبيع ممكن يكون لسه مادفعش.
    العمولة بشهر التصفية، والتصحيح بيرجع لشهر التصفية نفسها. waiting: بيع لحد آخر الشهر لسه ماتصفّاش، وتلج الشهر اللي لسه ماتأكدش. */
 export function monthSummary(state, month) {
@@ -25,7 +25,7 @@ export function monthSummary(state, month) {
     // باقي ليك سبته = خسارة، وباقي عليك اتساب لك = مكسب
     else if (r.type === 'forgive') m.forgiven += state.idx.entities.get(r.entityId).kind === 'merchant' ? r.amount : -r.amount;
     else if (r.type === 'expense_cut') m.expenseCuts += r.amount;
-    else if (r.type === 'box') m.boxPurchases += r.cost || 0;
+    else if (r.type === 'box' || r.type === 'box_swap') m.boxPurchases += r.cost || 0;
     else if (r.type === 'company_expense') {
       m.companyExpenses += r.amount;
       m.byCategory[r.category] = (m.byCategory[r.category] || 0) + r.amount;

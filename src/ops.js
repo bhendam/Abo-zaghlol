@@ -87,6 +87,7 @@ export const expense = (state, input, ctx, opts) => lateFix(state, plainExpense(
 export const noIce = simple('ice_dismiss', undefined, { active: true });
 export const companyExpense = simple('company_expense');
 export const box = simple('box', () => ({ intact: 0, damaged: 0 }));
+export const swapBoxes = simple('box_swap');
 export const fixBoxes = simple('box_fix');
 // مسئول المخزن بلّغ بالتالف: نفس حركة الوارد بتتقسم سليم وتالف، بتاريخها
 export function sortBoxes(state, { id, damaged, ...rest }, ctx) {

@@ -35,6 +35,7 @@ export function boxEffects(r) {
       const unsorted = r.unsorted || 0; // في المخزن، بس لسه مش معروف سليم ولا تالف
       return [custody ? [r.from, -r.intact - r.damaged - unsorted, 0] : [r.from, -r.intact, -r.damaged], [r.to, r.intact, r.damaged], ...(unsorted ? [[UNSORTED, unsorted, 0]] : [])];
     }
+    case 'box_swap': return [[WH, r.intact, -r.damaged], ['#REPLACE', -r.intact, r.damaged]];
     case 'box_fix': { const n = r.to === 'intact' ? r.count : -r.count; return [[WH, n, -n]]; }
     case 'opening_box': return [[r.loc, r.intact, r.damaged || 0], ['#OPEN', -r.intact, -(r.damaged || 0)]];
     default: return [];
