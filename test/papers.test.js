@@ -73,8 +73,28 @@ test('حركة اتنقلت ليوم تاني، وتصفية اليوم اللي
   b.do('edit', { id: c.id, date: '2026-12-18' });
   assert.deepEqual(changes(b).rows.map(r => [r.kind, r.now.date]), [['removed', '2026-12-18']]);
   try { b.do('edit', { id: s.id, amount: EGP(50000) }); } catch (e) { b.do('edit', { id: s.id, amount: EGP(50000) }, { acceptNetDelta: e.netDelta }); }
-  const st = changes(b).rows.find(r => r.kind === 'settlement');
+  const list = changes(b).rows, st = list.find(r => r.kind === 'settlement');
   assert.ok(st.was.net > st.now.net);
+  assert.equal(list.length, 2, 'فرق العمولة مابيتعدّش حركة لوحده');
+});
+
+test('صافي تصفية اليوم اتغيّر من مصروف قديم من غير ما العمولة تتحرك، ويوم بعده مابيلمسش الورقة', () => {
+  const b = book(); b.do('sale', sale({ date: E })); const x = b.do('expense', { date: E, farmId: 'f1', category: 'عمال', amount: EGP(50) });
+  b.do('settle', settle()); b.do('deliver', { date: D });
+  b.do('collect', { date: '2026-12-21', merchantId: 'm1', amount: EGP(5) });
+  assert.equal(changes(b).same, true);
+  b.do('deliver', { date: E });
+  assert.equal(changes(b, E).same, true, 'تسليم يوم فات بعد ما اتسجّل في اللي بعده');
+  b.do('edit', { id: x.id, amount: EGP(20) }, { acceptNetDelta: EGP(30) });
+  assert.deepEqual(changes(b).rows.map(r => [r.kind, r.now.net - r.was.net]), [['settlement', EGP(30)]]);
+});
+
+test('حركة مخزن اتغيّرت: رصيد المخزن متفسّر بيها. وبكش يوم قديم بيبان رصيد', () => {
+  const b = book(); const x = b.do('swapBoxes', { damaged: 5, intact: 4 }); b.do('deliver', { date: D });
+  b.do('edit', { id: x.id, intact: 3 });
+  assert.deepEqual([changes(b).rows.length, changes(b).balances], [1, []]);
+  b.do('deliver', { date: D }); b.do('box', { date: E, from: 'WH', to: 'f1', intact: 2 });
+  assert.deepEqual(changes(b).balances, [{ id: 'f1', what: 'boxes', was: 0, now: 2 }, { id: 'WH', what: 'boxes', was: 3, now: 1 }]);
 });
 
 const agreed = (b, id = 'm1') => b.s.agreements.get(id).at(-1);
@@ -82,6 +102,7 @@ const since = (b, id = 'm1', to = '2026-12-31') => sinceAgreement(b.ledger, agre
 test('اتفقنا: الأرقام من السجل مش باليد، والكشف بعدها بيبدأ منها', () => {
   const b = book(); b.do('sale', sale({ date: E, boxes: 10 })); b.do('collect', { merchantId: 'm1', amount: EGP(400) });
   assert.throws(() => b.do('agree', { entityId: 'm1', date: E, amount: 5 }), e => e.code === 'CONFIRM' && e.amount === EGP(100000) && e.boxes === 10);
+  assert.throws(() => b.do('agree', { entityId: 'm1', date: E, amount: EGP(100000), boxes: 9 }), code('CONFIRM'));
   const a = b.do('agree', { entityId: 'm1', date: E, amount: EGP(100000), boxes: 10 });
   assert.deepEqual([a.type, a.amount, a.boxes, a.date], ['agreement', EGP(100000), 10, E]);
   const s = since(b);
@@ -101,6 +122,15 @@ test('اتفقنا: تعديل وإلغاء وإضافة قديمة وتسعير
   assert.deepEqual(s.rows.find(r => r.kind === 'changed').was, { amount: EGP(500), boxes: 10 });
   assert.deepEqual(s.changes.map(r => r.kind).sort(), ['changed', 'changed', 'edited', 'new', 'removed']);
   assert.deepEqual([s.closing, s.closingBoxes], [b.cash('m1'), b.box('m1').intact]);
+});
+
+test('سطر التصحيح مكانه يوم ما اتعمل، والملغي كمان', () => {
+  const b = book(); const x = b.do('sale', sale({ date: '2026-12-01', amount: EGP(9) })), y = b.do('sale', sale({ date: '2026-12-01', amount: EGP(8) }));
+  b.do('agree', { entityId: 'm1', date: '2026-12-01' });
+  b.do('collect', { date: '2026-12-14', merchantId: 'm1', amount: EGP(1) }); b.do('collect', { date: '2026-12-18', merchantId: 'm1', amount: EGP(2) });
+  const at = (day, f) => { const n = b.ledger.length; f(); b.ledger = b.ledger.map((r, i) => i < n ? r : { ...r, createdAt: `2026-12-${day}T12:00:00.000Z` }); };
+  at(16, () => b.do('edit', { id: x.id, amount: EGP(5) })); at(17, () => b.do('cancel', { id: y.id }));
+  assert.deepEqual(since(b).rows.map(r => [r.kind, r.day]), [['new', '2026-12-14'], ['changed', '2026-12-16'], ['removed', '2026-12-17'], ['new', '2026-12-18']]);
 });
 
 test('عشوائي: كشف ما بعد الاتفاق دايماً بيوصل للرصيد الحالي، وأرقام الاتفاق هي أرقام السجل وقتها', () => {

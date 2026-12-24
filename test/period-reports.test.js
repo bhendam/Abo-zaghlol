@@ -39,7 +39,7 @@ test('صافي أي مدة: مجموع المدتين هو الشهر', () => {
   const p = (from, to) => periodSummary(b.s, { from, to }), one = p('2026-12-01', '2026-12-10'), two = p('2026-12-11', '2026-12-31'), { month, ...all } = monthSummary(b.s, '2026-12');
   assert.equal(one.net + two.net, all.net); assert.ok(one.net && two.net);
   assert.deepEqual([one.companyExpenses, two.companyExpenses, one.waiting.sales, two.waiting.sales], [EGP(30), 0, 0, 1]);
-  assert.deepEqual({ ...p('2026-12-01', '2026-12-31'), from: 0, to: 0 }, { ...all, from: 0, to: 0 });
+  assert.deepEqual(p('2026-12-01', '2026-12-31'), all);
 });
 
 test('المصاريف وحجم الشغل: كل مزرعة ومبيع، ومجاميع بتقفل', () => {

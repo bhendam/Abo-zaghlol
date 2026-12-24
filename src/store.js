@@ -8,6 +8,8 @@ import { planRecover } from './recover.js';
 import { preview } from './preview.js';
 import { alerts } from './alerts.js';
 import { buyerAges } from './buyers.js';
+import { localDay } from './dates.js';
+import { stateAt, deliveryChanges, sinceAgreement } from './papers.js';
 import * as ops from './ops.js';
 import { plan } from './run.js';
 
@@ -27,7 +29,7 @@ async function openDB() {
     throw e;
   }
 }
-const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+const today = () => localDay(Date.now());
 
 const stepsOf = (name, input, extra = {}) => {
   if (Array.isArray(name)) return { steps: name, formId: input?.formId };
@@ -79,6 +81,10 @@ export async function openStore() {
     // أو كذا عملية بحفظة واحدة: run([{ op, input, opts }, ...], { formId })
     // formId: الحركة الناقصة اللي اتكمّلت، بتتشال في نفس الحفظ
     run: (name, input, extra) => { const { steps, formId } = stepsOf(name, input, extra); return enqueue(() => plan(st.ledger, steps, newCtx(), st.state), formId); },
+    // الورق القديم من السجل: lastId أو التسليم من state.deliveries، والاتفاق من state.agreements
+    stateAt: lastId => stateAt(st.ledger, lastId),
+    deliveryChanges: delivery => deliveryChanges(st.ledger, delivery),
+    sinceAgreement: (agreement, opts) => sinceAgreement(st.ledger, agreement, opts),
     // نفس run من غير حفظ: رصيد كل طرف قبل وبعد
     preview: (name, input, extra) => preview(st.ledger, plan(st.ledger, stepsOf(name, input, extra).steps, newCtx(), st.state)),
     // الاستيراد بيقبل نص أو ملف مضغوط أو مش مضغوط

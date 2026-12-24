@@ -5,6 +5,7 @@ import { appendChecked } from './rules.js';
 import { derive } from './derive.js';
 
 // تاريخ بعد النهارده: سؤال مش منع، لأن الغلط ممكن يكون في ساعة الموبايل. التعديل اللي سايب التاريخ وتأكيد حاجة متسجّلة مابيسألوش
+const ALONE = ['undo', 'deliver', 'agree'];
 const CONFIRMS = ['confirmTrip', 'dismissTrip', 'confirmDay'];
 function askFuture(op, input, opts, state, ctx) {
   const date = input?.date;
@@ -20,7 +21,7 @@ export function plan(ledger, steps, ctx, state = derive(ledger)) {
   steps.forEach(({ op, input, opts }, step) => {
     try {
       if (!Object.hasOwn(ops, op)) fail('FIELD', 'عملية مش معروفة');
-      if (op === 'undo' && steps.length > 1) fail('FIELD', 'التراجع بيتحفظ لوحده');
+      if (ALONE.includes(op) && steps.length > 1) fail('FIELD', 'التراجع والتسليم والاتفاق كل واحد بيتحفظ لوحده');
       if (step) state = derive(l);
       askFuture(op, input, opts, state, ctx);
       const recs = ops[op](state, input, ctx, opts).map(r => ({ ...r, opId }));

@@ -42,10 +42,22 @@ export function boxEffects(r) {
   }
 }
 
+const NOT_MOVES = ['entity', 'company', 'settings', 'season', 'period_lock', 'cycle_open', 'day_delivery', 'agreement', 'report_shape'];
+// تسليمات كل يوم واتفاقات كل جهة، من غير الملغي. n رقم النسخة، والملغي بيفضل واخد رقمه لأن ورقته ممكن تكون خرجت
+function papers(idx) {
+  const deliveries = new Map(), agreements = new Map(), n = {};
+  for (const r of idx.recs.values()) {
+    const [m, key] = r.type === 'day_delivery' ? [deliveries, r.date] : r.type === 'agreement' ? [agreements, r.entityId] : [];
+    if (!m) continue;
+    const rec = m === deliveries ? { ...r, n: n[key] = (n[key] || 0) + 1 } : r;
+    if (!idx.dead.has(r.id)) m.set(key, [...(m.get(key) || []), rec]);
+  }
+  return { deliveries, agreements };
+}
+
 export function derive(ledger, { asOf } = {}) {
   const idx = buildIndex(ledger);
-  let live = [...idx.current.values()].filter(r => r.type !== 'entity' && r.type !== 'company' && r.type !== 'settings' && r.type !== 'season' && r.type !== 'period_lock' && r.type !== 'cycle_open'
-    && !(r.settlementId && idx.dead.has(r.settlementId)));
+  let live = [...idx.current.values()].filter(r => !NOT_MOVES.includes(r.type) && !(r.settlementId && idx.dead.has(r.settlementId)));
   // تصحيح التصفية وتأكيدها مكانهم جنب التصفية نفسها، عشان كشف التصفيات اللي بعدها مايتغيّرش
   // رصيد البداية قبل أي حركة في يومه، حتى لو اتكتب بعدها
   const ord = r => r.type.startsWith('opening_') ? -1 : idx.order.get(rootOf(r)), host = r => r.settlementId ? idx.recs.get(r.settlementId) : r;
@@ -104,7 +116,7 @@ export function derive(ledger, { asOf } = {}) {
   const totals = { farm: 0, merchant: 0, driver: 0, factory: 0 };
   for (const [id, v] of cash) totals[idx.entities.get(id).kind] += v;
   const loss = boxes.get('#LOSS');
-  return { idx, company: companyOf(idx), settings: settingsOf(idx), live, cash, totals, boxes, lost: loss ? loss.intact + loss.damaged : 0, unsorted: boxes.get(UNSORTED)?.intact || 0, driverDamage, audits, cycles, settlements: [...settlements.values()] };
+  return { idx, lastId: idx.lastId, ...papers(idx), shapes: idx.shapes, company: companyOf(idx), settings: settingsOf(idx), live, cash, totals, boxes, lost: loss ? loss.intact + loss.damaged : 0, unsorted: boxes.get(UNSORTED)?.intact || 0, driverDamage, audits, cycles, settlements: [...settlements.values()] };
 }
 
 // اسم حركة البكش من طرفيها، زي farm_to_merchant (بكش فاضي من مزرعة لمبيع)

@@ -2,7 +2,7 @@
 import { fail } from './errors.js';
 import { rootOf, defaultFarmIn, editTarget, voidTarget, checkNext, inCycleOf, WH } from './rules.js';
 import { commissionTarget, farmCharge, outsidePart, ROUND_TO } from './money.js';
-import { statement } from './derive.js';
+import { statement, accountStatement } from './derive.js';
 import { tripSuggestions } from './trips.js';
 import { pendingCosts, expenseDays, unsortedBoxes } from './alerts.js';
 import { settleSuggestion } from './settle.js';
@@ -106,6 +106,17 @@ export function audit(state, input, ctx, { acceptPending } = {}) {
 export const clearDamage = simple('driver_damage_clear');
 export const openCash = simple('opening_cash');
 export const openBox = simple('opening_box');
+// ورقة اتسلّمت أو رصيد اتفقنا عليه: نقطة في السجل. lastId اختياري: آخر حاجة الشاشة كانت عارضاها، ولو السجل سبقها بيترفض
+export const deliver = (state, input, ctx) => [maker(ctx)('day_delivery', { lastId: state.lastId, ...input, shape: plain(input.shape) })];
+export function agree(state, input, ctx) {
+  const date = input.date || ctx.today, { closing, closingBoxes } = accountStatement(state, input.entityId, { to: date });
+  const now = { amount: closing, boxes: closingBoxes.intact };
+  // لو الشاشة بعتت الرقم اللي الطرفين شافوه، لازم يبقى هو الرصيد
+  if ((input.amount ?? closing) !== closing || (input.boxes ?? now.boxes) !== now.boxes) fail('CONFIRM', 'الرصيد مش هو اللي اتفقتوا عليه', now);
+  return [maker(ctx)('agreement', { lastId: state.lastId, ...input, ...now, date })];
+}
+export const setShape = (state, input, ctx) => [maker(ctx)('report_shape', { ...input, shape: plain(input.shape) })];
+const plain = v => v === undefined ? v : JSON.parse(JSON.stringify(v));
 export const newSeason = simple('season');
 export const lockPeriod = (state, { until }, ctx) => [{ ...maker(ctx)('period_lock', {}), until }];
 

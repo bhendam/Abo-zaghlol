@@ -44,18 +44,21 @@ const SHAPES = {
   settlement_reason: { settlementId: 'text', farmId: 'farm', reason: 'text' },
   late_cost: { settlementId: 'text', farmId: 'farm', costRoot: 'text' },
   day_confirm: { farmId: 'farm', items: 'roots' },
+  day_delivery: { lastId: 'text', shape: 'shape?' }, // اتسلّم اليوم ده. lastId آخر حركة في السجل وقتها
+  agreement: { entityId: 'any', lastId: 'text', amount: 'int', boxes: 'int' }, // اتفقنا مع الجهة على رصيدها لحد date
+  report_shape: { report: 'text', shape: 'shape' },
   period_lock: { until: 'any' },
   season: { name: 'text' },
   void: { voidOf: 'text' },
   undo: { undoOf: 'text' },
 };
-const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'settlement_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'period_lock', 'season', 'void', 'undo'];
-const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'period_lock', 'season', 'void', 'undo'];
-const LOCK_FREE = ['entity', 'company', 'settings', 'period_lock', 'season', 'undo'];
+const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'settlement_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'void', 'undo'];
+const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'report_shape', 'period_lock', 'season', 'void', 'undo'];
+const LOCK_FREE = ['entity', 'company', 'settings', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'undo'];
 
 /* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
 export const rootOf = r => r.root || r.id;
-export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), company: {}, settings: {}, lockedUntil: '', undone: new Set(), lastOp: null });
+export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), company: {}, settings: {}, shapes: new Map(), lastId: null, lockedUntil: '', undone: new Set(), lastOp: null });
 
 const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'];
 // بداية الإعدادات. النسبة الفاضية معناها ٤ على ٩٦، و plus الفاضية معناها ترتيب الشاشة
@@ -65,6 +68,7 @@ const SETTINGS = Object.keys(DEFAULTS);
 // كل حقل بآخر قيمة ليه في ترتيب السجل، مش بالساعة لأنها ممكن تكون غلط. وتغيير التليفون مايكررش اللوجو
 function latest(into, keys, r) { for (const k of keys) if (r[k] !== undefined) into[k] = r[k]; }
 export const settingsOf = x => ({ ...DEFAULTS, ...x.settings });
+const SHAPE_MAX = 50000;
 const LOGO_MAX = 300000; // حروف، يعني حوالي ٢٢٠ كيلو. الشاشة تصغّر الصورة قبل ما تبعتها
 export const companyOf = x => Object.fromEntries(COMPANY.map(k => [k, x.company[k] ?? '']));
 
@@ -83,8 +87,10 @@ export function indexAdd(x, r) {
   // التعديل ياخد ترتيب الأصل، عشان تعديل بيان ماينقلش الحركة بعد جرد نفس اليوم
   if (!x.order.has(root)) x.order.set(root, x.order.size);
   x.lastOp = r.opId;
+  x.lastId = r.id;
   if (r.type === 'entity') x.entities.set(r.entityId, r);
   else if (r.type === 'company') latest(x.company, COMPANY, r);
+  else if (r.type === 'report_shape') x.shapes.set(r.report, r.shape);
   else if (r.type === 'settings') { latest(x.settings, SETTINGS, r);
   } else if (r.type === 'period_lock') x.lockedUntil = r.until;
   else if (r.type === 'void') {
@@ -137,7 +143,7 @@ function effective(ledger, strict) {
 }
 export function buildIndex(ledger) {
   const { list, dropped, lastOp } = effective(ledger);
-  return Object.assign(list.reduce(indexAdd, newIndex()), { undone: dropped, lastOp });
+  return Object.assign(list.reduce(indexAdd, newIndex()), { undone: dropped, lastOp, lastId: ledger.at(-1)?.id ?? null });
 }
 
 /* ---- القبول ---- */
@@ -154,6 +160,8 @@ const CHECK = {
   roots: v => (Array.isArray(v) && new Set(v).size === v.length) || 'قائمة متكررة',
   names: v => (Array.isArray(v) && v.length <= 100 && new Set(v).size === v.length && v.every(n => typeof n === 'string' && n.trim())) || 'قايمة أسامي غلط',
   counts: v => (Array.isArray(v) && v.length <= 100 && new Set(v).size === v.length && v.every(n => isInt(n) && n > 0)) || 'قايمة أعداد غلط',
+  // شكل ورقة: كائن من الشاشة، والمحرك بيحفظه ومابيفسّروش
+  shape: v => (v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= SHAPE_MAX) || 'شكل الورقة غلط أو كبير',
   list: v => (Array.isArray(v) && v.length > 0 && new Set(v).size === v.length) || 'قائمة فاضية أو متكررة',
 };
 
@@ -200,6 +208,8 @@ export function defaultFarmIn(x, clientId, except) {
   for (const e of x.entities.values()) if (e.kind === 'farm' && e.clientId === clientId && e.isDefault && !e.deleted && !e.archived && e.entityId !== except) return e;
 }
 
+// نقطة الورقة هي آخر السجل دايماً، فعمرها ما تقع في نص عملية
+function onLast(x, r) { if (r.lastId !== x.lastId) fail('STALE', 'السجل اتغيّر بعد اللي شفته. بص على الورقة تاني'); }
 const needNote = r => { if (!r.note || !r.note.trim()) fail('NOTE', 'لازم بيان'); };
 
 const EXTRA = {
@@ -265,6 +275,11 @@ const EXTRA = {
     if (r.lateDays > 365) fail('FIELD', 'عدد أيام التأخير لحد ٣٦٥');
     const now = settingsOf(x);
     if ((r.backupWarn ?? now.backupWarn) > (r.backupAuto ?? now.backupAuto)) fail('FIELD', 'تنبيه النسخة لازم ييجي قبل معاد النسخة نفسها');
+  },
+  day_delivery: onLast,
+  agreement(x, r) {
+    if (!['merchant', 'farm', 'driver', 'factory'].includes(entity(x, r.entityId, null, 'entityId').kind)) fail('PARTY', 'الجهة دي مالهاش رصيد يتراجع');
+    onLast(x, r);
   },
   expense_cut(x, r) { needNote(r); },
   forgive(x, r) {
@@ -421,6 +436,7 @@ export function appendChecked(ledger, recs) {
    من غير قواعد القبول: دي للجديد بس، فتغييرها مايخلّيش نسخة قديمة ماترجعش */
 export function checkIntegrity(ledger) {
   const { list } = effective(ledger, true), x = newIndex(), bad = () => fail('LINK', 'فيه حركة مربوطة بحركة مش موجودة');
+  if (ledger.some((r, i) => r.lastId !== undefined && r.lastId !== ledger[i - 1]?.id)) bad();
   if (new Set(ledger.map(r => r.id)).size !== ledger.length) fail('ID', 'رقم حركة متكرر');
   const alive = id => x.recs.has(id) && !x.dead.has(id) ? x.recs.get(id) : bad();
   for (const r of list) {

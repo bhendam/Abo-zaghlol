@@ -11,5 +11,7 @@ export function settlePeriod(today, weekday) {
   const t = ms(today), back = (new Date(t).getUTCDay() - weekday + 7) % 7 || 7;
   return { from: iso(t - back * DAY), to: today };
 }
+// يوم وقت التسجيل بساعة الموبايل
+export const localDay = at => { const d = new Date(at); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
 export const daysBetween = (from, to) => Math.round((ms(to) - ms(from)) / DAY);
 export const addDays = (d, n) => iso(ms(d) + n * DAY);

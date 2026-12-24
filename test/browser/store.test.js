@@ -335,3 +335,22 @@ test('فحص بدأ قبل الرجوع وخلص بعده مايرجّعش عل�
   await z.waitForFunction(() => st.health?.ok === true && st.state.cash.get('m1') === 100000);
   await c.close();
 });
+
+test('الورق القديم من السجل: التسليم والاتفاق وشكل الورقة يفضلوا بعد قفل البرنامج', async () => {
+  const c = await browser.newContext(); const p = await open(c);
+  await seed(p);
+  await p.evaluate(async () => {
+    await st.run('deliver', { date: '2026-12-20', shape: { hide: ['sec:wh'] } });
+    await st.run('agree', { entityId: 'm1', date: '2026-12-20', amount: 100000, lastId: st.state.lastId });
+    await st.run('setShape', { report: 'hand', shape: { off: ['x'] } });
+    await st.run('collect', { date: '2026-12-20', merchantId: 'm1', amount: 40000 });
+  });
+  await p.close();
+  const q = await open(c);
+  const r = await q.evaluate(() => {
+    const v = st.state.deliveries.get('2026-12-20')[0], a = st.state.agreements.get('m1')[0];
+    return [v.n, v.shape.hide[0], st.stateAt(v.lastId).cash.get('m1'), st.deliveryChanges(v).rows.length, st.sinceAgreement(a).closing, st.state.shapes.get('hand').off[0], st.health.ok];
+  });
+  assert.deepEqual(r, [1, 'sec:wh', 100000, 1, 60000, 'x', true]);
+  await c.close();
+});

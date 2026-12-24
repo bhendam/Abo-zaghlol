@@ -9,7 +9,7 @@ import { appendChecked, checkIntegrity } from '../src/rules.js';
 import { BookError } from '../src/errors.js';
 import { plan } from '../src/run.js';
 
-const seen = s => [[...s.cash].filter(x => x[1]).sort(), [...s.boxes].filter(([, v]) => v.intact || v.damaged).sort(), s.settlements];
+const seen = s => [[...s.cash].filter(x => x[1]).sort(), [...s.boxes].filter(([, v]) => v.intact || v.damaged).sort(), s.settlements, s.deliveries, s.agreements, s.shapes];
 
 function randomBook(seed, steps, done) {
   const R = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -31,6 +31,7 @@ function randomBook(seed, steps, done) {
       ['swapBoxes', { date, damaged: 1 + upTo(5), intact: 1 + upTo(5), cost: pick([undefined, 100]) }],
       ['audit', { date, loc: 'WH', intact: upTo(50) }], ['openCash', { date, entityId: merchantId, amount }],
       ['settle', { farmId, costTotal: pick([undefined, amount]), commission: pick([undefined, amount]) }], ['settle', { farmId }],
+      ['deliver', { date }], ['agree', { entityId: pick(['m1', 'f1', 'd1']), date }], ['setShape', { report: 'r.drv', shape: { off: [amount] } }],
       ['reconfirm', { id: settled }], ['confirmDay', { farmId, date }],
       ['edit', { id: any, amount }], ['edit', { id: any, date }], ['edit', { id: inSettled, amount }],
       ['cancel', { id: any }], ['cancel', { id: inSettled }], ['cancel', { id: settled }],
@@ -55,10 +56,10 @@ function randomBook(seed, steps, done) {
 
 test('كل سجل مقبول بيرجع من نسخته بنفس الأرصدة', async () => {
   const done = {};
-  for (let k = 1; k <= 80; k++) {
+  for (let k = 1; k <= 100; k++) {
     const ledger = randomBook(k * 7919, 60, done);
     const back = await planImport([], exportBook(await chain('', ledger)));
     assert.deepEqual(seen(derive(back)), seen(derive(ledger)), `دفتر ${k}`);
   }
-  for (const op of ['sale', 'ice', 'confirmIce', 'trip', 'sortBoxes', 'swapBoxes', 'audit', 'settle', 'reconfirm', 'confirmDay', 'edit', 'cancel', 'undo', 'openCash', 'noIce']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
+  for (const op of ['sale', 'ice', 'confirmIce', 'trip', 'sortBoxes', 'swapBoxes', 'audit', 'settle', 'reconfirm', 'confirmDay', 'edit', 'cancel', 'undo', 'deliver', 'agree', 'setShape', 'openCash', 'noIce']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
 });

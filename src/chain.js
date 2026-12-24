@@ -1,6 +1,6 @@
 // سلسلة SHA-256: كل حركة موقّعة على اللي قبلها، فأي لعب في سجل قديم ينكشف.
 const SKIP = new Set(['seq', 'hash', 'prevHash']);
-const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
+export const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
   : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
   : JSON.stringify(v);
 
