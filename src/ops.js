@@ -211,6 +211,7 @@ export function removeEntity(state, { entityId }, ctx) {
   return all.map(x => make('entity', { entityId: x.entityId, ...Object.fromEntries(ENTITY_FIELDS.map(k => [k, x[k]])), deleted: true }));
 }
 
+const NO_REASON = 'تعديل عمولة';
 export function settle(state, raw, ctx, { acceptPending } = {}) {
   const { costTotal, costReason, ...input } = withFarm(state, raw, { active: true }), date = input.date || ctx.today, cycle = state.cycles.get(input.farmId);
   const open = cycle?.sales || [], later = open.filter(s => s.date > date);
@@ -227,7 +228,7 @@ export function settle(state, raw, ctx, { acceptPending } = {}) {
   const g = settleSuggestion(state, { ...input, date }), make = maker(ctx);
   const fix = costFix(g, costTotal, { farmId: input.farmId, date, note: costReason }, make);
   const changed = input.commission !== undefined && input.commission !== g.commission;
-  return [...fix, make('settlement', { num: g.num, den: g.den, commission: g.commission, ...input, reason: input.reason?.trim() || (changed ? 'تعديل عمولة' : undefined), cycleId: rootOf(cycle.open), sales: open.map(rootOf), total: g.total,
+  return [...fix, make('settlement', { num: g.num, den: g.den, commission: g.commission, ...input, reason: input.reason?.trim() || (changed ? NO_REASON : undefined), cycleId: rootOf(cycle.open), sales: open.map(rootOf), total: g.total,
     costs: [...g.costs, ...fix].map(rootOf), costTotal: g.costTotal + fix.reduce((t, c) => t + farmCharge(c), 0), autoCommission: g.commission })];
 }
 /* المستخدم غيّر مجموع المصاريف: الفرق بيتسجّل بند باسمه، فالمجموع يفضل مساوي لبنوده. من غير سبب اسمه «فرق مصاريف».
@@ -283,6 +284,8 @@ export function reconfirm(state, { id, note }, ctx, { acceptClose } = {}) {
 // مسح السعر أو العدد = صفر. أي خانة تانية تتمسح بتتشال من الحركة
 const ZERO_IF_BLANK = { sale: ['amount', 'boxes'], box: ['intact', 'damaged'] };
 export function edit(state, { id, ...patch }, ctx, { acceptNetDelta, openCycle } = {}) {
+  const st = state.idx.recs.get(id);
+  if (st?.type === 'settlement' && Object.keys(patch).join() === 'reason') return [maker(ctx)('settlement_reason', { date: st.date, settlementId: id, farmId: st.farmId, reason: patch.reason?.trim() || NO_REASON })];
   const old = editTarget(state.idx, id), make = maker(ctx);
   const { seq, hash, prevHash, id: _, opId, createdAt, ...body } = old;
   for (const k of ZERO_IF_BLANK[old.type] || []) if (k in patch) patch[k] = patch[k] || 0;

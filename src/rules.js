@@ -39,19 +39,20 @@ const SHAPES = {
   settlement: { farmId: 'farm', cycleId: 'text', num: 'ratio', den: 'ratio', sales: 'list', total: 'pos', costs: 'roots', costTotal: 'zero', autoCommission: 'zero', commission: 'zero', reason: 'text?' },
   settlement_confirm: { settlementId: 'text', farmId: 'farm', total: 'zero', commission: 'zero', costTotal: 'zero', closed: 'int' },
   commission_adjust: { settlementId: 'text', farmId: 'farm', saleRoot: 'text', amount: 'int' },
+  settlement_reason: { settlementId: 'text', farmId: 'farm', reason: 'text' },
   late_cost: { settlementId: 'text', farmId: 'farm', costRoot: 'text' },
   day_confirm: { farmId: 'farm', items: 'roots' },
   period_lock: { until: 'any' },
   season: { name: 'text' },
   void: { voidOf: 'text' },
 };
-const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'settlement_confirm', 'commission_adjust', 'late_cost', 'period_lock', 'season', 'void'];
-const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'late_cost', 'period_lock', 'season', 'void'];
+const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'settlement_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'period_lock', 'season', 'void'];
+const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'period_lock', 'season', 'void'];
 const LOCK_FREE = ['entity', 'company', 'settings', 'period_lock', 'season'];
 
 /* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
 export const rootOf = r => r.root || r.id;
-export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), openings: new Map(), confirms: new Map(), company: {}, settings: {}, lockedUntil: '' });
+export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), company: {}, settings: {}, lockedUntil: '' });
 
 const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'], SETTINGS = [...DAYS, 'lateDays', 'backupWarn', 'backupAuto'];
 // كل حقل بآخر قيمة ليه، فتغيير التليفون مايكررش اللوجو في السجل
@@ -111,6 +112,7 @@ export function indexAdd(x, r) {
     x.cycles.delete(r.farmId);
   }
   if (r.type === 'sale' && r.lateTo && !r.replaces) { x.covered.set(root, r.lateTo); x.lateSales.set(r.lateTo, [...(x.lateSales.get(r.lateTo) || []), root]); }
+  if (r.type === 'settlement_reason') x.reasons.set(r.settlementId, r.reason);
   if (r.type === 'day_confirm') x.dayConfirms.set(dayKey(r), r);
   if (r.type === 'late_cost') { x.covered.set(r.costRoot, r.settlementId); x.lateCosts.set(r.settlementId, [...(x.lateCosts.get(r.settlementId) || []), r.costRoot]); }
   if (r.type === 'settlement_confirm') x.confirms.set(r.settlementId, [...(x.confirms.get(r.settlementId) || []), r]);
@@ -293,6 +295,12 @@ const EXTRA = {
     }
     if (costs !== r.costTotal || total !== r.total || commissionOf(total, r.num, r.den) !== r.autoCommission) fail('SETTLE', 'حساب التصفية مش مطابق للبيعات');
     if (r.commission !== r.autoCommission && !r.reason) fail('REASON', 'العمولة اتغيّرت باليد: اكتب السبب');
+  },
+  // كلام بس: مابيلمسش رقم ولا بيطلب تأكيد
+  settlement_reason(x, r) {
+    const st = x.recs.get(r.settlementId);
+    if (st?.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId || st.date !== r.date) fail('TARGET', 'التصفية مش موجودة أو اتلغت');
+    if (!st.reason) fail('SETTLE', 'عمولة التصفية دي ماتغيّرتش باليد، فمالهاش سبب');
   },
   commission_adjust(x, r) {
     const st = x.recs.get(r.settlementId);

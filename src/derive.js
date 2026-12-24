@@ -83,7 +83,7 @@ export function derive(ledger, { asOf } = {}) {
       if (!r.amount) c.drafts.push(r);
     } else if (r.type === 'settlement') {
       const { total: totalNow, costTotal: costsNow } = settledNow(idx, r);
-      settlements.set(r.id, { id: r.id, farmId: r.farmId, start: idx.current.get(r.cycleId).date, date: r.date, totalNow, costsNow, commissionNow: r.commission, expectedCommission: commissionTarget(r, totalNow) });
+      settlements.set(r.id, { id: r.id, farmId: r.farmId, start: idx.current.get(r.cycleId).date, date: r.date, reason: idx.reasons.get(r.id) || r.reason, totalNow, costsNow, commissionNow: r.commission, expectedCommission: commissionTarget(r, totalNow) });
     } else if (r.type === 'commission_adjust') settlements.get(r.settlementId).commissionNow += r.amount;
     else if (farmCharge(r) !== undefined && !idx.covered.has(rootOf(r))) {
       const c = cycles.get(r.farmId);
