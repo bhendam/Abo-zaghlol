@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { book, sale, settle, EGP } from './helpers.js';
-import { loads, tripSuggestions } from '../src/trips.js';
+import { loads, tripSuggestions, unassignedIce } from '../src/trips.js';
 import { boxKind, iceStatement } from '../src/derive.js';
 import { preview } from '../src/preview.js';
 import * as ops from '../src/ops.js';
@@ -32,8 +32,16 @@ test('التلج جوه تطليعة نفس المزرعة ونفس اليوم،
   b.do('ice', ice({ farmId: 'f2' }));
   b.do('ice', ice({ date: '2026-12-19' }));
   assert.deepEqual(loads(b.s).map(l => [l.ice, l.iceQty]), [[[a.id, c.id], 15]], 'تطليعة واحدة: كل تلج اليوم فيها');
+  assert.equal(unassignedIce(b.s).length, 0, 'يوم من غير تطليعة مالوش اختيار');
   b.do('sale', sale({ driverId: 'd2' }));
-  assert.deepEqual(loads(b.s).map(l => [l.driverId, l.iceQty]), [['d1', 10], ['d2', 5]], 'تطليعتين: التلج مع سواقه');
+  assert.deepEqual(loads(b.s).map(l => [l.driverId, l.iceQty]), [['d1', 0], ['d2', 5]], 'تطليعتين: التلج مع سواقه');
+  assert.deepEqual(unassignedIce(b.s).map(r => r.id), [a.id], 'من غير سواق: مانخمّنش');
+  assert.equal(unassignedIce(b.s, { farmId: 'f2' }).length, 0);
+  b.do('sale', sale({ driverId: undefined }));
+  assert.equal(unassignedIce(b.s).length, 1, 'ولا حتى مع تطليعة من غير سواق');
+  b.do('edit', { id: a.id, driverId: 'd1' });
+  assert.equal(unassignedIce(b.s).length, 0);
+  assert.equal(loads(b.s)[0].iceQty, 10, 'اختيار السواق هو اللي بيحطه');
   assert.equal(loads(b.s, { driverId: 'd2' })[0].iceQty, 5);
 });
 
