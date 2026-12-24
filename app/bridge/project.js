@@ -1,0 +1,134 @@
+// من سجل الحسابات لشكل البيانات اللي شاشات السمك بتقراه (db و X). قراءة بس: كل رصيد من state، ومافيش حساب جديد هنا.
+import { rootOf } from '../../src/ref.js';
+import { moneyEffects, boxEffects } from '../../src/derive.js';
+import { tripSuggestions, iceMissing } from '../../src/trips.js';
+import { expenseDays } from '../../src/alerts.js';
+import { buyerAges } from '../../src/buyers.js';
+
+export const KIND = { client: 'client', farm: 'farm', merchant: 'merch', driver: 'driver', factory: 'ice', route: 'route', feed_supplier: 'feed' };
+export const LOC = { '#PURCHASE': '#BUY', '#LOSS': '#LOST', '#RECYCLE': '#REC', '#REPLACE': '#REP', '#EXT': '#EXT' };
+export const PLUS = ['sale', 'out', 'in', 'emp', 'coll', 'settle'];
+export const NO_ROUTE = '#R'; // رحلة السروح قبل ما صاحب الشغل يكتب سعرها: ظاهرة في الشاشة بس، ومش في السجل
+export const NOTE_CUT = ' — '; // سبب الخصم، وبعده البيان لو اتكتب
+const L = v => (v || 0) / 100;
+const loc = x => LOC[x] || x;
+const FEED = { feed_sale: 'نقل علف', feed_trip: 'رحلة مكونات علف', feed_deduct: 'خصم علف من التصفية' };
+
+export const screenEntity = e => ({
+  id: e.entityId, kind: KIND[e.kind], name: e.name, ...(e.archived ? { off: 1 } : {}),
+  ...(e.kind === 'farm' ? { c: e.clientId } : {}),
+  ...(e.kind === 'farm' || e.kind === 'route' ? { def: e.isDefault ? 1 : 0 } : {}),
+  ...(e.kind === 'factory' ? { sp: L(e.price), fp: L(e.farmPrice ?? e.price) } : {}),
+  ...(e.kind === 'route' ? { sf: L(e.fare), ff: L(e.farmFare ?? e.fare), fk: e.business } : {}),
+});
+
+const REC = {
+  sale: r => ({ type: 'sale', f: r.farmId, m: r.merchantId, d: r.driverId, boxes: r.boxes, amt: L(r.amount) }),
+  collection: r => ({ type: 'coll', m: r.merchantId, amt: L(r.amount) }),
+  discount: r => { const [why, ...x] = (r.note || '').split(NOTE_CUT); return { type: 'disc', m: r.merchantId, amt: L(r.amount), why, note: x.join(NOTE_CUT) || undefined }; },
+  farm_payment: r => ({ type: 'payF', f: r.farmId, amt: L(r.amount) }),
+  driver_payment: r => ({ type: 'payD', d: r.driverId, amt: L(r.amount) }),
+  driver_advance: r => ({ type: 'adv', d: r.driverId, amt: L(r.amount) }),
+  factory_payment: r => ({ type: 'payI', i: r.factoryId, amt: L(r.amount) }),
+  ice: r => ({ type: 'ice', i: r.factoryId, f: r.farmId, d: r.driverId, q: r.qty, sp: L(r.supplierPrice), fp: L(r.farmPrice), ...(r.confirmed ? { ic2: 1 } : { wt: 1 }) }),
+  ice_dismiss: r => ({ type: 'no', what: 'ice', f: r.farmId }),
+  trip: r => ({ type: 'trip', d: r.driverId, ...(r.farmId ? { f: r.farmId } : {}), r: r.routeId, sf: L(r.supplierFare), ff: r.farmId ? L(r.farmFare) : 0 }),
+  trip_dismiss: r => ({ type: 'no', what: 'trip', d: r.driverId, f: r.farmId }),
+  expense: r => ({ type: 'exp', f: r.farmId, cat: r.category, amt: L(r.amount) }),
+  company_expense: r => ({ type: 'cx', cat: r.category, amt: L(r.amount) }),
+  box: r => r.from === '#REPLACE' ? { type: 'box', from: 'WH', to: '#REP', ok: r.intact, bad: 0 }
+    : { type: 'box', from: loc(r.from), to: loc(r.to), ok: r.intact, bad: r.damaged, w: r.unsorted || 0, d: r.driverId, neg: r.negligence ? 1 : 0, ...(r.cost ? { cost: L(r.cost) } : {}) },
+  box_swap: r => ({ type: 'box', from: 'WH', to: '#REP', ok: r.intact, bad: r.damaged, ...(r.cost ? { cost: L(r.cost) } : {}) }),
+  box_fix: r => ({ type: 'bfix', to: r.to === 'intact' ? 'ok' : 'bad', n: r.count }),
+  audit: r => ({ type: 'audit', loc: r.loc, ok: r.intact, bad: r.damaged || 0 }),
+  driver_damage_clear: r => ({ type: 'dclr', d: r.driverId, n: r.count }),
+  day_confirm: r => ({ type: 'dayok', f: r.farmId }),
+  forgive: (r, idx) => idx.entities.get(r.entityId)?.kind === 'merchant' ? { type: 'disc', m: r.entityId, amt: L(r.amount), why: 'سماح' } : other(r, 'سماح'),
+};
+// حركة مالهاش فورم في شاشات السمك (علف مثلاً) بس بتلمس رصيد: بتظهر باسمها وأثرها
+function other(r, name) {
+  const fx = moneyEffects(r).map(([id, v]) => [id, L(v)]);
+  return { type: 'fx', lab: name, fx, loc: fx[0]?.[0], amt: Math.abs(fx[0]?.[1] || 0), ok: 0, bad: 0 };
+}
+// بتظهر جوه حركة تانية: التصفية ورصيد البداية، أو مالهاش مكان في الشاشات
+const INSIDE = new Set(['commission_adjust', 'settlement_confirm', 'settlement_reason', 'late_cost', 'expense_cut', 'opening_cash', 'opening_box', 'cycle_open', 'settlement']);
+
+export function project(state, ledger, { today }) {
+  const { idx } = state, opOf = r => idx.recs.get(rootOf(r))?.opId || r.opId;
+  const fixes = new Set([...idx.recs.values()].filter(r => r.type === 'settlement' && r.fix).map(r => r.fix));
+  const base = r => ({ id: r.id, op: opOf(r), date: r.date, at: Date.parse(r.createdAt), ...(r.note ? { note: r.note } : {}) });
+  const one = r => {
+    if (INSIDE.has(r.type) || fixes.has(rootOf(r))) return null;
+    const v = REC[r.type] ? REC[r.type](r, idx) : moneyEffects(r).length ? other(r, FEED[r.type] || 'حركة') : null;
+    if (!v) return null;
+    const o = { ...base(r), ...v };
+    if (r.replaces) { o.rep = r.replaces; const was = r.type === 'ice' && r.confirmed && idx.recs.get(r.replaces); if (was && !was.confirmed && was.opId !== r.opId) o.cf = 1; }
+    if (o.note === undefined) delete o.note;
+    return o;
+  };
+
+  // رصيد البداية: الفلوس والبكش حركتين في السجل وسطر واحد في الشاشة
+  const opens = new Map(), source = new Map();
+  for (const r of idx.current.values()) {
+    if (r.type !== 'opening_cash' && r.type !== 'opening_box') continue;
+    const p = r.entityId || r.loc, o = opens.get(p) || { ...base(r), type: 'open', p, amt: 0, boxes: 0 };
+    if (r.type === 'opening_cash') { o.amt = L(r.amount); if (r.recent) o.rec = L(r.recent); } else { o.boxes = r.intact; if (r.damaged) o.bad = r.damaged; }
+    opens.set(p, o);
+    source.set(o.id, [...(source.get(o.id) || []), r]);
+  }
+
+  const inside = new Map(), closed = new Map();
+  for (const [root, st] of idx.covered) if (!inside.has(st)) inside.set(st, [root]); else inside.get(st).push(root);
+  for (const r of state.live) if (r.type === 'settlement_confirm') closed.set(r.settlementId, (closed.get(r.settlementId) || 0) + r.closed);
+  const settle = s => {
+    const r = idx.recs.get(s.id), fix = r.fix && idx.current.get(rootOf(idx.recs.get(r.fix)));
+    const xd = fix ? (fix.type === 'expense' ? fix.amount : -fix.amount) : 0;
+    return { ...base(r), type: 'settle', f: s.farmId, ids: (inside.get(s.id) || []).filter(x => !fix || x !== rootOf(fix)), comm: L(s.commissionNow), base: L(s.totalNow), net: L(s.pending ? s.pending.oldNet : s.net),
+      ...(r.den === 100 ? { pc: r.num } : {}), ...(xd ? { xd: L(xd), xr: fix.note } : {}), ...(closed.get(s.id) ? { adj: L(closed.get(s.id)) } : {}), ...(s.pending ? { pnd: 1, now: L(s.net) } : {}) };
+  };
+  const st = new Map(state.settlements.map(s => [s.id, settle(s)]));
+
+  // السجل كله بترتيبه، ومعاه القديم والملغي عشان «اتغيّر إيه بعد التأكيد»
+  const db = { v: 11, L: [], E: [...idx.entities.values()].filter(e => KIND[e.kind] && !e.deleted).map(screenEntity) };
+  const byId = new Map(), put = o => { if (!byId.has(o.id)) { byId.set(o.id, o); db.L.push(o); } };
+  const openAt = new Map([...opens.values()].map(o => [o.id, o]));
+  for (const r of ledger) {
+    if (idx.undone.has(r.id)) continue;
+    if (r.type === 'void') { if (byId.has(r.voidOf)) put({ ...base(r), type: 'void', void: r.voidOf }); continue; }
+    const o = openAt.get(r.id) || st.get(r.id) || one(r);
+    if (o) put(o);
+  }
+  const live = [];
+  for (const r of state.live) { const o = byId.get(r.id); if (o) live.push(o); }
+
+  const s = state.settings;
+  Object.assign(db, {
+    num: s.num, den: s.den, quick: [...s.boxCounts], iceq: [...s.iceCounts], cats: [...s.farmItems], ccats: [...s.companyItems], why: [...s.discountReasons],
+    plus: s.plus.length ? [...s.plus] : [...PLUS], co: { ...state.company }, wk: { driver: s.driverDay, ice: s.iceDay }, late: s.lateDays, bk: { warn: s.backupWarn, auto: s.backupAuto },
+  });
+  if (!db.E.some(e => e.kind === 'route' && e.def && e.fk === 'fish')) db.E.push({ id: NO_ROUTE, kind: 'route', name: 'سروح', def: 1, sf: 0, ff: 0, fk: 'fish' });
+
+  const box = {}, bad = { WH: 0 }, X = { live, box, bad, un: state.unsorted, cash: {}, neg: {}, aud: {} };
+  for (const [k, v] of state.cash) X.cash[k] = L(v);
+  for (const [k, v] of state.boxes) { box[loc(k)] = v.intact; bad[loc(k)] = v.damaged; }
+  for (const [k, v] of state.driverDamage) X.neg[k] = v;
+  for (const a of state.audits) X.aud[a.id] = { bOk: a.bookIntact, bBad: a.bookDamaged, dOk: a.diffIntact, dBad: a.diffDamaged };
+  X.root = new Map(); // آخر نسخة من كل حركة ← أصلها. التصفية بتغطي الأصول
+  for (const o of db.L) { const r = idx.recs.get(o.id); if (r && rootOf(r) !== r.id) X.root.set(o.id, rootOf(r)); }
+  X.rt = r => X.root.get(r.id) || r.id;
+  X.cov = new Set(idx.covered.keys());
+  X.E = Object.fromEntries([...[...idx.entities.values()].filter(e => KIND[e.kind] && e.deleted).map(screenEntity), ...db.E].map(e => [e.id, e]));
+  // بنود كل تصفية جاهزة، بدل ما الشاشة تلف على السجل لكل تصفية
+  X.items = new Map([...st.keys()].map(id => [id, []]));
+  const fishCost = new Set(['sale', 'ice', 'trip', 'exp']);
+  for (const o of live) { const id = fishCost.has(o.type) && idx.covered.get(X.rt(o)); if (id && X.items.has(id)) X.items.get(id).push(o); }
+  X.ofItem = r => { const id = idx.covered.get(X.rt(r)); return id && st.get(id); };
+  X.trips = tripSuggestions(state).map(t => ({ date: t.date, f: t.farmId, d: t.driverId }));
+  const driver = new Map(live.filter(r => r.type === 'sale' && r.d).map(r => [r.date + r.f, r.d]));
+  X.ice = [...live.filter(r => r.wt).map(r => ({ date: r.date, f: r.f, d: r.d })), ...iceMissing(state).map(d => ({ date: d.date, f: d.farmId, d: driver.get(d.date + d.farmId) }))];
+  X.days = new Map(expenseDays(state).map(d => [d.farmId + '|' + d.date, { status: d.status, at: d.confirmedAt ? Date.parse(d.confirmedAt) : 0, n: d.items.length }]));
+  X.ages = new Map([...buyerAges(state, { today })].map(([id, a]) => [id, a]));
+  X.ratio = f => { const e = idx.entities.get(f); if (e?.num && e.den) return [e.num, e.den]; const last = state.settlements.findLast(z => z.farmId === f), r = last && idx.recs.get(last.id); return r ? [r.num, r.den] : [s.num, s.den]; };
+  return { db, X, source };
+}
+export { boxEffects };

@@ -1,0 +1,74 @@
+// ---- توصيل شاشات السمك بالحسابات ----
+// الشاشة بتغيّر db بطريقتها، وcalc() بتقارن وتحوّل الفرق لعمليات وترجّع db وX من الدفتر.
+const H=parent.HOST,FORM=H.key+'form',UI=H.key+'ui';
+V0=H.version;
+let ui={};try{ui=JSON.parse(localStorage.getItem(UI))||{}}catch{}
+let pj=null,base=null,tx=null,acting=0,busy=0,want=0,late,grab=null,lastOp='',shown=null;
+uid=()=>crypto.randomUUID();
+sum=(a,f)=>Math.round(a.reduce((t,x)=>t+f(x),0)*1e4)/1e4;
+comm=(t,n,d)=>n>0&&d>0?H.commissionOf(Math.round(t*100),Math.round(n*100)/100,d)/100:0;
+EFF.fx=r=>r.fx;
+const mvR0=mvR;mvR=(r,me)=>r.type=='fx'?mvR0({...r,type:'fx'},me).replace(/<b>[^<]*<\/b>/,`<b>${esc(r.lab)}</b>`):mvR0(r,me);
+opN=(o=>r=>r.type=='fx'?r.lab:o(r))(opN);
+
+// كل قايمة جاهزة من الدفتر بدل ما تتحسب من الأول
+tripQ=()=>X.trips;iceQ=()=>X.ice;
+stl=()=>X.live.filter(r=>r.type=='settle'&&r.pnd);
+sItems=s=>X.items.get(s.id)||[];sOfR=r=>X.ofItem(r);
+pdC=()=>0; // العمولة بتتصحّح في الحسابات مع التعديل نفسه
+rtF=f=>f&&X.E[f]?X.ratio(f):[db.num,db.den];
+lateQ=()=>of('merch').flatMap(e=>{const a=X.ages.get(e.id);return a?.late?[{e,b:a.balance/100,sold:a.recent.sold/100,old:a.older.owed/100,rec:a.recent.owed/100}]:[]}).sort((a,b)=>b.old-a.old);
+{const d0=dayM;let was=null,M;dayM=()=>{if(was==X)return M;M=d0();was=X;for(const[k,v]of M){const d=X.days.get(k);if(!d){v.ok=0;v.ch=[]}else if(d.status=='confirmed'){v.ok=d.at;v.ch=[]}else if(d.status=='changed'&&!v.ch.length){v.at=v.ok||d.at;v.ch=['تعديل في البنود']}}
+ for(const[k,d]of X.days)if(d.status=='changed'&&!M.has(k)){const[f,date]=k.split('|');M.set(k,{f,date,ok:0,at:d.at,ch:['تعديل في البنود']})}return M}}
+{let was=null,m;has=(type,l,what)=>{if(was!=X){was=X;m=new Set();for(const r of X.live){const k=r.date+'|'+r.f;if(r.type=='trip')m.add('trip|'+k+'|'+r.d);else if(r.type=='ice')m.add('ice|'+k);else if(r.type=='no'){m.add(r.what+'|'+k+(r.what=='trip'?'|'+r.d:''))}}}return m.has(type+'|'+l.date+'|'+l.f+(type=='trip'?'|'+l.d:''))}}
+
+const take=(l,s)=>{pj=H.project(s,l,{today:today()});db=pj.db;X=pj.X;db.nw=ui.nwx||X.live.some(r=>r.type=='settle')?0:1;base={...db,L:db.L.slice(),E:db.E.map(e=>({...e})),plus:[...db.plus],wk:{...db.wk},bk:{...db.bk},co:{...db.co}};mark=db.L.length};
+const sync=()=>{const w=db.nw,st=H.stepsOf(db,base,{source:pj.source,state:tx?tx.state:H.book.state,newId:uid});if(!st.length)return;tx??=H.book.begin({opId:db.L[base.L.length]?.op,late});tx.add(st);take(tx.ledger,tx.state);if(!acting)queueMicrotask(flush)};
+calc=()=>sync();
+store=()=>{sync();ui={...ui,mode:S.mode};try{localStorage.setItem(UI,JSON.stringify(ui))}catch{}};
+APP.keep=t=>{if(grab)grab=[t];else if(!busy)localStorage.setItem(FORM,t)};
+const formNow=()=>{grab=[];keepF();const t=grab[0];grab=null;return t};
+const fresh=()=>{tx=null;take(H.book.ledger,H.book.state)};
+const tell=t=>{if(S.ed){S.ed.err=t;return}toast={t,u:0,x:0};clearTimeout(tm);tm=setTimeout(()=>{toast=null;draw()},9000)};
+const words=e=>{if(!e?.code){console.error(e);return'لم تُحفظ العملية. حاول مرة أخرى.'}return e.message};
+const draw0=draw;draw=()=>{if(tx||busy){want=1;return}want=0;draw0()};
+// حفظ من بره ضغطة زرار: سطر في «إضافة عدة أسماء»، أو خانة في الإعدادات
+const flush=()=>{const t=tx;tx=null;if(!t?.recs.length)return Promise.resolve();lastOp=t.opId;return H.book.commit(t,{from:'screens'}).catch(e=>{fresh();tell(words(e));draw()})};
+const snap=()=>structuredClone({S,toast,undoL});
+const restore=s=>{({S,toast,undoL}=structuredClone(s));fresh()};
+// اللي الشاشة قالته قبل الحفظ عن التصفية، عشان مايتسألش عليه تاني
+const said=()=>{const d=S.d;try{return{cov:d?covW(d):'',add:d?.op=='settle'&&d.rep?Math.round(sFix(d).add*100):null}}catch{return{cov:'',add:null}}};
+APP.act=fn=>{if(busy)return;shown=said();run(fn,snap())};
+function run(fn,s,lt){acting=1;late=lt;tx=null;let er;try{fn()}catch(e){er=e}acting=0;late=undefined;if(!er)return finish(s);
+ if(er.code=='NO_CYCLE'&&er.settled){restore(s);const st=H.book.state.settlements.find(x=>x.id==er.settled);busy=1;H.ask({t:'تاريخ الفاتورة داخل دورة مصفّاة',x:`دورة ${nm(er.farmId)} صُفّيت ${dm(st.date)}.`,b:[['late','فاتورة منسية من الدورة نفسها'],['new','دورة جديدة']]}).then(v=>{busy=0;if(v)run(fn,s,v=='late');else draw()});return}
+ restore(s);tell(words(er));draw()}
+const asks=(t)=>{const A=[],n=v=>m$(v/100);
+ for(const q of t.settled())if(!shown.cov.includes(`ويصبح ${n(q.now)}،`))A.push(`ضمن تصفية ${nm(q.farmId)} ${dm(q.date)}. صافيها كان ${n(q.was)} ويصبح ${n(q.now)}، وتحتاج تأكيدًا جديدًا.`);
+ for(const q of t.asks){if(q.kind=='close'&&q.amount!==shown.add)A.push(`${n(Math.abs(q.amount))} ${q.amount>0?'للعميل':'على العميل'} تُسوّى معه خارج البرنامج.`);
+  if(q.kind=='future')A.push(`التاريخ ${dm(q.date)} بعد اليوم.`);
+  if(q.kind=='pending')A.push(q.boxes?`${nW(q.boxes,'وارد واحد','واردين','واردات')} بانتظار الفرز، والجرد لا يشملها.`:`بانتظار التأكيد: ${[q.ice&&nW(q.ice,'ثلج','ثلج مرتين','مرات ثلج'),q.trips&&nW(q.trips,'رحلة','رحلتين','رحلات')].filter(Boolean).join(' و')}. لا تدخل في هذه التصفية.`)}
+ return[...new Set(A)]};
+async function finish(s){const t=tx;if(!t?.recs.length){tx=null;if(want)draw();return}
+ busy=1;try{const A=asks(t);if(A.length&&!await H.ask({t:'تأكيد قبل الحفظ',x:A.join('\n'),b:[['y','حفظ']]})){busy=0;restore(s);draw();return}
+  await H.book.commit(t,{from:'screens',key:FORM,form:formNow()});lastOp=t.undo?'':t.opId;tx=null;busy=0;draw()}
+ catch(e){busy=0;restore(s);tell(words(e));draw()}}
+X2.undo=()=>{if(undoL){db[undoL.k]=undoL.b;undoL=null;store();toast=null;return}toast=null;if(!lastOp)return;tx=H.book.begin();tx.undo=1;tx.add([{op:'undo',input:{opId:lastOp}}]);take(tx.ledger,tx.state)};
+X2.nwx=()=>{ui.nwx=1;db.nw=0;store()};
+// سطر في «إضافة عدة أسماء»: الرفض بيتكتب تحت السطر نفسه
+{const b0=blSave;blSave=i=>{const r=S.bl?.R[i];if(!r||busy)return;const was={...r},own=!acting;if(own)acting=1;try{b0(i);if(own){acting=0;flush()}}catch(e){fresh();Object.assign(r,was,{ok:0,err:words(e)})}finally{if(own)acting=0}}}
+empS=()=>`<div class="lbl">دفتر التجربة</div>${H.sample?B('smp','0','العودة للدفتر الحقيقي','ad'):B('smp','1','فتح دفتر التجربة','ad')}<p class="mu">بيانات متخيّلة في دفتر منفصل تمامًا.</p>`;
+X2.smp=v=>H.openSample(v=='1');
+// كارت البداية: أجرة السروح لازم تتكتب مرة، لأن الرحلة بتتقترح بيها
+{const c0=startC;startC=()=>{const h=c0();if(!h)return h;const r=of('route').find(r=>r.def),x=r.sf?`للسائق ${m$(r.sf)} · على العميل ${m$(r.ff)}`:'';return h.replace('<button type="button" class="itb"',()=>B('ed','route|'+r.id,`<i class="${x?'dn1':''}">${x?I('ok'):''}</i><span class="tx"><b>أجرة رحلة السروح</b>${x?`<small>${x}</small>`:''}</span>${I('fw')}`,'str')+B('bkin','',`<i></i><span class="tx"><b>استرجاع نسخة محفوظة</b></span>${I('fw')}`,'str')+'<button type="button" class="itb"')}}
+{const t0=X2.tq;X2.tq=v=>{const[i,y]=v.split('|'),t=tripQ()[i];if(y=='y'&&!of('route').find(r=>r.def).sf)return X2.cday(t.f+'|'+t.date);t0(v)}}
+guard=()=>{};
+document.addEventListener('click',()=>H.guard(),true);
+
+APP.refresh=()=>{if(tx||busy)return;fresh();S.hold=S.hold.filter(d=>!d.rep||X.live.some(r=>r.id==d.rep));if(S.d?.rep&&!X.live.some(r=>r.id==S.d.rep))S.d=null;for(const k of['sid'])if(S[k]&&!X.E[S[k]]){S.tab='home';S.sid=''}draw()};
+APP.run=(a,v)=>APP.act(()=>{X2[a](v);draw()});
+APP.toast=t=>{tell(t);draw()};
+APP.view=()=>({S,db,X});
+fresh();S.mode=ui.mode||'';S.w??='price';S.op=NK(S.op);
+try{const k=JSON.parse(localStorage.getItem(FORM));if(k)Object.assign(S,{fm:k.F,op:k.op,og:k.og,lo:k.lo,hold:(k.H||[]).filter(d=>!d.rep||X.live.some(r=>r.id==d.rep))})}catch{}
+draw();document.fonts?.ready.then(fabAt);
+window.APP=APP;H.ready('screens',APP);

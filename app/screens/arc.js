@@ -1,0 +1,15 @@
+// ---- الدورات المصفّاة: كل دورة اتقفلت، بالأحدث، والضغط بيفتح ورقتها ----
+const arcL=q=>X.live.filter(r=>r.type=='settle'&&(!q||nrm(nm(r.f)).includes(nrm(q)))).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:db.L.indexOf(b)-db.L.indexOf(a));
+// المتبقي بيظهر على آخر تصفية للمزرعة بس، لأن الرصيد واحد للمزرعة كلها
+const arcLeft=s=>lastOf('settle',r=>r.f==s.f)?.id==s.id?upd(s.f):0;
+const arcSpan=s=>{const D=sItems(s).map(r=>r.date).sort();return[D[0]||s.date,D.at(-1)||s.date]};
+const arcRow=s=>{const l=arcLeft(s),[a,b]=arcSpan(s);return B('arcv',X.rt(s),`<span class="tx"><b>${esc(short(s.f))}</b><small><span class="n">${dm(a)}</span> إلى <span class="n">${dm(b)}</span></small></span><span class="af"><b class="n">${m$(sNet(s))}</b><small>${l>0?`<i class="tw">متبقٍ ${m$(l)}</i>`:'مدفوعة'}</small></span>`,'rw')};
+const arcRows=q=>{const L=arcL(q);let m='';return L.map(s=>{const k=s.date.slice(0,7),h=k==m?'':`<h3 class="q">${mk(new Date(s.date+'T12:00')).slice(5,7)}/${k.slice(0,4)}</h3>`;m=k;return h+arcRow(s)}).join('')||`<p class="mu">${q?'لا توجد نتائج.':'لا توجد دورات مصفّاة.'}</p>`};
+const arcPg=()=>`<div class="fm">${arcL().length>5?`<label class="fi big">${I('find')}<input id="aq" value="${esc(S.aq||'')}" placeholder="بحث باسم المزرعة" aria-label="بحث باسم المزرعة" autocomplete="off"></label>`:''}<div id="arcl">${arcRows((S.aq||'').trim())}</div></div>`;
+const arcV=()=>{const s=X.live.find(r=>r.type=='settle'&&X.rt(r)==S.arc);if(!s)return'<p class="mu">التصفية أُلغيت.</p>';const I0=sItems(s),t=k=>sum(I0.filter(r=>r.type==k),r=>onF(r,s.f)),[a,b]=arcSpan(s),l=arcLeft(s),R=[['البيع',t('sale')],['العمولة',-s.comm],['الثلج',t('ice')],['النقل',t('trip')],['مصاريف',t('exp')],[s.xr||'فرق مصاريف',-(s.xd||0)]].filter(x=>x[1]);
+ return`${coHead()}<div class="hd0"><div class="fr0"><span class="fl0">المزرعة</span><span class="fv0"><b>${esc(nm(s.f))}</b></span></div><div class="fr0"><span class="fl0">الدورة</span><span class="fv0"><b><span class="n">${dm(a)}</span> إلى <span class="n">${dm(b)}</span></b></span></div><div class="fr0"><span class="fl0">تاريخ التصفية</span><span class="fv0"><b class="n">${dm(s.date)}</b></span></div></div>
+ <table class="stt arct"><tr class="thd"><td>المبيع</td><td>العدد</td><td>المبلغ</td></tr>${I0.filter(r=>r.type=='sale').map(r=>`<tr><td>${esc(nm(r.m))}<small> <span class="n">${dm(r.date)}</span></small></td><td><span class="n">${m$(r.boxes)}</span></td><td><span class="n">${r.amt?m$(r.amt):'مسودة'}</span></td></tr>`).join('')}</table>
+ <table class="stt">${R.map(([x,v])=>`<tr><td>${esc(x)}</td><td><b class="n">${m$(v)}</b></td></tr>`).join('')}<tr class="tt lft"><td>صافي التصفية</td><td><b class="n">${m$(sNet(s))}</b></td></tr>${l>0?`<tr><td>المتبقي للمزرعة</td><td><b class="n">${m$(l)}</b></td></tr>`:''}</table>
+ <div class="do arcb">${l>0?B('go',`pay|b|${s.f}|${l}`,'دفع المتبقي','g-cash'):''}${B('edit',s.id,'تعديل','g-fish')}</div>`};
+Object.assign(X2,{arcv(v){go('arc');S.arc=v}});
+document.addEventListener('input',e=>{if(e.target.id=='aq'){S.aq=e.target.value;$('#arcl').innerHTML=arcRows(S.aq.trim())}});
