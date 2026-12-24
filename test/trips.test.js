@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { book, sale, settle, EGP } from './helpers.js';
-import { tripSuggestions, tripWarnings } from '../src/trips.js';
+import * as T from '../src/trips.js';
+const { tripSuggestions, tripWarnings, driverSuggestion } = T;
 
 const withTypes = () => {
   const b = book();
@@ -165,4 +166,26 @@ test('عربية حمّلت من مزرعتين: تأكيد واحدة و«ما�
   b.do('cancel', { id: t.id }); b.do('cancel', { id: d.id });
   for (const farmId of ['f1', 'f2']) b.do('confirmTrip', { ...one, farmId, supplierFare: EGP(350), farmFare: EGP(400) });
   assert.deepEqual([b.cash('d1'), b.cash('f1'), b.cash('f2')], [700, 99600, 99600].map(EGP));
+});
+
+test('سواق التطليع مقترح من آخر صادر بكش للمزرعة في نفس اليوم، ومابيسجّلش حاجة', () => {
+  const b = book(), D = '2026-12-20', at = (f = 'f1', d = D) => driverSuggestion(b.s, f, d);
+  const out = (o = {}) => b.do('box', { from: 'WH', to: 'f1', intact: 5, driverId: 'd1', ...o });
+  b.do('setEntity', { entityId: 'd2', kind: 'driver', name: 'سواق باء' });
+  assert.equal(at(), undefined);
+  out();
+  assert.equal(at(), 'd1');
+  assert.deepEqual([at('f2'), at('f1', '2026-12-19')], [undefined, undefined]);
+  const y = out({ driverId: 'd2' });
+  assert.equal(at(), 'd2', 'الأخير');
+  out({ driverId: undefined });
+  assert.equal(at(), 'd2', 'صادر من غير سواق مابيلغيش الاقتراح');
+  b.do('box', { from: 'f1', to: 'WH', intact: 1, driverId: 'd1' });
+  assert.equal(at(), 'd2', 'الوارد مش صادر');
+  b.do('cancel', { id: y.id });
+  assert.equal(at(), 'd1');
+  b.do('setEntity', { entityId: 'd1', archived: true });
+  assert.equal(at(), undefined, 'المؤرشف مايتقترحش');
+  const x = b.do('sale', sale({ boxes: 5 }));
+  assert.equal(x.driverId, undefined, 'البيعة من غير سواق مقبولة');
 });

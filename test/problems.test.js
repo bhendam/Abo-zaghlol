@@ -58,12 +58,11 @@ test('٥: مافيش حساب للمكتب، والسعرين محفوظين ف�
   assert.throws(() => b.do('expense', { amount: EGP(250), note: 'إيجار ميزان' }), /farmId/);
 });
 
-test('٦: المصاريف من البنود بس، والعمولة اليدوي لازم لها سبب', () => {
+test('٦: المصاريف من البنود بس، والعمولة اليدوي سببها متسجّل دايماً', () => {
   const b = book();
   b.do('sale', sale());
   b.do('expense', { farmId: 'f1', amount: EGP(5000), note: 'عمال' });
   assert.throws(() => b.do('settle', settle({ expenses: 0 })), /expenses/);
-  assert.throws(() => b.do('settle', settle({ commission: EGP(4000) })), /سبب/);
   const st = b.do('settle', settle({ commission: EGP(4000), reason: 'اتفاق' }));
   assert.equal(st.autoCommission, EGP(4150));
   assert.equal(st.reason, 'اتفاق');
@@ -81,4 +80,12 @@ test('٧: الخصم والدين المعدوم ينقصوا دين المبي�
   b.do('discount', { merchantId: 'm1', amount: EGP(95000), kind: 'bad_debt', note: 'قفل' });
   assert.equal(b.cash('m1'), 0);
   assert.equal(b.cash('f1'), EGP(95850));
+});
+
+test('عمولة اتغيّرت من غير سبب: الحفظ مايقفش والسبب «تعديل عمولة»، ومن غير تغيير مافيش سبب', () => {
+  const run = o => { const b = book(); b.do('sale', sale()); return b.do('settle', settle(o)); };
+  const auto = run().commission;
+  assert.deepEqual([run({ commission: EGP(4000) }).reason, run({ commission: EGP(4000), reason: ' ' }).reason], ['تعديل عمولة', 'تعديل عمولة']);
+  assert.equal(run({ commission: EGP(4000) }).autoCommission, auto, 'الأصل محفوظ');
+  assert.deepEqual([run().reason, run({ commission: auto }).reason, run({ commission: '' }).reason], [undefined, undefined, undefined]);
 });
