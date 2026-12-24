@@ -41,6 +41,7 @@ function screens() {
   js.ui = patch(js.ui, [FORM, ['تحريك لأعلى ${ago(s.date)}', 'آخر فاتورة ${ago(s.date)}']], 'ui.js');
   js.lists = patch(js.lists, [['aria-label="صادر ${esc(x)}"', 'aria-label="تحريك لأسفل ${esc(x)}"']], 'lists.js');
   js.form = patch(js.form, [['التعديل في النسخة القادمة', 'تُعدّل من صفحة العلف']], 'form.js');
+  js.first = patch(js.first, [['{id:uid(),kind:base,name:n};', '{id:uid(),kind:base,name:n,...(k==\'ice\'?{sp:ar(r.sp),fp:ar(r.fp)}:{})};']], 'first.js');
   const cut = js.start.indexOf('function start(d)');
   if (cut < 0) throw new Error('start.js: مافيش start');
   js.start = patch(js.start.slice(0, cut), [["document.addEventListener('click',guard);", ''], ["addEventListener('popstate',()=>{arm=0;", 'APP.back=()=>{arm=0;'], ['else return;draw();guard()});', 'else return 0;draw();return 1};'], ["const guard=()=>{if(!arm)try{history.pushState({s:1},'');arm=1}catch{}}", 'let guard=()=>{}']], 'start.js');

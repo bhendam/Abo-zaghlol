@@ -76,6 +76,7 @@ test('كل نوع حركة بيرجع من الدفتر زي ما الشاشة �
   for (const r of R) {
     k.push(r);
     const got = strip(k.last(r.type)), want = { ...r };
+    if (r.ic2) want.cf = 1; // التأكيد حركة لوحدها في السجل، والشاشة لازم ماتحسبهاش تعديل
     if (r.type === 'box' && r.to !== '#REP') { want.w ??= 0; want.neg ??= 0; }
     for (const o of [got, want]) for (const f of Object.keys(o)) if (o[f] === undefined) delete o[f];
     assert.deepEqual(got, want, JSON.stringify(r));

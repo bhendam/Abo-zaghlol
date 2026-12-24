@@ -62,7 +62,7 @@ export function project(state, ledger, { today }) {
     const v = REC[r.type] ? REC[r.type](r, idx) : moneyEffects(r).length ? other(r, FEED[r.type] || 'حركة') : null;
     if (!v) return null;
     const o = { ...base(r), ...v };
-    if (r.replaces) { o.rep = r.replaces; const was = r.type === 'ice' && r.confirmed && idx.recs.get(r.replaces); if (was && !was.confirmed && was.opId !== r.opId) o.cf = 1; }
+    if (r.replaces) { o.rep = r.replaces; if (r.type === 'ice' && r.confirmed && !idx.recs.get(r.replaces)?.confirmed) o.cf = 1; }
     if (o.note === undefined) delete o.note;
     return o;
   };

@@ -40,7 +40,10 @@ const restore=s=>{({S,toast,undoL}=structuredClone(s));fresh()};
 const said=()=>{const d=S.d;try{return{cov:d?covW(d):'',add:d?.op=='settle'&&d.rep?Math.round(sFix(d).add*100):null}}catch{return{cov:'',add:null}}};
 APP.act=fn=>{if(busy)return;shown=said();run(fn,snap())};
 function run(fn,s,lt){acting=1;late=lt;tx=null;let er;try{fn()}catch(e){er=e}acting=0;late=undefined;if(!er)return finish(s);
- if(er.code=='NO_CYCLE'&&er.settled){restore(s);const st=H.book.state.settlements.find(x=>x.id==er.settled);busy=1;H.ask({t:'تاريخ الفاتورة داخل دورة مصفّاة',x:`دورة ${nm(er.farmId)} صُفّيت ${dm(st.date)}.`,b:[['late','فاتورة منسية من الدورة نفسها'],['new','دورة جديدة']]}).then(v=>{busy=0;if(v)run(fn,s,v=='late');else draw()});return}
+ if(er.code=='NO_CYCLE'&&er.settled){const day=db.L.findLast(r=>r.type=='sale'&&r.f==er.farmId)?.date,st=H.book.state.settlements.find(x=>x.id==er.settled);restore(s);
+  // في يوم التصفية نفسه الدورة خلصت، والشاشة قايلة «تفتح دورة جديدة»
+  if(day>=st.date)return run(fn,s,false);
+  busy=1;H.ask({t:'تاريخ الفاتورة داخل دورة مصفّاة',x:`دورة ${nm(er.farmId)} صُفّيت ${dm(st.date)}.`,b:[['late','فاتورة منسية من الدورة نفسها'],['new','دورة جديدة']]}).then(v=>{busy=0;if(v)run(fn,s,v=='late');else draw()});return}
  restore(s);tell(words(er));draw()}
 const asks=(t)=>{const A=[],n=v=>m$(v/100);
  for(const q of t.settled())if(!shown.cov.includes(`ويصبح ${n(q.now)}،`))A.push(`ضمن تصفية ${nm(q.farmId)} ${dm(q.date)}. صافيها كان ${n(q.was)} ويصبح ${n(q.now)}، وتحتاج تأكيدًا جديدًا.`);
