@@ -4,6 +4,7 @@ import { derive } from './derive.js';
 import { appendChecked } from './rules.js';
 import { chain, verifyChain } from './chain.js';
 import { exportBook, planImport, backupStatus } from './backup.js';
+import { preview } from './preview.js';
 import * as ops from './ops.js';
 
 const DB = 'daftar2';
@@ -16,6 +17,8 @@ function openDB() {
   return req(r);
 }
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+
+const newCtx = () => ({ today: today(), now: new Date().toISOString(), newId: () => crypto.randomUUID() });
 
 export async function openStore() {
   const db = await openDB();
@@ -36,10 +39,9 @@ export async function openStore() {
       listeners.forEach(f => f());
     },
     // عملية من ops.js بالاسم، زي run('sale', {...})
-    run: (name, input, opts) => enqueue(() => {
-      const ctx = { today: today(), now: new Date().toISOString(), newId: () => crypto.randomUUID() };
-      return ops[name](st.state, input, ctx, opts);
-    }),
+    run: (name, input, opts) => enqueue(() => ops[name](st.state, input, newCtx(), opts)),
+    // نفس run من غير حفظ: رصيد كل طرف قبل وبعد
+    preview: (name, input, opts) => preview(st.ledger, ops[name](st.state, input, newCtx(), opts)),
     async importText(text) { return (await enqueue(() => planImport(st.ledger, text))).length; },
     async prepareBackup() { return { text: exportBook(st.ledger), token: { lastId: st.ledger.at(-1)?.id } }; },
     async confirmBackup(token, via) {

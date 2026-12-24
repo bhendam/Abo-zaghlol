@@ -20,7 +20,7 @@ const SHAPES = {
   driver_advance: { driverId: 'driver', amount: 'pos' },
   driver_payment: { driverId: 'driver', amount: 'pos' },
   factory_payment: { factoryId: 'factory', amount: 'pos' },
-  ice: { factoryId: 'factory', farmId: 'farm', qty: 'pos', supplierPrice: 'pos', farmPrice: 'zero' },
+  ice: { factoryId: 'factory', farmId: 'farm', driverId: 'driver?', qty: 'pos', supplierPrice: 'pos', farmPrice: 'zero' },
   trip: { driverId: 'driver', routeId: 'route?', farmId: 'farm?', supplierFare: 'pos', farmFare: 'zero?', suggested: 'bool?' },
   trip_dismiss: { driverId: 'driver', farmId: 'farm' },
   expense: { farmId: 'farm', amount: 'pos' },

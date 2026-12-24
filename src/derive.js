@@ -101,6 +101,12 @@ export function derive(ledger, { asOf } = {}) {
   return { idx, live, cash, totals, boxes, lost: loss ? loss.intact + loss.damaged : 0, driverDamage, audits, cycles, settlements: [...settlements.values()] };
 }
 
+// اسم حركة البكش من طرفيها، زي farm_to_merchant (بكش فاضي من مزرعة لمبيع)
+export function boxKind(state, { from, to }) {
+  const side = id => id === WH ? 'warehouse' : id.startsWith('#') ? id.slice(1).toLowerCase() : state.idx.entities.get(id).kind;
+  return `${side(from)}_to_${side(to)}`;
+}
+
 export const defaultFarm = (state, clientId) => defaultFarmIn(state.idx, clientId);
 
 // مزارع العميل ومجموعها. للعرض بس: مافيش مزرعة بتتخصم من مزرعة

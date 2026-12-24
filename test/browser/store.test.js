@@ -103,3 +103,15 @@ test('النسخة ماتبقاش «تمّت» غير بعد التأكيد، و
   assert.equal(await bal(q), 100000);
   await c.close(); await c2.close();
 });
+
+test('المعاينة ترجّع قبل وبعد ومابتحفظش', async () => {
+  const c = await browser.newContext(); const p = await open(c);
+  await seed(p);
+  const r = await p.evaluate(async () => {
+    const n = st.ledger.length, v = st.preview('box', { from: 'f1', to: 'm1', intact: 7 });
+    await st.reload();
+    return { v: v.boxes.map(b => [b.loc, b.after.intact, b.belowZero]), same: st.ledger.length === n };
+  });
+  assert.deepEqual(r, { v: [['f1', -7, true], ['m1', 7, false]], same: true });
+  await c.close();
+});

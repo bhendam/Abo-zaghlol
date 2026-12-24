@@ -104,3 +104,15 @@ test('معاينة حركة قديمة قبل جرد: الرصيد بعد الج
   const p = look(b, 'box', { from: 'f1', to: 'm1', intact: 5, date: '2026-12-05' });
   assert.deepEqual(p.boxes.map(r => r.loc), ['m1']);
 });
+
+test('«مافيش رحلة» على التلج الصبح ماتلغيش رحلة تطليع اتسجّل بعدها', () => {
+  const b = book();
+  b.do('ice', ice({ driverId: 'd1' }));
+  b.do('dismissTrip', one);
+  assert.equal(tripSuggestions(b.s).length, 0);
+  b.do('sale', sale({ driverId: 'd1' }));
+  assert.equal(tripSuggestions(b.s).length, 1);
+  b.do('dismissTrip', one);
+  b.do('sale', sale({ driverId: 'd1', merchantId: 'm2' }));
+  assert.equal(tripSuggestions(b.s).length, 0, 'نفس التطليعة اتقال عليها خلاص');
+});

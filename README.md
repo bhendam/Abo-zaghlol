@@ -5,5 +5,5 @@
 المواصفة والمراحل في `SPEC.md`، وقواعد الشغل في `CLAUDE.md`، والبرنامج القديم للرجوع إليه في `reference/`.
 
 ## المرحلة 1: المحرك (من غير شاشات)
-- `src/ops.js` العمليات · `src/rules.js` قواعد القبول · `src/derive.js` كل الأرصدة · `src/trips.js` اقتراح الرحلات · `src/store.js` الحفظ · `src/chain.js` السلسلة · `src/backup.js` النسخة والاستيراد.
+- `src/ops.js` العمليات · `src/rules.js` قواعد القبول · `src/derive.js` كل الأرصدة · `src/trips.js` اقتراح الرحلات · `src/preview.js` المعاينة قبل الحفظ · `src/store.js` الحفظ · `src/chain.js` السلسلة · `src/backup.js` النسخة والاستيراد.
 - `npm test` اختبارات الحساب، و`npm run test:browser` الحفظ في متصفح (محتاج playwright)، و`npm run farm` مزرعة متخيّلة بالأرقام.
