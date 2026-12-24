@@ -1,4 +1,6 @@
 // اقتراح رحلة السواق من التطليع. محسوب من السجل كل مرة، ومابيحرّكش أي رصيد قبل التأكيد.
+import { WH } from './rules.js';
+
 const keyOf = r => [r.date, r.driverId, r.farmId].join('|');
 
 export function defaultRoute(state, business) {
@@ -72,3 +74,9 @@ export function iceSuggestion(state, farmId, date) {
   const recorded = state.live.reduce((t, r) => r.type === 'ice' && r.farmId === farmId && r.date === date ? t + r.qty : t, 0);
   return { factoryId: f?.entityId, farmPrice: f?.farmPrice ?? f?.price, recorded };
 }
+
+// سواق التطليع المقترح: بتاع آخر صادر بكش للمزرعة في نفس اليوم. اقتراح بس، والمستخدم يشيله أو يغيّره
+export const driverSuggestion = (state, farmId, date) => state.live.findLast(r => {
+  const d = r.type === 'box' && r.from === WH && r.to === farmId && r.date === date && r.driverId && state.idx.entities.get(r.driverId);
+  return d && !d.archived && !d.deleted;
+})?.driverId;

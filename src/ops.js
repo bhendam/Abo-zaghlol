@@ -226,7 +226,8 @@ export function settle(state, raw, ctx, { acceptPending } = {}) {
   }
   const g = settleSuggestion(state, { ...input, date }), make = maker(ctx);
   const fix = costFix(g, costTotal, { farmId: input.farmId, date, note: costReason }, make);
-  return [...fix, make('settlement', { num: g.num, den: g.den, commission: g.commission, ...input, cycleId: rootOf(cycle.open), sales: open.map(rootOf), total: g.total,
+  const changed = input.commission !== undefined && input.commission !== g.commission;
+  return [...fix, make('settlement', { num: g.num, den: g.den, commission: g.commission, ...input, reason: input.reason?.trim() || (changed ? 'تعديل عمولة' : undefined), cycleId: rootOf(cycle.open), sales: open.map(rootOf), total: g.total,
     costs: [...g.costs, ...fix].map(rootOf), costTotal: g.costTotal + fix.reduce((t, c) => t + farmCharge(c), 0), autoCommission: g.commission })];
 }
 /* المستخدم غيّر مجموع المصاريف: الفرق بيتسجّل بند باسمه، فالمجموع يفضل مساوي لبنوده. من غير سبب اسمه «فرق مصاريف».

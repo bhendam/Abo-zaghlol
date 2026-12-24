@@ -2,8 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { book, sale, settle, EGP } from './helpers.js';
-import * as T from '../src/trips.js';
-const { tripSuggestions, tripWarnings, driverSuggestion } = T;
+import { tripSuggestions, tripWarnings, driverSuggestion } from '../src/trips.js';
 
 const withTypes = () => {
   const b = book();
