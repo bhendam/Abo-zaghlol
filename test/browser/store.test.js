@@ -143,9 +143,15 @@ test('معاد النسخة ظاهر من طبقة الحفظ', async () => {
   await seed(p);
   assert.equal(await p.evaluate(() => st.backupDue()), true);
   assert.equal(await p.evaluate(() => [...st.buyerAges().values()].every(a => a.recent.owed + a.older.owed === a.balance && a.days === 7)), true);
-  assert.deepEqual(await p.evaluate(() => st.alerts().know.items.filter(i => i.kind === 'backup').map(i => i.since)), [await p.evaluate(() => st.ledger.length)]);
-  await p.evaluate(async () => st.confirmBackup((await st.prepareBackup()).token, 'drive'));
-  assert.equal(await p.evaluate(() => st.backupDue()), false);
+  assert.deepEqual(await p.evaluate(() => st.alerts().know.items.filter(i => i.kind === 'backup').map(i => i.since)), [await p.evaluate(() => new Set(st.ledger.map(r => r.opId)).size)]);
+  await p.evaluate(async () => st.confirmBackup((await st.prepareBackup()).token, 'share'));
+  assert.deepEqual(await p.evaluate(() => [st.backupDue(), st.backup.done, st.shared.since]), [true, false, 0], 'المشاركة اليدوية مش نسخة Drive');
+  await p.evaluate(async () => { window.slow = await st.prepareBackup(); });
+  await p.evaluate(() => st.run('collect', { merchantId: 'm1', amount: 100 }));
+  await p.evaluate(async () => { const t = (await st.prepareBackup()).token; await st.run('collect', { merchantId: 'm1', amount: 100 }); await st.confirmBackup(t, 'drive'); await st.confirmBackup(slow.token, 'drive'); });
+  assert.deepEqual(await p.evaluate(() => [st.backupDue(), st.backup.since]), [false, 1], 'الرفع القديم مارجّعش العدّ');
+  await p.evaluate(() => st.reload());
+  assert.deepEqual(await p.evaluate(() => [st.backupDue(), st.backup.since]), [false, 1]);
   await c.close();
 });
 

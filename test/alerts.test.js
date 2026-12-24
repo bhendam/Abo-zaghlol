@@ -53,7 +53,7 @@ test('النسخة وتالف السواق للعلم', () => {
   const b = book();
   b.do('box', { from: 'm1', to: 'WH', intact: 0, damaged: 4, driverId: 'd1', negligence: true });
   assert.deepEqual(know(b, { backup: { due: true, since: 7, at: null } }).filter(i => i.kind === 'backup' || i.kind === 'driver_damage'),
-    [{ kind: 'backup', since: 7, at: null }, { kind: 'driver_damage', id: 'd1', count: 4 }]);
+    [{ kind: 'backup', since: 7, at: null, due: true }, { kind: 'driver_damage', id: 'd1', count: 4 }]);
   assert.equal(know(b, { backup: { due: false, since: 7, at: 'x' } }).some(i => i.kind === 'backup'), false);
 });
 
