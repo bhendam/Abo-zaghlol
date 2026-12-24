@@ -34,7 +34,7 @@ const SHAPES = {
   box_fix: { to: 'text', count: 'pos' },
   audit: { loc: 'loc', intact: 'zero', damaged: 'zero?' },
   driver_damage_clear: { driverId: 'driver', count: 'pos' },
-  opening_cash: { entityId: 'any', amount: 'int' },
+  opening_cash: { entityId: 'any', amount: 'int', recent: 'zero?' },
   opening_box: { loc: 'loc', intact: 'int', damaged: 'int?' },
   settlement: { farmId: 'farm', cycleId: 'text', num: 'ratio', den: 'ratio', sales: 'list', total: 'pos', costs: 'roots', costTotal: 'zero', autoCommission: 'zero', commission: 'zero', reason: 'text?' },
   settlement_confirm: { settlementId: 'text', farmId: 'farm', total: 'zero', commission: 'zero', costTotal: 'zero', closed: 'int' },
@@ -268,6 +268,8 @@ const EXTRA = {
     if (kind === 'route') fail('PARTY', 'المشوار مالوش رصيد');
     if (kind === 'feed_supplier') fail('PARTY', 'مورد العلف مالوش رصيد لسه');
     if (kind === 'client') fail('PARTY', 'العميل مالوش رصيد لوحده، الرصيد على مزرعته');
+    if (r.recent && kind !== 'merchant') fail('PARTY', 'جزء آخر الأيام للمبيع بس');
+    if (r.recent > Math.max(0, r.amount)) fail('FIELD', 'جزء آخر الأيام أكبر من الرصيد نفسه');
   },
   opening_box(x, r) { if (r.damaged && r.loc !== WH) fail('BOX', 'التالف في المخزن بس'); },
   settlement(x, r) {

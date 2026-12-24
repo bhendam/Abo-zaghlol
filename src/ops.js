@@ -173,10 +173,11 @@ export const setSettings = simple('settings');
 
 const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'price', 'farmPrice', 'business', 'fare', 'farmFare', 'isDefault', 'num', 'den', 'archived', 'deleted'];
 // ومعاها رصيد البداية لو اتكتب. رصيد العميل الجديد بينزل على مزرعته الافتراضية
-export function setEntity(state, { openingCash, openingBoxes, ...input }, ctx) {
+export function setEntity(state, { openingCash, openingRecent, openingBoxes, ...input }, ctx) {
   const recs = entityRecs(state, input, ctx), make = maker(ctx), id = (recs[0].kind === 'client' && recs[1] ? recs[1] : recs[0]).entityId;
   const open = (type, fields) => ({ ...make(type, { date: input.date, ...fields }), opId: recs[0].opId });
-  if (openingCash !== undefined) recs.push(open('opening_cash', { entityId: id, amount: openingCash }));
+  if (openingRecent && !openingCash) fail('FIELD', 'اكتب الرصيد الأول، وبعده منه كام من آخر الأيام');
+  if (openingCash !== undefined) recs.push(open('opening_cash', { entityId: id, amount: openingCash, recent: openingRecent }));
   if (openingBoxes !== undefined) recs.push(open('opening_box', { loc: id, intact: openingBoxes }));
   return recs;
 }

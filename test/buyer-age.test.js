@@ -186,6 +186,14 @@ test('الجزء الجديد للمبيع بس، ومايزيدش عن الرص
   no({ recent: EGP(101) }, /أكبر/);
   no({ amount: -EGP(100), recent: EGP(1) }, /أكبر/);
   no({ recent: -1 });
-  no({ entityId: 'f1', recent: EGP(1) }, /المبيع/);
+  no({ entityId: 'f1', recent: EGP(1) }, /للمبيع/);
   assert.throws(() => b.do('setEntity', { entityId: 'm9', kind: 'merchant', name: 'مبيع تاء', openingRecent: EGP(5) }), /رصيد/);
+});
+
+test('أقدم فاتورة بعد ما الجزء القديم من رصيد البداية يتقفل', () => {
+  const b = book();
+  b.do('openCash', { entityId: 'm1', amount: EGP(100), recent: EGP(40), date: T });
+  buy(b, '2026-12-01', 50);
+  pay(b, 60);
+  assert.deepEqual([nums(age(b)), age(b).older.since], [[90, 40, 40, 50], '2026-12-01']);
 });
