@@ -15,6 +15,7 @@ const SHAPES = {
   entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', farmPrice: 'zero?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
   company: { name: 'text?', phone: 'any?', logo: 'any?' },
   cycle_open: { farmId: 'farm' },
+  settings: { driverDay: 'zero?', iceDay: 'zero?' },
   sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', amount: 'zero', lateTo: 'text?' },
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
@@ -26,9 +27,10 @@ const SHAPES = {
   trip: { driverId: 'driver', routeId: 'route?', farmId: 'farm?', supplierFare: 'pos', farmFare: 'zero?', suggested: 'bool?' },
   trip_dismiss: { driverId: 'driver', farmId: 'farm' },
   expense: { farmId: 'farm', driverId: 'driver?', amount: 'pos' },
+  expense_cut: { farmId: 'farm', amount: 'pos' },
   company_expense: { category: 'text', amount: 'pos' },
   forgive: { entityId: 'any', amount: 'int' },
-  box: { from: 'text', to: 'text', intact: 'zero', damaged: 'zero', driverId: 'driver?', negligence: 'bool?', cost: 'pos?' },
+  box: { from: 'text', to: 'text', intact: 'zero', damaged: 'zero', unsorted: 'pos?', driverId: 'driver?', negligence: 'bool?', cost: 'pos?' },
   box_fix: { to: 'text', count: 'pos' },
   audit: { loc: 'loc', intact: 'zero', damaged: 'zero?' },
   driver_damage_clear: { driverId: 'driver', count: 'pos' },
@@ -43,15 +45,21 @@ const SHAPES = {
   season: { name: 'text' },
   void: { voidOf: 'text' },
 };
-const NOT_EDITABLE = ['entity', 'company', 'day_confirm', 'settlement', 'settlement_confirm', 'commission_adjust', 'late_cost', 'period_lock', 'season', 'void'];
-const NOT_VOIDABLE = ['entity', 'company', 'day_confirm', 'commission_adjust', 'late_cost', 'period_lock', 'season', 'void'];
-const LOCK_FREE = ['entity', 'company', 'period_lock', 'season'];
+const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'settlement_confirm', 'commission_adjust', 'late_cost', 'period_lock', 'season', 'void'];
+const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'late_cost', 'period_lock', 'season', 'void'];
+const LOCK_FREE = ['entity', 'company', 'settings', 'period_lock', 'season'];
 
 /* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
 export const rootOf = r => r.root || r.id;
-export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), openings: new Map(), confirms: new Map(), company: {}, lockedUntil: '' });
+export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), openings: new Map(), confirms: new Map(), company: {}, settings: {}, lockedUntil: '' });
 
-const COMPANY = ['name', 'phone', 'logo'];
+const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'];
+// كل حقل بآخر قيمة ليه، فتغيير التليفون مايكررش اللوجو في السجل
+function latest(into, keys, r) {
+  for (const k of keys) if (r[k] !== undefined && !(into[k]?.at > r.createdAt)) into[k] = { value: r[k], at: r.createdAt };
+}
+// أيام الحساب: السواقين الخميس والتلج الجمعة، وتتغيّر من الإعدادات
+export const settingsOf = x => ({ driverDay: x.settings.driverDay?.value ?? 4, iceDay: x.settings.iceDay?.value ?? 5 });
 const LOGO_MAX = 300000; // حروف، يعني حوالي ٢٢٠ كيلو. الشاشة تصغّر الصورة قبل ما تبعتها
 export const companyOf = x => Object.fromEntries(COMPANY.map(k => [k, x.company[k]?.value ?? '']));
 
@@ -72,9 +80,8 @@ export function indexAdd(x, r) {
   if (r.type === 'entity') {
     const old = x.entities.get(r.entityId);
     if (!old || r.createdAt >= old.createdAt) x.entities.set(r.entityId, r);
-  } else if (r.type === 'company') {
-    // كل حقل بآخر قيمة ليه، فتغيير التليفون مايكررش اللوجو في السجل
-    for (const k of COMPANY) if (r[k] !== undefined && !(x.company[k]?.at > r.createdAt)) x.company[k] = { value: r[k], at: r.createdAt };
+  } else if (r.type === 'company') latest(x.company, COMPANY, r);
+  else if (r.type === 'settings') { latest(x.settings, DAYS, r);
   } else if (r.type === 'period_lock') x.lockedUntil = r.until;
   else if (r.type === 'void') {
     const t = x.recs.get(r.voidOf);
@@ -220,7 +227,13 @@ const EXTRA = {
     if (!!r.farmId !== (r.farmFare !== undefined)) fail('FIELD', 'سعر المزرعة محتاج مزرعة، والعكس');
     if (r.routeId && x.entities.get(r.routeId).business !== 'fish') fail('FIELD', 'المشوار ده خاص بالعلف');
   },
+  settings(x, r) {
+    const v = DAYS.map(k => r[k]).filter(d => d !== undefined);
+    if (!v.length) fail('EMPTY', 'مافيش حاجة اتغيّرت');
+    if (v.some(d => d > 6)) fail('FIELD', 'يوم الأسبوع غلط');
+  },
   expense(x, r) { needNote(r); },
+  expense_cut(x, r) { needNote(r); },
   forgive(x, r) {
     const { kind } = entity(x, r.entityId, null, 'entityId');
     if (kind !== 'merchant' && kind !== 'driver') fail('PARTY', 'السماح للمبيع والسواق بس');
@@ -234,6 +247,13 @@ const EXTRA = {
     if (!extFrom) location(x, from, 'from');
     if (!extTo) location(x, to, 'to');
     if ((WAREHOUSE_ONLY.includes(from) && to !== WH) || (WAREHOUSE_ONLY.includes(to) && from !== WH) || (extFrom && extTo)) fail('BOX', 'الحركة دي مع المخزن بس');
+    if (r.unsorted) {
+      if (to !== WH) fail('BOX', 'من غير فرز للوارد المخزن بس');
+      if (extFrom) fail('BOX', 'من غير فرز للوارد من مزرعة أو مبيع بس');
+      if (r.intact || r.damaged) fail('BOX', 'اكتب الإجمالي، أو السليم والتالف. مش الاتنين');
+      if (r.negligence) fail('BOX', 'الإهمال بيتكتب مع الفرز');
+      return;
+    }
     if (!r.intact && !r.damaged) fail('EMPTY', 'اكتب عدد الصناديق');
     const damagedOk = to === WH ? from !== '#PURCHASE' : from === WH && extTo;
     if (r.damaged && !damagedOk) fail('BOX', 'التالف مايدخلش عهدة جهة، مكانه المخزن');

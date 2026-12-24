@@ -1,5 +1,5 @@
 // كل المبالغ قروش صحيحة.
-const ROUND_TO = 5000; // ٥٠ جنيه
+const ROUND_TO = 5000; // لأقرب ٥٠ جنيه، والنص بالظبط يطلع لفوق
 
 // النسبة بسط ÷ مقام (٤/٩٦)، وتقبل لحد رقمين عشريين.
 export function commissionOf(total, num, den) {
@@ -17,6 +17,7 @@ export function commissionTarget(settlement, total) {
 // اللي بيتخصم من المزرعة في الدورة: مصروف وتلج ومشوار. أي حركة تانية: undefined
 export function farmCharge(r) {
   if (r.type === 'expense') return r.amount;
+  if (r.type === 'expense_cut') return -r.amount; // تنازل من مجموع المصاريف في التصفية
   if (r.type === 'ice') return r.confirmed ? r.qty * r.farmPrice : undefined; // قبل التأكيد: على المصنع بس
   if (r.type === 'trip' && r.farmId) return r.farmFare;
 }

@@ -1,10 +1,11 @@
 // العمليات: كل دالة ترجّع حركات عملية واحدة، تتحفظ كلها مع بعض. مافيش هنا حفظ ولا تعديل.
 import { fail } from './errors.js';
-import { rootOf, defaultFarmIn, editTarget, voidTarget, checkNext, inCycleOf } from './rules.js';
-import { commissionOf, commissionTarget, farmCharge, outsidePart } from './money.js';
+import { rootOf, defaultFarmIn, editTarget, voidTarget, checkNext, inCycleOf, WH } from './rules.js';
+import { commissionTarget, farmCharge, outsidePart } from './money.js';
 import { statement } from './derive.js';
 import { tripSuggestions } from './trips.js';
-import { pendingCosts, expenseDays } from './alerts.js';
+import { pendingCosts, expenseDays, unsortedBoxes } from './alerts.js';
+import { settleSuggestion } from './settle.js';
 
 function maker(ctx) {
   const opId = ctx.newId();
@@ -85,7 +86,20 @@ export const expense = (state, input, ctx, opts) => lateFix(state, plainExpense(
 export const companyExpense = simple('company_expense');
 export const box = simple('box', () => ({ intact: 0, damaged: 0 }));
 export const fixBoxes = simple('box_fix');
-export const audit = simple('audit');
+// مسئول المخزن بلّغ بالتالف: نفس حركة الوارد بتتقسم سليم وتالف، بتاريخها
+export function sortBoxes(state, { id, damaged, ...rest }, ctx) {
+  const old = editTarget(state.idx, id);
+  if (old.type !== 'box' || !old.unsorted) fail('TARGET', 'الحركة دي متفرزة');
+  if (damaged === undefined || damaged === null || damaged === '') fail('FIELD', 'اكتب عدد التالف، أو صفر لو كله سليم');
+  if (damaged > old.unsorted) fail('BOX', `التالف أكتر من الإجمالي ${old.unsorted}`);
+  return edit(state, { ...rest, id, damaged, intact: old.unsorted - damaged, unsorted: null }, ctx);
+}
+const plainAudit = simple('audit');
+export function audit(state, input, ctx, { acceptPending } = {}) {
+  const recs = plainAudit(state, input, ctx), boxes = unsortedBoxes(state).filter(r => r.date <= recs[0].date);
+  if (recs[0].loc === WH && boxes.length && !acceptPending) fail('PENDING', 'في المخزن بكش لسه ماتفرزش. افرزه قبل الجرد', { boxes });
+  return recs;
+}
 export const clearDamage = simple('driver_damage_clear');
 export const openCash = simple('opening_cash');
 export const openBox = simple('opening_box');
@@ -155,6 +169,8 @@ export function setCompany(state, input, ctx) {
   return [{ ...maker(ctx)('company', {}), ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) }];
 }
 
+export const setSettings = simple('settings');
+
 const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'price', 'farmPrice', 'business', 'fare', 'farmFare', 'isDefault', 'num', 'den', 'archived', 'deleted'];
 // ومعاها رصيد البداية لو اتكتب. رصيد العميل الجديد بينزل على مزرعته الافتراضية
 export function setEntity(state, { openingCash, openingBoxes, ...input }, ctx) {
@@ -195,7 +211,7 @@ export function removeEntity(state, { entityId }, ctx) {
 }
 
 export function settle(state, raw, ctx, { acceptPending } = {}) {
-  const input = withFarm(state, raw, { active: true }), date = input.date || ctx.today, cycle = state.cycles.get(input.farmId);
+  const { costTotal, costReason, ...input } = withFarm(state, raw, { active: true }), date = input.date || ctx.today, cycle = state.cycles.get(input.farmId);
   const open = cycle?.sales || [], later = open.filter(s => s.date > date);
   if (later.length) fail('LATER_SALES', `التصفية بتقفل الدورة، وفيه ${later.length} بيعة بعد تاريخها`, { ids: later.map(s => s.id), last: open.at(-1).date });
   if (!open.length) fail('SETTLE', 'مافيش بيعات للتصفية');
@@ -207,10 +223,19 @@ export function settle(state, raw, ctx, { acceptPending } = {}) {
     const what = [waiting.length && `${waiting.length} تلج`, trips.length && `${trips.length} رحلة`].filter(Boolean).join(' و');
     fail('PENDING', `فيه ${what} مستني تأكيد، وتكلفته مش داخلة التصفية`, { ice: waiting, trips });
   }
-  const total = open.reduce((t, s) => t + s.amount, 0);
-  const costs = state.cycles.get(input.farmId).costs.filter(c => c.date <= date);
-  const autoCommission = commissionOf(total, input.num, input.den);
-  return [maker(ctx)('settlement', { commission: autoCommission, ...input, cycleId: rootOf(cycle.open), sales: open.map(rootOf), total, costs: costs.map(rootOf), costTotal: costs.reduce((t, c) => t + farmCharge(c), 0), autoCommission })];
+  const g = settleSuggestion(state, { ...input, date }), make = maker(ctx);
+  const fix = costFix(g, costTotal, { farmId: input.farmId, date, note: costReason }, make);
+  return [...fix, make('settlement', { num: g.num, den: g.den, commission: g.commission, ...input, cycleId: rootOf(cycle.open), sales: open.map(rootOf), total: g.total,
+    costs: [...g.costs, ...fix].map(rootOf), costTotal: g.costTotal + fix.reduce((t, c) => t + farmCharge(c), 0), autoCommission: g.commission })];
+}
+/* المستخدم غيّر مجموع المصاريف: الفرق بيتسجّل بند باسمه وسببه، فالمجموع يفضل مساوي لبنوده.
+   زيادة = مصروف كان منسي · نقصان = تنازل للمزرعة على حساب الشركة */
+function costFix(g, wanted, fields, make) {
+  if (wanted === undefined || wanted === g.costTotal) return [];
+  if (!(wanted >= 0)) fail('FIELD', 'مجموع المصاريف مايبقاش سالب');
+  const diff = wanted - g.costTotal;
+  if (!fields.note) fail('REASON', 'غيّرت مجموع المصاريف: اكتب السبب', { diff });
+  return [make(diff > 0 ? 'expense' : 'expense_cut', { ...fields, amount: Math.abs(diff) })];
 }
 
 // تعديل حركة متصفّية: نحسب الصافي القديم والجديد، ومانسجّلش غير لما المستخدم يوافق على نفس الفرق

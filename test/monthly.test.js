@@ -122,11 +122,11 @@ test('ملخص الشهر: كل بند لوحده والعمولة بشهر ال
   b.do('openCash', { entityId: 'm2', amount: EGP(50), date: '2026-12-07' });
   b.do('forgive', { entityId: 'm2', amount: EGP(50), note: 'فرق', date: '2026-12-08' });
   b.do('forgive', { entityId: 'd1', amount: EGP(1000), note: 'فرق', date: '2026-12-08' });
-  assert.deepEqual(monthSummary(b.s, '2026-11'), { month: '2026-11', commission: 0, iceMargin: EGP(50), tripMargin: 0, discounts: 0, badDebts: 0, forgiven: 0, boxPurchases: 0, companyExpenses: 0, byCategory: {}, net: EGP(50), waiting: { farms: 0, sales: 0, amount: 0, ice: 0, iceAmount: 0 } });
+  assert.deepEqual(monthSummary(b.s, '2026-11'), { month: '2026-11', commission: 0, iceMargin: EGP(50), tripMargin: 0, discounts: 0, badDebts: 0, forgiven: 0, expenseCuts: 0, boxPurchases: 0, companyExpenses: 0, byCategory: {}, net: EGP(50), waiting: { farms: 0, sales: 0, amount: 0, ice: 0, iceAmount: 0 } });
   const s = monthSummary(b.s, '2026-12');
   assert.deepEqual(s, {
     month: '2026-12', commission: EGP(4150), iceMargin: 0, tripMargin: EGP(100 - 300), discounts: EGP(100), badDebts: EGP(200),
-    forgiven: EGP(50 - 1000), boxPurchases: EGP(400), companyExpenses: EGP(1000), byCategory: { 'إيجار': EGP(1000) },
+    forgiven: EGP(50 - 1000), expenseCuts: 0, boxPurchases: EGP(400), companyExpenses: EGP(1000), byCategory: { 'إيجار': EGP(1000) },
     net: EGP(4150 - 200 - 300 - 50 + 1000 - 400 - 1000), waiting: { farms: 0, sales: 0, amount: 0, ice: 0, iceAmount: 0 },
   });
   assert.deepEqual(months(b.s), ['2026-12', '2026-11']);

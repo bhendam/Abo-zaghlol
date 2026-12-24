@@ -24,23 +24,33 @@ export async function openStore() {
   const db = await openDB();
   const bus = new BroadcastChannel(DB);
   const listeners = new Set();
-  let confirmed = null, queue = Promise.resolve();
+  let confirmed = null, forms = [], queue = Promise.resolve();
 
   const st = {
     ledger: [], state: null, health: null, canWrite: false,
     get backup() { return backupStatus(st.ledger, confirmed); },
+    // حركات اتكتب نصها ولسه ماتسجّلتش. على الجهاز بس: مش في السجل ولا الأرصدة ولا النسخة
+    get forms() { return forms; },
+    async saveForm({ id = crypto.randomUUID(), op, input }) {
+      if (typeof ops[op] !== 'function') fail('FIELD', 'عملية مش معروفة');
+      const form = { id, op, input, at: new Date().toISOString() };
+      await putForms(old => old.some(f => f.id === id) ? old.map(f => f.id === id ? form : f) : [...old, form]);
+      return id;
+    },
+    dropForm: id => putForms(old => old.filter(f => f.id !== id)),
     backupDue: () => backupDue(st.backup, st.ledger.length, new Date().toISOString()),
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
     verify: () => verifyChain(st.ledger),
 
     async reload() {
       const tx = db.transaction(['ledger', 'meta']);
-      const [ledger, mark] = await Promise.all([req(tx.objectStore('ledger').getAll()), req(tx.objectStore('meta').get('backup'))]);
-      st.ledger = ledger; confirmed = mark || null; st.state = derive(ledger);
+      const [ledger, mark, saved] = await Promise.all([req(tx.objectStore('ledger').getAll()), req(tx.objectStore('meta').get('backup')), req(tx.objectStore('meta').get('forms'))]);
+      st.ledger = ledger; confirmed = mark || null; forms = saved || []; st.state = derive(ledger);
       listeners.forEach(f => f());
     },
     // عملية من ops.js بالاسم، زي run('sale', {...})
-    run: (name, input, opts) => enqueue(() => ops[name](st.state, input, newCtx(), opts)),
+    // formId: الحركة الناقصة اللي اتكمّلت، بتتشال في نفس الحفظ
+    run: (name, input, { formId, ...opts } = {}) => enqueue(() => ops[name](st.state, input, newCtx(), opts), formId),
     // نفس run من غير حفظ: رصيد كل طرف قبل وبعد
     preview: (name, input, opts) => preview(st.ledger, ops[name](st.state, input, newCtx(), opts)),
     async importText(text) { return (await enqueue(() => planImport(st.ledger, text))).length; },
@@ -58,28 +68,41 @@ export async function openStore() {
   const mustWrite = () => { if (!st.canWrite) fail('READONLY', 'البرنامج مفتوح في تبويب تاني، وده للقراءة بس'); };
 
   // العمليات واحدة ورا التانية، عشان ضغطتين سريعتين مايتداخلوش
-  function enqueue(build) {
+  function putForms(change) {
+    const job = queue.then(async () => {
+      mustWrite();
+      const next = change(forms), tx = db.transaction('meta', 'readwrite'), done = finished(tx);
+      tx.objectStore('meta').put(next, 'forms');
+      await done;
+      forms = next;
+      bus.postMessage('changed'); listeners.forEach(f => f());
+    });
+    queue = job.catch(() => {});
+    return job;
+  }
+  function enqueue(build, formId) {
     const job = queue.then(async () => {
       mustWrite();
       const recs = await build();
-      if (recs.length) await commit(recs);
+      if (recs.length) await commit(recs, formId);
       return recs;
     });
     queue = job.catch(() => {});
     return job;
   }
 
-  async function commit(recs) {
+  async function commit(recs, formId) {
     appendChecked(st.ledger, recs);
     const last = st.ledger.at(-1), tip = last?.hash || '';
     let seq = last?.seq || 0;
     const rows = (await chain(tip, recs)).map(r => ({ ...r, seq: ++seq }));
-    const tx = db.transaction('ledger', 'readwrite', { durability: 'strict' }), done = finished(tx);
+    const tx = db.transaction(['ledger', 'meta'], 'readwrite', { durability: 'strict' }), done = finished(tx);
     try {
       const store = tx.objectStore('ledger');
       const cur = await req(store.openCursor(null, 'prev'));
       if ((cur?.value.hash || '') !== tip) fail('STALE', 'السجل اتغيّر من مكان تاني. جرّب تاني');
       rows.forEach(r => store.add(r));
+      if (formId) tx.objectStore('meta').put(forms.filter(f => f.id !== formId), 'forms');
     } catch (e) {
       done.catch(() => {});
       tx.abort();
@@ -87,6 +110,7 @@ export async function openStore() {
       throw e;
     }
     await done;
+    if (formId) forms = forms.filter(f => f.id !== formId);
     st.ledger = [...st.ledger, ...rows];
     st.state = derive(st.ledger);
     bus.postMessage('changed');

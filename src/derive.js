@@ -1,5 +1,5 @@
 // كل الأرصدة من هنا. دالة نقية: نفس السجل = نفس الأرقام.
-import { buildIndex, rootOf, defaultFarmIn, settledNow, companyOf, WH } from './rules.js';
+import { buildIndex, rootOf, defaultFarmIn, settledNow, companyOf, settingsOf, WH } from './rules.js';
 import { commissionOf, commissionTarget, farmCharge } from './money.js';
 
 /* أثر كل حركة على الفلوس: [الحساب، المبلغ].
@@ -15,6 +15,7 @@ const MONEY = {
   ice: r => [[r.factoryId, r.qty * r.supplierPrice], [r.farmId, -(farmCharge(r) || 0)]],
   trip: r => [[r.driverId, r.supplierFare], ...(r.farmId ? [[r.farmId, -farmCharge(r)]] : [])],
   expense: r => [[r.farmId, -r.amount]],
+  expense_cut: r => [[r.farmId, r.amount]],
   settlement: r => [[r.farmId, -r.commission]],
   commission_adjust: r => [[r.farmId, -r.amount]],
   settlement_confirm: r => [[r.farmId, -r.closed]], // اللي اتحاسب بره البرنامج
@@ -24,13 +25,15 @@ const MONEY = {
 export const moneyEffects = r => MONEY[r.type]?.(r) || [];
 
 /* أثر كل حركة على البكش: [المكان، سليم، تالف]. المجموع دايماً صفر. */
+const UNSORTED = '#UNSORTED';
 function boxEffects(r) {
   switch (r.type) {
     case 'sale': return r.boxes ? [[r.farmId, -r.boxes, 0], [r.merchantId, r.boxes, 0]] : [];
     case 'box': {
       // اللي خرج للجهة خرج سليم، فيتخصم منها سليم حتى لو رجع تالف
       const custody = r.from !== WH && !r.from.startsWith('#');
-      return [custody ? [r.from, -r.intact - r.damaged, 0] : [r.from, -r.intact, -r.damaged], [r.to, r.intact, r.damaged]];
+      const unsorted = r.unsorted || 0; // في المخزن، بس لسه مش معروف سليم ولا تالف
+      return [custody ? [r.from, -r.intact - r.damaged - unsorted, 0] : [r.from, -r.intact, -r.damaged], [r.to, r.intact, r.damaged], ...(unsorted ? [[UNSORTED, unsorted, 0]] : [])];
     }
     case 'box_fix': { const n = r.to === 'intact' ? r.count : -r.count; return [[WH, n, -n]]; }
     case 'opening_box': return [[r.loc, r.intact, r.damaged || 0], ['#OPEN', -r.intact, -(r.damaged || 0)]];
@@ -40,7 +43,7 @@ function boxEffects(r) {
 
 export function derive(ledger, { asOf } = {}) {
   const idx = buildIndex(ledger);
-  let live = [...idx.current.values()].filter(r => r.type !== 'entity' && r.type !== 'company' && r.type !== 'season' && r.type !== 'period_lock' && r.type !== 'cycle_open'
+  let live = [...idx.current.values()].filter(r => r.type !== 'entity' && r.type !== 'company' && r.type !== 'settings' && r.type !== 'season' && r.type !== 'period_lock' && r.type !== 'cycle_open'
     && !(r.settlementId && idx.dead.has(r.settlementId)));
   // تصحيح التصفية وتأكيدها مكانهم جنب التصفية نفسها، عشان كشف التصفيات اللي بعدها مايتغيّرش
   // رصيد البداية قبل أي حركة في يومه، حتى لو اتكتب بعدها
@@ -100,7 +103,7 @@ export function derive(ledger, { asOf } = {}) {
   const totals = { farm: 0, merchant: 0, driver: 0, factory: 0 };
   for (const [id, v] of cash) totals[idx.entities.get(id).kind] += v;
   const loss = boxes.get('#LOSS');
-  return { idx, company: companyOf(idx), live, cash, totals, boxes, lost: loss ? loss.intact + loss.damaged : 0, driverDamage, audits, cycles, settlements: [...settlements.values()] };
+  return { idx, company: companyOf(idx), settings: settingsOf(idx), live, cash, totals, boxes, lost: loss ? loss.intact + loss.damaged : 0, unsorted: boxes.get(UNSORTED)?.intact || 0, driverDamage, audits, cycles, settlements: [...settlements.values()] };
 }
 
 // اسم حركة البكش من طرفيها، زي farm_to_merchant (بكش فاضي من مزرعة لمبيع)
@@ -152,22 +155,23 @@ export function statement(state, id) {
    المسودة سطر بيع عادي مبلغه صفر (draft). drafts: عددها، فالرصيد لسه ناقص سعرها. */
 export function accountStatement(state, id, { from, to } = {}) {
   const audits = new Map(state.audits.map(a => [a.id, a])), rows = [];
-  let after = 0, box = { intact: 0, damaged: 0 }, opening = 0, openingBoxes = box, drafts = 0;
+  let after = 0, box = { intact: 0, damaged: 0 }, opening = 0, openingBoxes = box, drafts = 0, unsortedAfter = 0;
   for (const r of state.live) {
     if (to && r.date > to) continue;
     const audit = r.type === 'audit' && r.loc === id ? audits.get(r.id) : null;
     const moves = audit ? [[id, audit.diffIntact, audit.diffDamaged]] : boxEffects(r).filter(([loc]) => loc === id);
+    const unsorted = id === WH && r.type === 'box' ? r.unsorted || 0 : 0;
     const amount = moneyEffects(r).reduce((t, [acct, amt]) => acct === id ? t + amt : t, 0) || 0;
     const boxes = moves.reduce((t, m) => t + m[1], 0) || 0, damaged = moves.reduce((t, m) => t + m[2], 0) || 0;
-    if (!amount && !boxes && !damaged && !audit && !(r.type === 'settlement' && r.farmId === id)) continue;
+    if (!amount && !boxes && !damaged && !unsorted && !audit && !(r.type === 'settlement' && r.farmId === id)) continue;
     const draft = r.type === 'sale' && !r.amount;
     if (draft) drafts++;
-    after += amount;
+    after += amount; unsortedAfter += unsorted;
     box = { intact: box.intact + boxes, damaged: box.damaged + damaged };
     if (from && r.date < from) { opening = after; openingBoxes = box; continue; }
-    rows.push({ id: r.id, type: r.type, date: r.date, note: r.note, draft, amount, after, boxes, damaged, boxesAfter: box });
+    rows.push({ id: r.id, type: r.type, date: r.date, note: r.note, draft, amount, after, boxes, damaged, unsorted, boxesAfter: box, unsortedAfter });
   }
-  return { opening, openingBoxes, rows, closing: after, closingBoxes: box, drafts };
+  return { opening, openingBoxes, rows, closing: after, closingBoxes: box, closingUnsorted: unsortedAfter, drafts };
 }
 
 /* كشف مصنع التلج للمراجعة معاه: السواق أخد كام بلاطة لأنهي مزرعة، والمدفوع والرصيد.

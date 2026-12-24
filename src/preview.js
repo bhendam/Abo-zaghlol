@@ -9,12 +9,10 @@ export function preview(ledger, recs) {
   for (const [loc, after] of b.boxes) {
     const before = a.boxes.get(loc) || none;
     if (loc.startsWith('#') || (before.intact === after.intact && before.damaged === after.damaged)) continue;
-    // التنبيه لو الحركة دي نزّلته تحت الصفر أو زوّدت السالب، مش لو بترجّعه
-    const belowZero = ['intact', 'damaged'].some(k => after[k] < 0 && after[k] < before[k]);
-    boxes.push({ loc, before, after, belowZero });
+    boxes.push({ loc, before, after });
   }
   for (const [id, after] of b.cash) if (after !== (a.cash.get(id) || 0)) cash.push({ id, before: a.cash.get(id) || 0, after });
-  return { boxes: boxes.sort(by('loc')), cash: cash.sort(by('id')), similar: similar(a, recs.find(r => r.type === 'sale' || r.type === 'box') || recs[0]) };
+  return { boxes: boxes.sort(by('loc')), cash: cash.sort(by('id')), unsorted: { before: a.unsorted, after: b.unsorted }, similar: similar(a, recs.find(r => r.type === 'sale' || r.type === 'box') || recs[0]) };
 }
 const by = k => (x, y) => x[k] < y[k] ? -1 : 1;
 

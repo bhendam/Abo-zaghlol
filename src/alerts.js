@@ -32,6 +32,9 @@ export function expenseDays(state, { farmId } = {}) {
   }).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
 }
 
+// وارد اتسجّل إجمالي ومستني مسئول المخزن يبلّغ بالسليم والتالف
+export const unsortedBoxes = state => state.live.filter(r => r.type === 'box' && r.unsorted);
+
 // بيعات مستنية سعر. المسودة هي نفس حركة البيع وبكشها جواها، ومالهاش حركة تانية
 export const drafts = (state, { farmId, merchantId } = {}) =>
   state.live.filter(r => r.type === 'sale' && !r.amount && (!farmId || r.farmId === farmId) && (!merchantId || r.merchantId === merchantId));

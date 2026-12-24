@@ -5,8 +5,9 @@ const iso = t => new Date(t).toISOString().slice(0, 10);
 
 export const isDate = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(ms(d)) && iso(ms(d)) === d;
 
-// أسبوع السواقين: جمعة ← خميس
-export function weekOf(date) {
-  const t = ms(date), back = (new Date(t).getUTCDay() + 2) % 7;
-  return { from: iso(t - back * DAY), to: iso(t + (6 - back) * DAY) };
+/* مدة الحساب الأسبوعي: من آخر يوم حساب قبل النهارده لحد النهارده.
+   weekday: ٠ أحد … ٤ خميس، ٥ جمعة. لو النهارده يوم الحساب نفسه، المدة من اللي قبله */
+export function settlePeriod(today, weekday) {
+  const t = ms(today), back = (new Date(t).getUTCDay() - weekday + 7) % 7 || 7;
+  return { from: iso(t - back * DAY), to: today };
 }
