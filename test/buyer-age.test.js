@@ -150,3 +150,42 @@ test('أقدم فاتورة: اللي اتقفلت بالظبط ماتتحسبش
   b.do('openCash', { entityId: 'm1', amount: EGP(100), date: '2026-12-05' });
   assert.equal(age(b).older.since, '2026-12-01');
 });
+
+// «منه كام من آخر 7 أيام» مع رصيد البداية، عشان المبايع مايطلعوش متأخرين من أول يوم
+test('رصيد البداية مقسوم: الجزء الجديد مع سمك المدة، ويقدم بعد ٧ أيام من تاريخه', () => {
+  const b = book();
+  b.do('openCash', { entityId: 'm1', amount: EGP(500), recent: EGP(200), date: T });
+  buy(b, T, 100);
+  assert.deepEqual(nums(age(b)), [600, 300, 300, 300]);
+  pay(b, 300);
+  assert.deepEqual([nums(age(b)), age(b).late], [[300, 300, 300, 0], false], 'القديم بيتقفل الأول');
+  assert.deepEqual(nums(age(b, '2026-12-26')), [300, 300, 300, 0], 'آخر يوم جوه المدة');
+  assert.deepEqual([nums(age(b, '2026-12-27')), age(b, '2026-12-27').older.since], [[300, 0, 0, 300], T]);
+});
+
+test('رصيد كله جديد: مش متأخر أول يوم. ورصيد المبيع نفسه مابيتغيّرش بالتقسيم', () => {
+  const b = book();
+  b.do('setEntity', { entityId: 'm9', kind: 'merchant', name: 'مبيع تاء', openingCash: EGP(500), openingRecent: EGP(500) });
+  const a = age(b, T, 'm9');
+  assert.deepEqual([nums(a), a.late, late(b).length], [[500, 500, 500, 0], false, 0]);
+});
+
+test('تعديل الجزء الجديد، وتفضيته ترجّعه كله قديم', () => {
+  const b = book();
+  let o = b.do('openCash', { entityId: 'm1', amount: EGP(500), recent: EGP(200), date: T });
+  o = b.do('edit', { id: o.id, recent: EGP(500) });
+  assert.deepEqual(nums(age(b)), [500, 500, 500, 0]);
+  assert.throws(() => b.do('edit', { id: o.id, amount: EGP(400) }), /أكبر/);
+  o = b.do('edit', { id: o.id, recent: 0 });
+  assert.deepEqual(nums(age(b)), [500, 0, 0, 500]);
+});
+
+test('الجزء الجديد للمبيع بس، ومايزيدش عن الرصيد ولا يتكتب مع رصيد ليه أو من غير رصيد', () => {
+  const b = book();
+  const no = (o, re) => assert.throws(() => b.do('openCash', { entityId: 'm1', amount: EGP(100), date: T, ...o }), re);
+  no({ recent: EGP(101) }, /أكبر/);
+  no({ amount: -EGP(100), recent: EGP(1) }, /أكبر/);
+  no({ recent: -1 });
+  no({ entityId: 'f1', recent: EGP(1) }, /المبيع/);
+  assert.throws(() => b.do('setEntity', { entityId: 'm9', kind: 'merchant', name: 'مبيع تاء', openingRecent: EGP(5) }), /رصيد/);
+});
