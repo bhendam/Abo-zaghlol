@@ -19,9 +19,9 @@ test('تعديل بيعة بعد التصفية: العمولة تتظبط بع�
   b.do('settle', settle());
   b.do('payFarm', { farmId: 'f1', amount: EGP(95850) });
   const n = b.ledger.length;
-  assert.throws(() => b.do('edit', { id: x.id, amount: EGP(90000) }), e => e.code === 'CONFIRM' && e.commissionDelta === -EGP(400));
+  assert.throws(() => b.do('edit', { id: x.id, amount: EGP(90000) }), e => e.code === 'CONFIRM' && e.commissionDelta === -EGP(400) && e.netDelta === -EGP(9600));
   assert.equal(b.ledger.length, n, 'من غير موافقة مافيش حاجة اتسجّلت');
-  b.do('edit', { id: x.id, amount: EGP(90000) }, { acceptCommissionDelta: -EGP(400) });
+  b.do('edit', { id: x.id, amount: EGP(90000) }, { acceptNetDelta: -EGP(9600) });
   assert.equal(b.ledger.length, n + 2);
   assert.equal(b.ledger.at(-1).opId, b.ledger.at(-2).opId, 'التعديل وفرق العمولة عملية واحدة');
   assert.equal(b.cash('f1'), -EGP(9600));
@@ -37,7 +37,7 @@ test('تعديلات ورا بعض وإلغاء: العمولة دايماً ع�
   const go = (op, input) => {
     try { return b.do(op, input); } catch (e) {
       if (e.code !== 'CONFIRM') throw e;
-      return b.do(op, input, { acceptCommissionDelta: e.commissionDelta });
+      return b.do(op, input, { acceptNetDelta: e.netDelta });
     }
   };
   const x2 = go('edit', { id: x.id, amount: EGP(61000) });
@@ -55,7 +55,7 @@ test('عمولة متعدّلة باليد: الفرق اليدوي يفضل', (
   const b = book();
   const x = b.do('sale', sale());
   b.do('settle', settle({ commission: EGP(4000), reason: 'اتفاق' }));
-  b.do('edit', { id: x.id, amount: EGP(90000) }, { acceptCommissionDelta: -EGP(400) });
+  b.do('edit', { id: x.id, amount: EGP(90000) }, { acceptNetDelta: -EGP(9600) });
   assert.equal(b.commission(), EGP(3600));
 });
 
@@ -94,7 +94,7 @@ test('إلغاء التصفية بعد تعديل يرجّع الدورة ويل
   const b = book();
   const x = b.do('sale', sale());
   const st = b.do('settle', settle());
-  b.do('edit', { id: x.id, amount: EGP(90000) }, { acceptCommissionDelta: -EGP(400) });
+  b.do('edit', { id: x.id, amount: EGP(90000) }, { acceptNetDelta: -EGP(9600) });
   b.do('cancel', { id: st.id });
   assert.equal(b.commission(), 0);
   assert.equal(b.cash('f1'), EGP(90000));

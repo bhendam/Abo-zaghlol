@@ -165,7 +165,7 @@ test('رجوع نسخة كاملة على موبايل فاضي: نفس الأر
   const b = book();
   const x = b.do('sale', sale({ boxes: 4 }));
   b.do('settle', settle());
-  b.do('edit', { id: x.id, amount: EGP(90000) }, { acceptCommissionDelta: -EGP(400) });
+  b.do('edit', { id: x.id, amount: EGP(90000) }, { acceptNetDelta: -EGP(9600) });
   b.do('lockPeriod', { until: '2026-12-20' });
   const l = await chained(b.ledger);
   const r = await chained(await planImport([], exportBook(l)));

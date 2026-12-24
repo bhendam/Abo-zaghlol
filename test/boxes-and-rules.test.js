@@ -96,7 +96,9 @@ test('عشوائي: ٤٠ دفتر، الفلوس والبكش يقفلوا وا�
       const farmId = pick(['f1', 'f2', 'f3']), merchantId = pick(['m1', 'm2']);
       const editable = b.s.live.filter(r => r.type !== 'entity' && r.type !== 'commission_adjust');
       const t = editable.length ? pick(editable) : null;
+      const stale = b.s.settlements.filter(x => x.pending);
       const step = pick([
+        stale.length && ['reconfirm', { id: pick(stale).id }], stale.length && ['reconfirm', { id: pick(stale).id }],
         ['sale', { date, farmId, merchantId, boxes: rnd(30) + 1, amount: rnd(6) ? amount : 0 }],
         ['sale', { date, farmId, merchantId, boxes: rnd(30), amount }],
         ['collect', { date, merchantId, amount }], ['payFarm', { date, farmId, amount }],
@@ -112,17 +114,18 @@ test('عشوائي: ٤٠ دفتر، الفلوس والبكش يقفلوا وا�
         t && t.type === 'sale' && ['edit', { id: t.id, amount }],
       ].filter(Boolean));
       try { b.do(...step); } catch (e) {
-        if (e.code === 'CONFIRM') b.do(...step, { acceptCommissionDelta: e.commissionDelta });
+        if (e.code === 'CONFIRM') b.do(...step, { acceptNetDelta: e.netDelta, acceptClose: e.close });
         else if (!e.code) throw e;
       }
     }
     const s = b.s, sum = k => s.live.filter(r => r.type === k).reduce((t, r) => t + r.amount, 0);
     const out = sum('farm_payment') + sum('expense') + sum('driver_payment') + sum('driver_advance') + sum('factory_payment');
     const T = s.totals;
+    const outside = s.live.reduce((t, r) => t + (r.type === 'settlement_confirm' ? r.closed : 0), 0);
     // اللي بيفضل بين الأطراف = العمولة وفروق السعرين ناقص الخصومات. محسوب هنا من الحركات، مش من المحرك
     const margin = s.live.reduce((t, r) => t + (r.type === 'ice' ? r.qty * (r.farmPrice - r.supplierPrice)
       : r.type === 'trip' ? (r.farmFare || 0) - r.supplierFare : r.type === 'discount' ? -r.amount : 0), b.commission());
-    assert.equal(T.merchant - T.farm - T.driver - T.factory - margin, out - sum('collection'), `دفتر ${run}`);
+    assert.equal(T.merchant - T.farm - T.driver - T.factory - margin, out + outside - sum('collection'), `دفتر ${run}`);
     let boxes = 0;
     for (const v of s.boxes.values()) boxes += v.intact + v.damaged;
     assert.equal(boxes, 0, `بكش دفتر ${run}`);
