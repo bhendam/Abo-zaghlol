@@ -46,7 +46,7 @@ export const lockPeriod = (state, { until }, ctx) => [{ ...maker(ctx)('period_lo
 export function ice(state, raw, ctx) {
   const input = withFarm(state, raw), factory = state.idx.entities.get(input.factoryId);
   const supplierPrice = input.supplierPrice ?? factory?.price;
-  if (factory && !supplierPrice) fail('FIELD', 'اكتب سعر التلج');
+  if (factory && !supplierPrice) fail('FIELD', 'سجّل سعر الشراء في بيانات المصنع');
   return [maker(ctx)('ice', { ...input, supplierPrice, farmPrice: input.farmPrice ?? factory?.farmPrice ?? supplierPrice })];
 }
 
@@ -70,6 +70,12 @@ export function confirmTrip(state, input, ctx) {
 export function dismissTrip(state, input, ctx) {
   const s = findSuggestion(state, input, ctx);
   return [maker(ctx)('trip_dismiss', { ...input, date: s.date })];
+}
+
+// الحقل الفاضي هنا معناه «امسحه»، فمابيعدّيش على maker
+export function setCompany(state, input, ctx) {
+  if (input.name !== undefined && !String(input.name).trim()) fail('FIELD', 'اسم الشركة فاضي');
+  return [{ ...maker(ctx)('company', {}), ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)) }];
 }
 
 const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'price', 'farmPrice', 'business', 'fare', 'farmFare', 'isDefault', 'num', 'den', 'archived', 'deleted'];

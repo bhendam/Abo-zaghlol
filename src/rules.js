@@ -7,12 +7,13 @@ export const WH = 'WH';
 const EXT_FROM = ['#PURCHASE', '#REPLACE', '#EXT'];
 const EXT_TO = ['#RECYCLE', '#REPLACE', '#LOSS', '#EXT'];
 const WAREHOUSE_ONLY = ['#PURCHASE', '#RECYCLE', '#REPLACE'];
-const KINDS = ['client', 'farm', 'merchant', 'driver', 'factory', 'route'];
+const KINDS = ['client', 'farm', 'merchant', 'driver', 'factory', 'route', 'feed_supplier'];
 
 const COMMON = { id: 'text', opId: 'text', type: 'text', date: 'date', createdAt: 'text', note: 'text?', replaces: 'text?', root: 'text?', seq: 'any?', prevHash: 'any?', hash: 'any?' };
 
 const SHAPES = {
   entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', farmPrice: 'zero?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
+  company: { name: 'text?', phone: 'any?', logo: 'any?' },
   sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', amount: 'zero' },
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
@@ -37,13 +38,17 @@ const SHAPES = {
   season: { name: 'text' },
   void: { voidOf: 'text' },
 };
-const NOT_EDITABLE = ['entity', 'settlement', 'settlement_confirm', 'commission_adjust', 'period_lock', 'season', 'void'];
-const NOT_VOIDABLE = ['entity', 'commission_adjust', 'period_lock', 'season', 'void'];
-const LOCK_FREE = ['entity', 'period_lock', 'season'];
+const NOT_EDITABLE = ['entity', 'company', 'settlement', 'settlement_confirm', 'commission_adjust', 'period_lock', 'season', 'void'];
+const NOT_VOIDABLE = ['entity', 'company', 'commission_adjust', 'period_lock', 'season', 'void'];
+const LOCK_FREE = ['entity', 'company', 'period_lock', 'season'];
 
 /* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
 export const rootOf = r => r.root || r.id;
-export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), openings: new Map(), confirms: new Map(), lockedUntil: '' });
+export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), openings: new Map(), confirms: new Map(), company: {}, lockedUntil: '' });
+
+const COMPANY = ['name', 'phone', 'logo'];
+const LOGO_MAX = 300000; // حروف، يعني حوالي ٢٢٠ كيلو. الشاشة تصغّر الصورة قبل ما تبعتها
+export const companyOf = x => Object.fromEntries(COMPANY.map(k => [k, x.company[k]?.value ?? '']));
 
 const openingKey = r => r.type === 'opening_cash' ? 'cash:' + r.entityId : r.type === 'opening_box' ? 'box:' + r.loc : null;
 
@@ -55,6 +60,9 @@ export function indexAdd(x, r) {
   if (r.type === 'entity') {
     const old = x.entities.get(r.entityId);
     if (!old || r.createdAt >= old.createdAt) x.entities.set(r.entityId, r);
+  } else if (r.type === 'company') {
+    // كل حقل بآخر قيمة ليه، فتغيير التليفون مايكررش اللوجو في السجل
+    for (const k of COMPANY) if (r[k] !== undefined && !(x.company[k]?.at > r.createdAt)) x.company[k] = { value: r[k], at: r.createdAt };
   } else if (r.type === 'period_lock') x.lockedUntil = r.until;
   else if (r.type === 'void') {
     const t = x.recs.get(r.voidOf);
@@ -150,6 +158,13 @@ const EXTRA = {
     if (r.isDefault !== undefined && r.kind !== 'farm' && r.kind !== 'route') fail('FIELD', 'الافتراضي للمزرعة ونوع المشوار بس');
     if (old && old.kind !== r.kind) fail('PARTY', 'نوع الجهة مايتغيّرش');
   },
+  company(x, r) {
+    if (COMPANY.every(k => r[k] === undefined)) fail('EMPTY', 'مافيش حاجة اتغيّرت');
+    if (r.phone !== undefined && typeof r.phone !== 'string') fail('FIELD', 'رقم التواصل غلط');
+    if (r.logo === undefined || r.logo === '') return;
+    if (typeof r.logo !== 'string' || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(r.logo)) fail('FIELD', 'اللوجو لازم صورة PNG أو JPG أو WebP');
+    if (r.logo.length > LOGO_MAX) fail('FIELD', 'اللوجو كبير');
+  },
   sale(x, r) { if (!r.amount && !r.boxes) fail('EMPTY', 'بيعة من غير سعر ومن غير بكش'); },
   discount(x, r) {
     if (r.kind !== 'discount' && r.kind !== 'bad_debt') fail('FIELD', 'خصم ولا دين معدوم؟');
@@ -178,6 +193,7 @@ const EXTRA = {
   opening_cash(x, r) {
     const { kind } = entity(x, r.entityId, null, 'entityId');
     if (kind === 'route') fail('PARTY', 'المشوار مالوش رصيد');
+    if (kind === 'feed_supplier') fail('PARTY', 'مورد العلف مالوش رصيد لسه');
     if (kind === 'client') fail('PARTY', 'العميل مالوش رصيد لوحده، الرصيد على مزرعته');
   },
   opening_box(x, r) { if (r.damaged && r.loc !== WH) fail('BOX', 'التالف في المخزن بس'); },

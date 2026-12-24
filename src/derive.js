@@ -1,5 +1,5 @@
 // كل الأرصدة من هنا. دالة نقية: نفس السجل = نفس الأرقام.
-import { buildIndex, rootOf, defaultFarmIn, settledNow, WH } from './rules.js';
+import { buildIndex, rootOf, defaultFarmIn, settledNow, companyOf, WH } from './rules.js';
 import { commissionOf, commissionTarget, farmCharge } from './money.js';
 
 /* أثر كل حركة على الفلوس: [الحساب، المبلغ].
@@ -39,7 +39,7 @@ function boxEffects(r) {
 
 export function derive(ledger, { asOf } = {}) {
   const idx = buildIndex(ledger);
-  let live = [...idx.current.values()].filter(r => r.type !== 'entity' && r.type !== 'season' && r.type !== 'period_lock'
+  let live = [...idx.current.values()].filter(r => r.type !== 'entity' && r.type !== 'company' && r.type !== 'season' && r.type !== 'period_lock'
     && !(r.settlementId && idx.dead.has(r.settlementId)));
   // تصحيح التصفية وتأكيدها مكانهم جنب التصفية نفسها، عشان كشف التصفيات اللي بعدها مايتغيّرش
   const ord = r => idx.order.get(rootOf(r)), host = r => r.settlementId ? idx.recs.get(r.settlementId) : r;
@@ -98,7 +98,7 @@ export function derive(ledger, { asOf } = {}) {
   const totals = { farm: 0, merchant: 0, driver: 0, factory: 0 };
   for (const [id, v] of cash) totals[idx.entities.get(id).kind] += v;
   const loss = boxes.get('#LOSS');
-  return { idx, live, cash, totals, boxes, lost: loss ? loss.intact + loss.damaged : 0, driverDamage, audits, cycles, settlements: [...settlements.values()] };
+  return { idx, company: companyOf(idx), live, cash, totals, boxes, lost: loss ? loss.intact + loss.damaged : 0, driverDamage, audits, cycles, settlements: [...settlements.values()] };
 }
 
 // اسم حركة البكش من طرفيها، زي farm_to_merchant (بكش فاضي من مزرعة لمبيع)
@@ -106,6 +106,11 @@ export function boxKind(state, { from, to }) {
   const side = id => id === WH ? 'warehouse' : id.startsWith('#') ? id.slice(1).toLowerCase() : state.idx.entities.get(id).kind;
   return `${side(from)}_to_${side(to)}`;
 }
+
+// قوايم الإعدادات: جهات نوع واحد بالترتيب الأبجدي
+export const listOf = (state, kind, { archived = false, clientId } = {}) => [...state.idx.entities.values()]
+  .filter(e => e.kind === kind && !e.deleted && (archived || !e.archived) && (!clientId || e.clientId === clientId))
+  .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
 
 export const defaultFarm = (state, clientId) => defaultFarmIn(state.idx, clientId);
 
