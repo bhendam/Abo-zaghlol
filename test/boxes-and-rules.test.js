@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { book, sale, settle, EGP } from './helpers.js';
 import { weekOf } from '../src/dates.js';
-import { derive, officeBetween } from '../src/derive.js';
+import { derive } from '../src/derive.js';
 import { appendChecked } from '../src/rules.js';
 
 test('مرتجع ٧٠ سليم و١٠ تالف: الجهة تنقص ٨٠ سليم والتالف في المخزن', () => {
@@ -26,10 +26,10 @@ test('التالف مايدخلش عهدة جهة، والسواق مالوش ع
   assert.throws(() => b.do('audit', { loc: 'm1', intact: 5, damaged: 1 }), /تالف/);
 });
 
-test('شراء وتدوير واستبدال أطراف خارجية، وثمن الشراء على المكتب', () => {
+test('شراء وتدوير واستبدال أطراف خارجية، وتمن الشراء بيان مابيحرّكش رصيد', () => {
   const b = book();
   b.do('box', { from: '#PURCHASE', to: 'WH', intact: 100, cost: EGP(3000) });
-  assert.equal(b.s.office.net, -EGP(3000));
+  assert.deepEqual(b.s.totals, { farm: 0, merchant: 0, driver: 0, factory: 0 });
   b.do('box', { from: 'WH', to: '#LOSS', intact: 2 });
   assert.equal(b.s.lost, 2);
   b.do('fixBoxes', { to: 'damaged', count: 8 });
@@ -64,11 +64,8 @@ test('أسبوع السواقين جمعة لخميس', () => {
   assert.deepEqual(weekOf('2026-12-25'), { from: '2026-12-25', to: '2026-12-31' });
 });
 
-test('دخل المكتب في فترة، والرصيد لحد يوم', () => {
+test('الرصيد لحد يوم', () => {
   const b = book();
-  b.do('expense', { on: 'office', amount: 100, note: 'أ', date: '2026-11-01' });
-  b.do('expense', { on: 'office', amount: 50, note: 'ب', date: '2026-12-01' });
-  assert.equal(officeBetween(b.s, '2026-12-01', '2026-12-31').net, -50);
   b.do('sale', sale({ date: '2026-12-19' }));
   assert.equal(derive(b.ledger, { asOf: '2026-12-18' }).cash.get('m1') || 0, 0);
 });
@@ -106,8 +103,7 @@ test('عشوائي: ٤٠ دفتر، الفلوس والبكش يقفلوا وا�
         ['ice', { date, factoryId: 'i1', farmId, qty: 1 + rnd(99), supplierPrice: 1 + rnd(9999), farmPrice: 1 + rnd(9999) }],
         ['trip', { date, driverId: 'd1', farmId, supplierFare: 1 + rnd(9999), farmFare: 1 + rnd(9999) }],
         ['trip', { date, driverId: 'd1', supplierFare: 1 + rnd(9999) }],
-        ['expense', { date, on: 'farm', farmId, amount, note: 'x' }],
-        ['expense', { date, on: 'office', amount, note: 'x' }],
+        ['expense', { date, farmId, amount, note: 'x' }],
         ['box', { date, from: merchantId, to: 'WH', intact: rnd(9), damaged: 1 + rnd(5) }],
         ['audit', { date, loc: merchantId, intact: rnd(50) }],
         ['settle', { date, farmId, num: 4, den: 96 }], ['settle', { date, farmId, num: 5, den: 70 }],
@@ -122,7 +118,10 @@ test('عشوائي: ٤٠ دفتر، الفلوس والبكش يقفلوا وا�
     const s = b.s, sum = k => s.live.filter(r => r.type === k).reduce((t, r) => t + r.amount, 0);
     const out = sum('farm_payment') + sum('expense') + sum('driver_payment') + sum('driver_advance') + sum('factory_payment');
     const T = s.totals;
-    assert.equal(T.merchant - T.farm - T.driver - T.factory - s.office.net, out - sum('collection'), `دفتر ${run}`);
+    // اللي بيفضل بين الأطراف = العمولة وفروق السعرين ناقص الخصومات. محسوب هنا من الحركات، مش من المحرك
+    const margin = s.live.reduce((t, r) => t + (r.type === 'ice' ? r.qty * (r.farmPrice - r.supplierPrice)
+      : r.type === 'trip' ? (r.farmFare || 0) - r.supplierFare : r.type === 'discount' ? -r.amount : 0), b.commission());
+    assert.equal(T.merchant - T.farm - T.driver - T.factory - margin, out - sum('collection'), `دفتر ${run}`);
     let boxes = 0;
     for (const v of s.boxes.values()) boxes += v.intact + v.damaged;
     assert.equal(boxes, 0, `بكش دفتر ${run}`);

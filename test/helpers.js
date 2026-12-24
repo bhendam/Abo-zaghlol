@@ -18,6 +18,7 @@ export function book(today = '2026-12-20') {
       return recs[0];
     },
     cash: id => b.s.cash.get(id) || 0,
+    commission: () => b.s.settlements.reduce((t, st) => t + st.commissionNow, 0),
     box: id => (b.s.boxes.get(id) || { intact: 0, damaged: 0 }),
   };
   b.do('setEntity', { entityId: 'f1', kind: 'farm', name: 'مزرعة ألف' });

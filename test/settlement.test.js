@@ -25,7 +25,7 @@ test('تعديل بيعة بعد التصفية: العمولة تتظبط بع�
   assert.equal(b.ledger.length, n + 2);
   assert.equal(b.ledger.at(-1).opId, b.ledger.at(-2).opId, 'التعديل وفرق العمولة عملية واحدة');
   assert.equal(b.cash('f1'), -EGP(9600));
-  assert.equal(b.s.office.commission, EGP(3750));
+  assert.equal(b.commission(), EGP(3750));
   assert.equal(b.s.cycles.get('f1').sales.length, 0, 'التصفية فضلت مقفولة');
 });
 
@@ -42,11 +42,11 @@ test('تعديلات ورا بعض وإلغاء: العمولة دايماً ع�
   };
   const x2 = go('edit', { id: x.id, amount: EGP(61000) });
   const x3 = go('edit', { id: x2.id, amount: EGP(75333) });
-  assert.equal(b.s.office.commission, commissionOf(EGP(115333), 4, 96));
+  assert.equal(b.commission(), commissionOf(EGP(115333), 4, 96));
   go('cancel', { id: y.id });
-  assert.equal(b.s.office.commission, commissionOf(EGP(75333), 4, 96));
+  assert.equal(b.commission(), commissionOf(EGP(75333), 4, 96));
   go('cancel', { id: x3.id });
-  assert.equal(b.s.office.commission, 0);
+  assert.equal(b.commission(), 0);
   assert.equal(b.cash('f1'), 0);
   assert.equal(b.cash('m1'), 0);
 });
@@ -56,7 +56,7 @@ test('عمولة متعدّلة باليد: الفرق اليدوي يفضل', (
   const x = b.do('sale', sale());
   b.do('settle', settle({ commission: EGP(4000), reason: 'اتفاق' }));
   b.do('edit', { id: x.id, amount: EGP(90000) }, { acceptCommissionDelta: -EGP(400) });
-  assert.equal(b.s.office.commission, EGP(3600));
+  assert.equal(b.commission(), EGP(3600));
 });
 
 test('ممنوع تصفية وفيه بيعة من غير سعر', () => {
@@ -68,7 +68,7 @@ test('ممنوع تصفية وفيه بيعة من غير سعر', () => {
   assert.throws(() => b.do('settle', settle()), e => e.code === 'DRAFTS' && e.ids[0] === d.id);
   b.do('edit', { id: d.id, amount: EGP(20000) });
   b.do('settle', settle());
-  assert.equal(b.s.office.commission, commissionOf(EGP(120000), 4, 96));
+  assert.equal(b.commission(), commissionOf(EGP(120000), 4, 96));
   assert.equal(b.box('m1').intact, 15);
 });
 
@@ -85,7 +85,7 @@ test('التصفية تغطّي لحد تاريخها، ومافيش تصفية 
   b.do('sale', sale({ date: '2026-12-10', amount: EGP(100000) }));
   b.do('sale', sale({ date: '2026-12-15', amount: EGP(50000) }));
   b.do('settle', settle({ date: '2026-12-12' }));
-  assert.equal(b.s.office.commission, EGP(4150));
+  assert.equal(b.commission(), EGP(4150));
   assert.equal(b.s.cycles.get('f1').total, EGP(50000));
   assert.throws(() => b.do('settle', settle({ date: '2026-12-12' })), /مافيش/);
 });
@@ -96,17 +96,17 @@ test('إلغاء التصفية بعد تعديل يرجّع الدورة ويل
   const st = b.do('settle', settle());
   b.do('edit', { id: x.id, amount: EGP(90000) }, { acceptCommissionDelta: -EGP(400) });
   b.do('cancel', { id: st.id });
-  assert.equal(b.s.office.commission, 0);
+  assert.equal(b.commission(), 0);
   assert.equal(b.cash('f1'), EGP(90000));
   assert.equal(b.s.cycles.get('f1').sales.length, 1);
   b.do('settle', settle());
-  assert.equal(b.s.office.commission, EGP(3750));
+  assert.equal(b.commission(), EGP(3750));
 });
 
 test('الصافي المتوقع قبل التصفية = الرصيد بعدها', () => {
   const b = book();
   b.do('sale', sale());
-  b.do('expense', { on: 'farm', farmId: 'f1', amount: EGP(1000), note: 'عمال' });
+  b.do('expense', { farmId: 'f1', amount: EGP(1000), note: 'عمال' });
   assert.equal(b.cash('f1'), EGP(99000));
   const e = expectedNet(b.s, 'f1', 4, 96);
   b.do('settle', settle());

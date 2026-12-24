@@ -147,3 +147,22 @@ test('رحلة نوعها اتحذف يتعدّل بيانها عادي', () => 
   b.do('edit', { id: t.id, note: 'بيان' });
   assert.throws(() => b.do('trip', { driverId: 'd1', routeId: 'r2', farmId: 'f1' }), /محذوف/);
 });
+
+test('مشوار من غير مزرعة: للسواق بس', () => {
+  const b = withTypes();
+  b.do('trip', { driverId: 'd1', routeId: 'r2' });
+  assert.equal(b.cash('d1'), EGP(1200));
+  assert.equal(b.s.totals.farm, 0);
+});
+
+test('عربية حمّلت من مزرعتين: تأكيد واحدة و«مافيش رحلة» للتانية، أو تقسيم الأسعار', () => {
+  const b = withTypes();
+  b.do('sale', load()); b.do('sale', load({ farmId: 'f2' }));
+  const t = b.do('confirmTrip', one);
+  const d = b.do('dismissTrip', { ...one, farmId: 'f2' });
+  assert.deepEqual([b.cash('d1'), b.cash('f1'), b.cash('f2')], [700, 99200, 100000].map(EGP));
+  assert.deepEqual([tripSuggestions(b.s).length, tripWarnings(b.s).length], [0, 0]);
+  b.do('cancel', { id: t.id }); b.do('cancel', { id: d.id });
+  for (const farmId of ['f1', 'f2']) b.do('confirmTrip', { ...one, farmId, supplierFare: EGP(350), farmFare: EGP(400) });
+  assert.deepEqual([b.cash('d1'), b.cash('f1'), b.cash('f2')], [700, 99600, 99600].map(EGP));
+});
