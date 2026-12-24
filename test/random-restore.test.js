@@ -55,7 +55,7 @@ function randomBook(seed, steps, done) {
 
 test('كل سجل مقبول بيرجع من نسخته بنفس الأرصدة', async () => {
   const done = {};
-  for (let k = 1; k <= 40; k++) {
+  for (let k = 1; k <= 80; k++) {
     const ledger = randomBook(k * 7919, 60, done);
     const back = await planImport([], exportBook(await chain('', ledger)));
     assert.deepEqual(seen(derive(back)), seen(derive(ledger)), `دفتر ${k}`);
