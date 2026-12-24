@@ -1,5 +1,5 @@
 // النسخة الاحتياطية في شاشات السمك: عرض وزراير. الشغل نفسه في الهيكل (shell)
-let bkI=()=>parent.HOST.backup(),bkN=()=>bkI().since,bkAuto=()=>{},
+let bkI=()=>parent.HOST.backup(),bkN=()=>parent.HOST.sample?0:bkI().since,bkAuto=()=>{},
 bkWhen=()=>{const a=bkI().at;if(!a)return'لا توجد';const d=new Date(a),x=mk(d);return`${x==today()?'اليوم':dm(x)} ${d.getHours()%12||12}:${p2(d.getMinutes())} ${d.getHours()<12?'ص':'م'}`},
 bkO=n=>nW(n,'عملية واحدة','عمليتين',n>2&&n<11?'عمليات':'عملية'),
 bkRow=()=>`<div class="wt2"><span class="tx"><b>${bkO(bkN())} لم تُنسخ</b><small>آخر نسخة: ${bkWhen()}</small></span>${B('bknow','','حفظ نسخة','p1')}</div>`,
