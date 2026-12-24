@@ -11,7 +11,7 @@ import { formal } from './words.js';
 import * as figures from './figures.js';
 import { shareFile, download, pickFile } from './files.js';
 
-const VERSION = '0.1.1', NAME = 'الشادر';
+const VERSION = '0.1.2', NAME = 'الشادر';
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
 const sample = q.has('sample'), DB = sample ? 'daftar2-sample' : 'daftar2', KEY = (sample ? 'shader-sample-' : 'shader-');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -160,6 +160,12 @@ const HOST = window.HOST = {
   ready(name, api) { const v = views[name]; v.api = api; theme(); v.ok(api); },
 };
 const refreshAll = (from) => { for (const [n, v] of Object.entries(views)) if (v.api && n !== from) { if (n === now) v.api.refresh(); else v.stale = true; } };
+
+/* البرنامج مفتوح واليوم اتغيّر: الشاشات تترسم على اليوم الجديد */
+let calDay = new Date().toDateString();
+const newDay = () => { const d = new Date().toDateString(); if (d === calDay || !book || book.busy) return; calDay = d; refreshAll(); };
+setInterval(newDay, 20e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
 
 /* ---- الفتح ---- */
 async function boot() {

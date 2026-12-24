@@ -31,14 +31,23 @@ const formNow=()=>{grab=[];keepF();const t=grab[0];grab=null;return t};
 const fresh=()=>{tx=null;take(H.book.ledger,H.book.state)};
 const tell=t=>{if(S.ed){S.ed.err=t;return}toast={t,u:0,x:0};clearTimeout(tm);tm=setTimeout(()=>{toast=null;draw()},9000)};
 const words=e=>{if(!e?.code){console.error(e);return'لم تُحفظ العملية. حاول مرة أخرى.'}return H.words(e)};
-const draw0=draw;draw=()=>{if(tx||busy){want=1;return}want=0;draw0()};
+// تاريخ الفورم: اللي مااتكتبش فيه حاجة على اليوم، أو على التاريخ اللي هو اختاره للتسجيل. واللي اتكتب فيه بيفضل بتاريخه.
+// التاريخ المختار بيفضل طول ما هو شغّال عليه، ولو رجع في يوم تاني بعد ساعتين يبدأ من اليوم
+let lastAt=Date.now(),wdOf='',wdDay='';
+const typed=d=>!!(d.tc||d.fx||d.note||d.lines?.length||d.xd?.length||Object.values(d.tr||{}).some(t=>t?.st));
+const redate=()=>{const T=today();if((S.wd||'')!=wdOf){wdOf=S.wd||'';wdDay=T}if(S.wd&&T!=wdDay&&Date.now()-lastAt>72e5)S.wd=wdOf='';
+ const to=S.wd||T,d=S.d;for(const f of Object.values(S.fm))if(f!=d&&!f.rep&&!typed(f))f.date=to;
+ if(d&&!d.rep&&d.date&&d.date!=to&&!typed(d)){d.date=to;d.sd=0;setDr(d)}};
+{const k0=key;key=q=>{redate();const d=S.d,t=d?.tc;k0(q);if(q=='next'&&d)d.tc=t}}
+{let sv=0;const b0=begin,s0=save;begin=(op,x={})=>{if(sv&&x.date&&x.inl)x={...x,date:S.wd||today()};b0(op,x);if(!sv&&x.date&&!x.rep&&S.d)S.d.fx=x.date!=(S.wd||today())};save=a=>{sv=1;try{return s0(a)}finally{sv=0}}}
+const draw0=draw;draw=()=>{if(tx||busy){want=1;return}want=0;redate();draw0()};
 // حفظ من بره ضغطة زرار: سطر في «إضافة عدة أسماء»، أو خانة في الإعدادات
 const flush=()=>{const t=tx;tx=null;if(!t?.recs.length)return Promise.resolve();lastOp=t.opId;return H.book.commit(t,{from:'screens'}).catch(e=>{fresh();tell(words(e));draw()})};
 const snap=()=>structuredClone({S,toast,undoL});
 const restore=s=>{({S,toast,undoL}=structuredClone(s));fresh()};
 // اللي الشاشة قالته قبل الحفظ عن التصفية، عشان مايتسألش عليه تاني
 const said=()=>{const d=S.d;try{return{cov:d?covW(d):'',add:d?.op=='settle'&&d.rep?Math.round(sFix(d).add*100):null}}catch{return{cov:'',add:null}}};
-APP.act=fn=>{if(busy)return;shown=said();run(fn,snap())};
+APP.act=fn=>{if(busy)return;redate();lastAt=Date.now();shown=said();run(fn,snap())};
 function run(fn,s,lt){acting=1;late=lt;tx=null;let er;try{fn()}catch(e){er=e}acting=0;late=undefined;if(!er)return finish(s);
  if(er.code=='NO_CYCLE'&&er.settled){const day=db.L.findLast(r=>r.type=='sale'&&r.f==er.farmId)?.date,st=H.book.state.settlements.find(x=>x.id==er.settled);restore(s);
   // في يوم التصفية نفسه الدورة خلصت، والشاشة قايلة «تفتح دورة جديدة»

@@ -161,6 +161,12 @@ const HOST = window.HOST = {
 };
 const refreshAll = (from) => { for (const [n, v] of Object.entries(views)) if (v.api && n !== from) { if (n === now) v.api.refresh(); else v.stale = true; } };
 
+/* البرنامج مفتوح واليوم اتغيّر: الشاشات تترسم على اليوم الجديد */
+let calDay = new Date().toDateString();
+const newDay = () => { const d = new Date().toDateString(); if (d === calDay || !book || book.busy) return; calDay = d; refreshAll(); };
+setInterval(newDay, 20e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
+
 /* ---- الفتح ---- */
 async function boot() {
   worker();
