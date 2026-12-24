@@ -49,7 +49,7 @@ export function alerts(state, { today, backup }) {
   const know = [], confirm = [];
   const old = (date, limit) => daysBetween(date, today) > limit;
 
-  if (backup?.due) know.push({ kind: 'backup', since: backup.since, at: backup.at });
+  if (backup && (backup.due || backup.since >= state.settings.backupWarn)) know.push({ kind: 'backup', since: backup.since, at: backup.at, due: backup.due });
   const merchants = listOf(state, 'merchant', { archived: true }), holders = [...merchants, ...listOf(state, 'farm', { archived: true })];
   for (const [id, a] of buyerAges(state, { today })) {
     if (a.balance < 0) know.push({ kind: 'negative_cash', id, amount: a.balance, drafts: a.drafts });

@@ -24,17 +24,23 @@ export async function planImport(local, text) {
   return fresh;
 }
 
-// العدّاد من مكان آخر حركة مؤكدة في السجل، مش طرح رقمين، فعمره ما يبقى بالسالب
-export function backupStatus(ledger, confirmed) {
-  const i = confirmed ? ledger.findIndex(r => r.id === confirmed.lastId) : -1;
-  return { done: i >= 0, since: ledger.length - 1 - i, at: i >= 0 ? confirmed.at : null, via: i >= 0 ? confirmed.via : null };
+// since: عدد العمليات (جديد أو تعديل أو إلغاء) بعد آخر حركة مؤكدة في السجل، مش طرح رقمين، فعمره ما يبقى بالسالب
+const at = (ledger, mark) => mark ? ledger.findIndex(r => r.id === mark.lastId) : -1;
+export function backupStatus(ledger, mark) {
+  const i = at(ledger, mark);
+  return { done: i >= 0, since: new Set(ledger.slice(i + 1).map(r => r.opId)).size, at: i >= 0 ? mark.at : null };
+}
+// رفعين مع بعض ووصل القديم آخر واحد: العلامة ماترجعش لورا
+export function newerMark(ledger, old, mark) {
+  if (at(ledger, mark) < 0) fail('FILE', 'النسخة دي مش من الدفتر ده');
+  return at(ledger, old) > at(ledger, mark) ? old : mark;
 }
 
-// النسخة التلقائية: كل ١٢ ساعة من آخر رفع مؤكد على Drive، لو فيه جديد. الشاشة تسأل وهي مفتوحة وفيه نت
+// النسخة التلقائية: كل auto عملية أو كل ١٢ ساعة من آخر رفع وصل Drive، اللي ييجي الأول. الشاشة تسأل وهي مفتوحة وفيه نت
 const EVERY = 12 * 3600 * 1000;
-export function backupDue(status, count, now) {
-  if (!count) return false;
-  if (status.via !== 'drive') return true;
+export function backupDue(status, now, auto) {
+  if (!status.since) return false;
+  if (!status.done || status.since >= auto) return true;
   const age = Date.parse(now) - Date.parse(status.at);
-  return status.since > 0 && !(age >= 0 && age < EVERY); // سالب = ساعة الموبايل رجعت، فمانستناش
+  return !(age >= 0 && age < EVERY); // سالب = ساعة الموبايل رجعت، فمانستناش
 }

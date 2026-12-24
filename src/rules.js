@@ -15,7 +15,7 @@ const SHAPES = {
   entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', farmPrice: 'zero?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
   company: { name: 'text?', phone: 'any?', logo: 'any?' },
   cycle_open: { farmId: 'farm' },
-  settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?' },
+  settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?' },
   sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', amount: 'zero', lateTo: 'text?' },
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
@@ -53,13 +53,13 @@ const LOCK_FREE = ['entity', 'company', 'settings', 'period_lock', 'season'];
 export const rootOf = r => r.root || r.id;
 export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), openings: new Map(), confirms: new Map(), company: {}, settings: {}, lockedUntil: '' });
 
-const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'], SETTINGS = [...DAYS, 'lateDays'];
+const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'], SETTINGS = [...DAYS, 'lateDays', 'backupWarn', 'backupAuto'];
 // كل حقل بآخر قيمة ليه، فتغيير التليفون مايكررش اللوجو في السجل
 function latest(into, keys, r) {
   for (const k of keys) if (r[k] !== undefined && !(into[k]?.at > r.createdAt)) into[k] = { value: r[k], at: r.createdAt };
 }
 // أيام الحساب: السواقين الخميس والتلج الجمعة، وتتغيّر من الإعدادات
-export const settingsOf = x => ({ driverDay: x.settings.driverDay?.value ?? 4, iceDay: x.settings.iceDay?.value ?? 5, lateDays: x.settings.lateDays?.value ?? 7 });
+export const settingsOf = x => ({ driverDay: x.settings.driverDay?.value ?? 4, iceDay: x.settings.iceDay?.value ?? 5, lateDays: x.settings.lateDays?.value ?? 7, backupWarn: x.settings.backupWarn?.value ?? 10, backupAuto: x.settings.backupAuto?.value ?? 20 });
 const LOGO_MAX = 300000; // حروف، يعني حوالي ٢٢٠ كيلو. الشاشة تصغّر الصورة قبل ما تبعتها
 export const companyOf = x => Object.fromEntries(COMPANY.map(k => [k, x.company[k]?.value ?? '']));
 
@@ -232,6 +232,8 @@ const EXTRA = {
     if (!SETTINGS.some(k => r[k] !== undefined)) fail('EMPTY', 'مافيش حاجة اتغيّرت');
     if (v.some(d => d > 6)) fail('FIELD', 'يوم الأسبوع غلط');
     if (r.lateDays > 365) fail('FIELD', 'عدد أيام التأخير لحد ٣٦٥');
+    const now = settingsOf(x);
+    if ((r.backupWarn ?? now.backupWarn) > (r.backupAuto ?? now.backupAuto)) fail('FIELD', 'تنبيه النسخة لازم ييجي قبل معاد النسخة نفسها');
   },
   expense(x, r) { needNote(r); },
   expense_cut(x, r) { needNote(r); },

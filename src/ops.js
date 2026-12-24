@@ -229,14 +229,13 @@ export function settle(state, raw, ctx, { acceptPending } = {}) {
   return [...fix, make('settlement', { num: g.num, den: g.den, commission: g.commission, ...input, cycleId: rootOf(cycle.open), sales: open.map(rootOf), total: g.total,
     costs: [...g.costs, ...fix].map(rootOf), costTotal: g.costTotal + fix.reduce((t, c) => t + farmCharge(c), 0), autoCommission: g.commission })];
 }
-/* المستخدم غيّر مجموع المصاريف: الفرق بيتسجّل بند باسمه وسببه، فالمجموع يفضل مساوي لبنوده.
+/* المستخدم غيّر مجموع المصاريف: الفرق بيتسجّل بند باسمه، فالمجموع يفضل مساوي لبنوده. من غير سبب اسمه «فرق مصاريف».
    زيادة = مصروف كان منسي · نقصان = تنازل للمزرعة على حساب الشركة */
 function costFix(g, wanted, fields, make) {
   if (wanted === undefined || wanted === g.costTotal) return [];
   if (!(wanted >= 0)) fail('FIELD', 'مجموع المصاريف مايبقاش سالب');
   const diff = wanted - g.costTotal;
-  if (!fields.note) fail('REASON', 'غيّرت مجموع المصاريف: اكتب السبب', { diff });
-  return [make(diff > 0 ? 'expense' : 'expense_cut', { ...fields, amount: Math.abs(diff) })];
+  return [make(diff > 0 ? 'expense' : 'expense_cut', { ...fields, note: fields.note?.trim() || 'فرق مصاريف', amount: Math.abs(diff) })];
 }
 
 // تعديل حركة متصفّية: نحسب الصافي القديم والجديد، ومانسجّلش غير لما المستخدم يوافق على نفس الفرق

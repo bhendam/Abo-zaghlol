@@ -3,7 +3,7 @@ import { fail } from './errors.js';
 import { derive } from './derive.js';
 import { appendChecked } from './rules.js';
 import { chain, verifyChain } from './chain.js';
-import { exportBook, planImport, backupStatus, backupDue } from './backup.js';
+import { exportBook, planImport, backupStatus, backupDue, newerMark } from './backup.js';
 import { preview } from './preview.js';
 import { alerts } from './alerts.js';
 import { buyerAges } from './buyers.js';
@@ -26,11 +26,12 @@ export async function openStore() {
   const db = await openDB();
   const bus = new BroadcastChannel(DB);
   const listeners = new Set();
-  let confirmed = null, forms = [], queue = Promise.resolve();
+  let marks = {}, forms = [], queue = Promise.resolve();
 
   const st = {
     ledger: [], state: null, health: null, canWrite: false,
-    get backup() { return backupStatus(st.ledger, confirmed); },
+    get backup() { return backupStatus(st.ledger, marks.drive); }, // اللي وصل Drive بس
+    get shared() { return backupStatus(st.ledger, marks.share); }, // آخر مشاركة يدوية
     // حركات اتكتب نصها ولسه ماتسجّلتش. على الجهاز بس: مش في السجل ولا الأرصدة ولا النسخة
     get forms() { return forms; },
     async saveForm({ id = crypto.randomUUID(), op, input }) {
@@ -40,7 +41,7 @@ export async function openStore() {
       return id;
     },
     dropForm: id => putForms(old => old.filter(f => f.id !== id)),
-    backupDue: () => backupDue(st.backup, st.ledger.length, new Date().toISOString()),
+    backupDue: () => backupDue(st.backup, new Date().toISOString(), st.state.settings.backupAuto),
     buyerAges: () => buyerAges(st.state, { today: today() }),
     alerts: () => alerts(st.state, { today: today(), backup: { due: st.backupDue(), since: st.backup.since, at: st.backup.at } }),
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
@@ -48,8 +49,8 @@ export async function openStore() {
 
     async reload() {
       const tx = db.transaction(['ledger', 'meta']);
-      const [ledger, mark, saved] = await Promise.all([req(tx.objectStore('ledger').getAll()), req(tx.objectStore('meta').get('backup')), req(tx.objectStore('meta').get('forms'))]);
-      st.ledger = ledger; confirmed = mark || null; forms = saved || []; st.state = derive(ledger);
+      const [ledger, mark, saved] = await Promise.all([req(tx.objectStore('ledger').getAll()), req(tx.objectStore('meta').get('backups')), req(tx.objectStore('meta').get('forms'))]);
+      st.ledger = ledger; marks = mark || {}; forms = saved || []; st.state = derive(ledger);
       listeners.forEach(f => f());
     },
     // عملية من ops.js بالاسم، زي run('sale', {...})
@@ -59,26 +60,24 @@ export async function openStore() {
     preview: (name, input, opts) => preview(st.ledger, ops[name](st.state, input, newCtx(), opts)),
     async importText(text) { return (await enqueue(() => planImport(st.ledger, text))).length; },
     async prepareBackup() { return { text: exportBook(st.ledger), token: { lastId: st.ledger.at(-1)?.id } }; },
-    async confirmBackup(token, via) {
-      mustWrite();
-      const mark = { ...token, via, at: new Date().toISOString() };
-      const tx = db.transaction('meta', 'readwrite'), done = finished(tx);
-      tx.objectStore('meta').put(mark, 'backup');
-      await done;
-      confirmed = mark; bus.postMessage('changed');
-    },
+    // بعد تأكيد الوصول بس. رفع فشل = ماتتندهش، فالعدّ يفضل زي ما هو
+    confirmBackup: (token, via) => putMeta('backups', () => {
+      if (via !== 'drive' && via !== 'share') fail('FIELD', 'نوع نسخة مش معروف');
+      return { ...marks, [via]: newerMark(st.ledger, marks[via], { ...token, at: new Date().toISOString() }) };
+    }, next => { marks = next; }),
   };
 
   const mustWrite = () => { if (!st.canWrite) fail('READONLY', 'البرنامج مفتوح في تبويب تاني، وده للقراءة بس'); };
 
   // العمليات واحدة ورا التانية، عشان ضغطتين سريعتين مايتداخلوش
-  function putForms(change) {
+  const putForms = change => putMeta('forms', () => change(forms), next => { forms = next; });
+  function putMeta(key, change, keep) {
     const job = queue.then(async () => {
       mustWrite();
-      const next = change(forms), tx = db.transaction('meta', 'readwrite'), done = finished(tx);
-      tx.objectStore('meta').put(next, 'forms');
+      const next = change(), tx = db.transaction('meta', 'readwrite'), done = finished(tx);
+      tx.objectStore('meta').put(next, key);
       await done;
-      forms = next;
+      keep(next);
       bus.postMessage('changed'); listeners.forEach(f => f());
     });
     queue = job.catch(() => {});
