@@ -89,3 +89,35 @@ test('عمولة اتغيّرت من غير سبب: الحفظ مايقفش وا
   assert.equal(run({ commission: EGP(4000) }).autoCommission, auto, 'الأصل محفوظ');
   assert.deepEqual([run().reason, run({ commission: auto }).reason, run({ commission: '' }).reason], [undefined, undefined, undefined]);
 });
+
+test('سبب العمولة بيتغيّر بعد الحفظ، والتصفية ورصيدها ماتتحركش ولا تطلب تأكيد', () => {
+  const b = book();
+  b.do('sale', sale());
+  const s = b.do('settle', settle({ commission: EGP(4000) })), now = () => b.s.settlements[0];
+  const was = now(), cash = b.cash('f1');
+  assert.equal(was.reason, 'تعديل عمولة');
+  b.do('edit', { id: s.id, reason: 'اتفاق' });
+  assert.deepEqual([now(), b.cash('f1')], [{ ...was, reason: 'اتفاق' }, cash]);
+  b.do('edit', { id: s.id, reason: 'عميل قديم' });
+  assert.equal(now().reason, 'عميل قديم', 'آخر سبب');
+  b.do('edit', { id: s.id, reason: '' });
+  assert.equal(now().reason, 'تعديل عمولة', 'فاضي = الافتراضي');
+  assert.equal(now().pending, null);
+  assert.throws(() => b.do('edit', { id: s.id, commission: EGP(1) }));
+  assert.throws(() => b.do('edit', { id: s.id, reason: 'س', commission: EGP(1) }), 'مايعدّيش تغيير تاني مع السبب');
+  b.do('cancel', { id: s.id });
+  assert.throws(() => b.do('edit', { id: s.id, reason: 'س' }));
+  assert.equal(b.s.live.some(r => r.type === 'settlement_reason'), false);
+});
+
+test('سبب لتصفية عمولتها ماتغيّرتش، أو تاريخها مقفول: مرفوض', () => {
+  const b = book();
+  b.do('sale', sale());
+  const s = b.do('settle', settle());
+  assert.throws(() => b.do('edit', { id: s.id, reason: 'س' }), /ماتغيّرتش/);
+  const c = book();
+  c.do('sale', sale());
+  const t = c.do('settle', settle({ commission: EGP(4000) }));
+  c.do('lockPeriod', { until: '2026-12-20' });
+  assert.throws(() => c.do('edit', { id: t.id, reason: 'س' }), e => e.code === 'LOCKED');
+});
