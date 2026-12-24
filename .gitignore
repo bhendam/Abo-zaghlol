@@ -4,4 +4,4 @@ node_modules/
 !package.json
 !package-lock.json
 !manifest.json
-!tests/fixtures/*.json
+!/test/fixtures/*.json

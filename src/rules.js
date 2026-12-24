@@ -426,7 +426,7 @@ export function checkIntegrity(ledger) {
     if (r.replaces) { const t = alive(r.replaces); if (t.type !== r.type || r.root !== rootOf(t)) bad(); } else if (r.root) bad();
     if (r.voidOf) alive(r.voidOf);
     for (const id of [r.settlementId, r.replaces ? undefined : r.lateTo]) if (id && alive(id).type !== 'settlement') bad();
-    for (const root of [r.cycleId, r.saleRoot, r.costRoot, r.fix, ...(r.sales || []), ...(r.costs || [])]) if (root && !x.current.has(root)) bad();
+    for (const root of [r.cycleId, r.saleRoot, r.costRoot, r.fix, ...(r.sales || []), ...(r.costs || [])]) if (root && !x.order.has(root)) bad(); // ممكن تكون اتلغت بعد التصفية
     if (r.items && !r.items.every(id => x.recs.has(id))) bad();
     if (r.clientId && !x.entities.has(r.clientId)) bad();
     indexAdd(x, r);
