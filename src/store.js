@@ -1,9 +1,10 @@
 // الحفظ في IndexedDB. إضافة بس، وكل عملية في transaction واحدة، وتبويب واحد يكتب.
-import { fail } from './errors.js';
+import { BookError, fail } from './errors.js';
 import { derive } from './derive.js';
 import { appendChecked } from './rules.js';
 import { chain, verifyChain } from './chain.js';
-import { exportBook, inspectImport, planImport, planReplace, backupStatus, backupDue, newerMark } from './backup.js';
+import { exportBook, pack, inspectImport, planImport, planReplace, backupStatus, backupDue, newerMark } from './backup.js';
+import { planRecover } from './recover.js';
 import { preview } from './preview.js';
 import { alerts } from './alerts.js';
 import { buyerAges } from './buyers.js';
@@ -12,12 +13,19 @@ import { plan } from './run.js';
 
 const DB = 'daftar2';
 const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-const finished = tx => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.onabort = () => no(tx.error || new Error('الحفظ اتلغى')); });
+const finished = tx => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.onabort = () => no(tx.error?.name === 'QuotaExceededError' ? new BookError('SPACE', 'مساحة الموبايل خلصت، ومافيش حاجة اتحفظت. فضّي مساحة وجرّب تاني') : tx.error || new Error('الحفظ اتلغى')); });
 
-function openDB() {
-  const r = indexedDB.open(DB, 1);
-  r.onupgradeneeded = () => { r.result.createObjectStore('ledger', { keyPath: 'seq' }); r.result.createObjectStore('meta'); };
-  return req(r);
+// خطوة لكل إصدار من القاعدة، بالترتيب. خطوة نزلت مابتتغيّرش، والجديد يتزاد في الآخر
+const UPGRADES = [
+  db => { db.createObjectStore('ledger', { keyPath: 'seq' }); db.createObjectStore('meta'); },
+];
+async function openDB() {
+  const r = indexedDB.open(DB, UPGRADES.length);
+  r.onupgradeneeded = e => UPGRADES.slice(e.oldVersion).forEach(step => step(r.result, r.transaction));
+  try { return await req(r); } catch (e) {
+    if (e.name === 'VersionError') fail('UPDATE', 'البيانات على إصدار أحدث من البرنامج ده. اقفله وافتحه تاني عشان يتحدّث');
+    throw e;
+  }
 }
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
 
@@ -32,10 +40,14 @@ export async function openStore() {
   const db = await openDB();
   const bus = new BroadcastChannel(DB);
   const listeners = new Set();
-  let marks = {}, forms = [], queue = Promise.resolve();
+  let marks = {}, forms = [], queue = Promise.resolve(), release, epoch = 0; // epoch: السجل اتبدّل كله، فأي فحص بدأ قبلها ملوش لازمة
 
   const st = {
-    ledger: [], state: null, health: null, canWrite: false,
+    ledger: [], state: null, canWrite: false,
+    health: null, // نتيجة فحص السلسلة. null = لسه بيتفحص
+    broken: false, // السجل مش مقروء أصلاً: الرجوع من نسخة بس
+    closed: false, // إصدار أحدث فتح القاعدة: لازم البرنامج يتفتح من جديد
+    checking: null, persisting: null, // وعود: الفحص خلص، والموبايل وافق مايمسحش البيانات (true أو false)
     get backup() { return backupStatus(st.ledger, marks.drive); }, // اللي وصل Drive بس
     get shared() { return backupStatus(st.ledger, marks.share); }, // آخر مشاركة يدوية
     // حركات اتكتب نصها ولسه ماتسجّلتش. على الجهاز بس: مش في السجل ولا الأرصدة ولا النسخة
@@ -47,16 +59,18 @@ export async function openStore() {
       return id;
     },
     dropForm: id => putForms(old => old.filter(f => f.id !== id)),
-    backupDue: () => backupDue(st.backup, new Date().toISOString(), st.state.settings.backupAuto),
+    // السجل التالف نسخته ليها علامتها، فترفع مرة كل معاد ومابتتحسبش نسخة سليمة
+    backupDue: () => backupDue(isDamaged() ? backupStatus(st.ledger, marks.damaged) : st.backup, new Date().toISOString(), st.state.settings.backupAuto),
     buyerAges: () => buyerAges(st.state, { today: today() }),
-    alerts: () => alerts(st.state, { today: today(), backup: { due: st.backupDue(), since: st.backup.since, at: st.backup.at } }),
+    alerts: () => alerts(st.state, { today: today(), damaged: isDamaged(), backup: { due: st.backupDue(), since: st.backup.since, at: st.backup.at } }),
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
     verify: () => verifyChain(st.ledger),
 
     async reload() {
       const tx = db.transaction(['ledger', 'meta']);
       const [ledger, mark, saved] = await Promise.all([req(tx.objectStore('ledger').getAll()), req(tx.objectStore('meta').get('backups')), req(tx.objectStore('meta').get('forms'))]);
-      st.ledger = ledger; marks = mark || {}; forms = saved || []; st.state = derive(ledger);
+      st.ledger = ledger; marks = mark || {}; forms = saved || [];
+      try { st.state = derive(ledger); st.broken = false; } catch { st.state = derive([]); st.broken = true; }
       listeners.forEach(f => f());
     },
     // آخر عملية وحركاتها، عشان الشاشة تعرض «تراجع عن كذا» وتبعت رقمها: run('undo', { opId })
@@ -67,6 +81,7 @@ export async function openStore() {
     run: (name, input, extra) => { const { steps, formId } = stepsOf(name, input, extra); return enqueue(() => plan(st.ledger, steps, newCtx(), st.state), formId); },
     // نفس run من غير حفظ: رصيد كل طرف قبل وبعد
     preview: (name, input, extra) => preview(st.ledger, plan(st.ledger, stepsOf(name, input, extra).steps, newCtx(), st.state)),
+    // الاستيراد بيقبل نص أو ملف مضغوط أو مش مضغوط
     inspectImport: text => inspectImport(st.ledger, text),
     async importText(text) { return (await enqueue(() => planImport(st.ledger, text))).length; },
     // النسخة مكان اللي على الموبايل. من غير accept (عدد الحركات اللي هتخرج) بترمي CONFIRM بالأعداد، عشان الشاشة تسأل
@@ -74,31 +89,42 @@ export async function openStore() {
       return inLine(async () => {
         const look = await inspectImport(st.ledger, text);
         if (accept !== look.leaving) fail('CONFIRM', 'أكّد إن النسخة هتبقى مكان اللي على الموبايل', look);
-        const rows = await chain('', await planReplace(text));
-        const tx = db.transaction(['ledger', 'meta'], 'readwrite', { durability: 'strict' }), done = finished(tx);
-        try {
-          const store = tx.objectStore('ledger'), meta = tx.objectStore('meta');
-          await checkTip(store);
-          if (st.ledger.length) meta.put([...(await req(meta.get('asides')) || []), { at: new Date().toISOString(), ledger: st.ledger }], 'asides');
-          store.clear();
-          rows.forEach((r, i) => store.add({ ...r, seq: i + 1 }));
-        } catch (e) { done.catch(() => {}); tx.abort(); throw e; }
-        await done;
-        await st.reload();
-        bus.postMessage('changed');
+        await swap(await planReplace(text));
+      });
+    },
+    // سجل تالف: list وlost وmissing من recover.js قبل أي كتابة. text نسخة سليمة، أو من غيرها
+    inspectRecover: text => planRecover(st.ledger, text),
+    // accept: كام عملية وحركة هتضيع. اللي ضاع بيتحفظ مع السجل القديم على جنب
+    async recover(text, { accept } = {}) {
+      return inLine(async () => {
+        const r = await planRecover(st.ledger, text);
+        if (accept !== r.lost.length + r.missing) fail('CONFIRM', 'أكّد إنك شفت اللي هيضيع ومحتاج يتكتب تاني', r);
+        await swap(r.list, { lost: r.lost, missing: r.missing });
+        return r.list.length;
       });
     },
     // السجلات اللي اتشالت باستبدال، وكل واحد بنص نسخته عشان يتشارك أو يرجع
-    async asides() { return (await req(db.transaction('meta').objectStore('meta').get('asides')) || []).map(a => ({ at: a.at, count: a.ledger.length, text: exportBook(a.ledger) })); },
-    async prepareBackup() { return { text: exportBook(st.ledger), token: { lastId: st.ledger.at(-1)?.id } }; },
+    async asides() { return (await req(db.transaction('meta').objectStore('meta').get('asides')) || []).map(({ at, ledger, lost = [], missing = 0 }) => ({ at, count: ledger.length, lost, missing, text: exportBook(ledger) })); },
+    // file مضغوط، وبيتفحص قبل ما يخرج. التالف باسم متعلّم وملف لوحده، ومابيشيلش نسخة سليمة
+    async prepareBackup() {
+      const ledger = st.ledger, damaged = !(await check()).ok, at = new Date().toISOString();
+      return { file: await pack(exportBook(ledger, { damaged: damaged || undefined })), name: `daftar2-${at.slice(0, 10)}-${at.slice(11, 19).replaceAll(':', '')}${damaged ? '-damaged' : ''}.json.gz`, damaged, token: { lastId: ledger.at(-1)?.id, damaged } };
+    },
     // بعد تأكيد الوصول بس. رفع فشل = ماتتندهش، فالعدّ يفضل زي ما هو
-    confirmBackup: (token, via) => putMeta('backups', () => {
+    confirmBackup: ({ damaged, ...token }, via) => putMeta('backups', () => {
       if (via !== 'drive' && via !== 'share') fail('FIELD', 'نوع نسخة مش معروف');
-      return { ...marks, [via]: newerMark(st.ledger, marks[via], { ...token, at: new Date().toISOString() }) };
+      const key = damaged ? 'damaged' : via;
+      return { ...marks, [key]: newerMark(st.ledger, marks[key], { ...token, at: new Date().toISOString() }) };
     }, next => { marks = next; }),
   };
 
-  const mustWrite = () => { if (!st.canWrite) fail('READONLY', 'البرنامج مفتوح في تبويب تاني، وده للقراءة بس'); };
+  const isDamaged = () => st.broken || st.health?.ok === false;
+  async function check() {
+    const mine = epoch, health = await st.verify();
+    if (mine === epoch) st.health = health;
+    return health;
+  }
+  const mustWrite = () => { if (st.closed) fail('UPDATE', 'فيه إصدار أحدث من البرنامج شغّال. اقفل ده وافتحه تاني'); if (!st.canWrite) fail('READONLY', 'البرنامج مفتوح في تبويب تاني، وده للقراءة بس'); };
 
   // العمليات واحدة ورا التانية، عشان ضغطتين سريعتين مايتداخلوش
   const putForms = change => putMeta('forms', () => change(forms), next => { forms = next; });
@@ -118,12 +144,30 @@ export async function openStore() {
   }
   function enqueue(build, formId) {
     return inLine(async () => {
+      if (st.broken) fail('DAMAGED', 'السجل تالف ومش مقروء. رجّع آخر نسخة سليمة الأول');
       const recs = await build();
       if (recs.length) await commit(recs, formId);
       return recs;
     });
   }
 
+  // السجل كله يتبدّل، والقديم على جنب، في transaction واحدة
+  async function swap(list, extra) {
+    const rows = await chain('', list);
+    const tx = db.transaction(['ledger', 'meta'], 'readwrite', { durability: 'strict' }), done = finished(tx);
+    try {
+      const store = tx.objectStore('ledger'), meta = tx.objectStore('meta');
+      await checkTip(store);
+      if (st.ledger.length) meta.put([...(await req(meta.get('asides')) || []), { at: new Date().toISOString(), ledger: st.ledger, ...extra }], 'asides');
+      store.clear();
+      rows.forEach((r, i) => store.add({ ...r, seq: i + 1 }));
+    } catch (e) { done.catch(() => {}); tx.abort(); throw e; }
+    await done;
+    epoch++;
+    await st.reload();
+    st.health = { ok: true, tip: rows.at(-1)?.hash || '' };
+    bus.postMessage('swapped'); listeners.forEach(f => f());
+  }
   // السجل المتخزّن لسه هو اللي في الذاكرة
   async function checkTip(store) {
     const cur = await req(store.openCursor(null, 'prev'));
@@ -154,11 +198,18 @@ export async function openStore() {
     listeners.forEach(f => f());
   }
 
-  bus.onmessage = () => { st.reload(); };
-  const never = new Promise(() => {}); // القفل يفضل معانا لحد ما التبويب يتقفل
+  bus.onmessage = async ({ data }) => {
+    if (data === 'swapped') { epoch++; st.health = null; }
+    await st.reload();
+    if (data === 'swapped') { await check(); listeners.forEach(f => f()); }
+  };
+  const never = new Promise(ok => { release = ok; }); // القفل يفضل معانا لحد ما التبويب يتقفل، أو إصدار أحدث يفتح
+  db.onversionchange = () => { db.close(); release(); st.closed = true; st.canWrite = false; listeners.forEach(f => f()); };
   st.canWrite = await new Promise(ok => navigator.locks.request(DB, { ifAvailable: true }, lock => { ok(!!lock); return lock ? never : undefined; }));
-  if (!st.canWrite) navigator.locks.request(DB, async () => { await st.reload(); st.canWrite = true; listeners.forEach(f => f()); return never; });
+  if (!st.canWrite) navigator.locks.request(DB, async () => { if (st.closed) return; await st.reload(); st.canWrite = true; listeners.forEach(f => f()); return never; });
   await st.reload();
-  st.health = await st.verify();
+  // الاتنين في الخلفية، عشان السجل الكبير مايعطّلش الفتح
+  st.checking = check().then(() => listeners.forEach(f => f()));
+  st.persisting = Promise.resolve(navigator.storage?.persist?.() ?? false).catch(() => false);
   return st;
 }

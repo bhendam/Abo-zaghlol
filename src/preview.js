@@ -12,13 +12,16 @@ export function preview(ledger, recs) {
     boxes.push({ loc, before, after });
   }
   for (const [id, after] of b.cash) if (after !== (a.cash.get(id) || 0)) cash.push({ id, before: a.cash.get(id) || 0, after });
-  return { boxes: boxes.sort(by('loc')), cash: cash.sort(by('id')), unsorted: { before: a.unsorted, after: b.unsorted }, similar: similar(a, recs.find(r => r.type === 'sale' || r.type === 'box') || recs[0]) };
+  return { boxes: boxes.sort(by('loc')), cash: cash.sort(by('id')), unsorted: { before: a.unsorted, after: b.unsorted }, similar: [...new Set(recs.flatMap(r => similar(a, r)))] };
 }
 const by = k => (x, y) => x[k] < y[k] ? -1 : 1;
 
 /* شكلها متسجّلة قبل كده: بيعة بنفس اليوم والمزرعة والمبيع ونفس العدد أو المبلغ،
-   أو بكش البيعة متسجّل لوحده كمان. تنبيه مش منع، لأن بيعتين زي بعض ممكنين */
+   أو بكش البيعة متسجّل لوحده كمان، أو تحصيل أو دفع بنفس النوع والجهة والمبلغ واليوم. تنبيه مش منع، لأن بيعتين زي بعض ممكنين */
+const PAID = { collection: 'merchantId', farm_payment: 'farmId', driver_advance: 'driverId', driver_payment: 'driverId', factory_payment: 'factoryId' };
 function similar(state, rec) {
+  const who = PAID[rec.type];
+  if (who) return state.live.filter(r => r.type === rec.type && r.id !== rec.replaces && ['date', 'amount', who].every(k => r[k] === rec[k])).map(r => r.id);
   const shape = r => r.type === 'sale' ? r : r.type === 'box' ? { date: r.date, farmId: r.from, merchantId: r.to, boxes: r.intact } : null;
   const n = shape(rec);
   if (!n) return [];

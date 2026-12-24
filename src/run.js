@@ -4,6 +4,14 @@ import * as ops from './ops.js';
 import { appendChecked } from './rules.js';
 import { derive } from './derive.js';
 
+// تاريخ بعد النهارده: سؤال مش منع، لأن الغلط ممكن يكون في ساعة الموبايل. التعديل اللي سايب التاريخ وتأكيد حاجة متسجّلة مابيسألوش
+const CONFIRMS = ['confirmTrip', 'dismissTrip', 'confirmDay'];
+function askFuture(op, input, opts, state, ctx) {
+  const date = input?.date;
+  if (!date || date <= ctx.today || opts?.acceptFuture || CONFIRMS.includes(op) || state.idx.recs.get(input.id)?.date === date) return;
+  fail('FUTURE', 'التاريخ ده لسه ماجاش. متأكد؟', { date, today: ctx.today });
+}
+
 /* steps: [{ op, input, opts }]. بترجّع حركات برقم عملية واحد، أو ترمي أول غلطة ومعاها step رقم السطر من صفر */
 export function plan(ledger, steps, ctx, state = derive(ledger)) {
   if (!steps.length) fail('EMPTY', 'مافيش حاجة تتحفظ');
@@ -14,6 +22,7 @@ export function plan(ledger, steps, ctx, state = derive(ledger)) {
       if (!Object.hasOwn(ops, op)) fail('FIELD', 'عملية مش معروفة');
       if (op === 'undo' && steps.length > 1) fail('FIELD', 'التراجع بيتحفظ لوحده');
       if (step) state = derive(l);
+      askFuture(op, input, opts, state, ctx);
       const recs = ops[op](state, input, ctx, opts).map(r => ({ ...r, opId }));
       l = appendChecked(l, recs);
       out.push(...recs);

@@ -7,7 +7,7 @@ const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
 export const strip = r => Object.fromEntries(Object.entries(r).filter(([k]) => !SKIP.has(k)));
 export const bodyOf = r => canon(strip(r));
 
-async function hashOf(prev, r) {
+export async function hashOf(prev, r) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(prev + bodyOf(r)));
   return Array.from(new Uint8Array(buf), b => b.toString(16).padStart(2, '0')).join('');
 }

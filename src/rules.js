@@ -392,6 +392,7 @@ export function checkNext(x, r) {
     if (t.type !== r.type || r.root !== rootOf(t)) fail('TARGET', 'التعديل مش من نوع الأصل');
     if (r.type === 'sale' && x.covered.has(r.root)) {
       if (!r.amount) fail('SETTLE', 'البيعة متصفّية، ماينفعش تبقى من غير سعر');
+      if (!inCycleOf(x, x.recs.get(x.covered.get(r.root)), r.date)) fail('SETTLE', 'البيعة متصفّية، فتاريخها لازم يفضل جوه مدة دورتها');
       if (r.farmId !== t.farmId) fail('SETTLE', 'البيعة متصفّية: عشان تغيّر المزرعة الغيها وسجّلها من جديد');
     }
     if (r.type !== 'sale' && x.covered.has(r.root) && (r.farmId !== t.farmId)) fail('SETTLE', 'المصروف متصفّي: عشان تغيّر المزرعة الغيه وسجّله من جديد');

@@ -5,13 +5,24 @@ import { checkIntegrity } from './rules.js';
 import { derive } from './derive.js';
 
 const APP = 'daftar2', FORMAT = 1; // يزيد لما شكل الحركات يتغيّر
-export const exportBook = ledger => JSON.stringify({ app: APP, format: FORMAT, count: ledger.length, tip: ledger.at(-1)?.hash || '', ledger });
+// damaged: السلسلة مكسورة. الملف بيترفع لوحده عشان مافيش حاجة تضيع، ومابيرجعش مكان سليم
+export const exportBook = (ledger, { damaged } = {}) => JSON.stringify({ app: APP, format: FORMAT, damaged, count: ledger.length, tip: ledger.at(-1)?.hash || '', ledger });
 
-async function read(text) {
+const through = (data, stream) => new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer();
+export const pack = async text => new Uint8Array(await through(text, new CompressionStream('gzip')));
+// نص، أو ملف مضغوط أو مش مضغوط زي ما الموبايل فتحه
+async function unpack(file) {
+  if (typeof file === 'string') return file;
+  const bytes = new Uint8Array(await new Response(file).arrayBuffer());
+  return new TextDecoder().decode(bytes[0] === 0x1f && bytes[1] === 0x8b ? await through(bytes, new DecompressionStream('gzip')) : bytes);
+}
+
+export async function readBook(file) {
   let f;
-  try { f = JSON.parse(text); } catch { fail('FILE', 'الملف مش نسخة سليمة'); }
+  try { f = JSON.parse(await unpack(file)); } catch { fail('FILE', 'الملف مش نسخة سليمة'); }
   if (f?.app !== APP || !Array.isArray(f.ledger) || f.count !== f.ledger.length) fail('FILE', 'الملف مش نسخة من دفتر السماكة ٢');
   if (f.format !== FORMAT) fail('UPDATE', 'النسخة دي من إصدار أحدث. حدّث البرنامج الأول');
+  if (f.damaged) fail('CHAIN', 'النسخة دي متاخدة من سجل تالف. اختار نسخة سليمة');
   const v = await verifyChain(f.ledger);
   if (!v.ok || (v.tip || '') !== f.tip) fail('CHAIN', 'السلسلة مكسورة: الملف اتلعب فيه أو ناقص');
   const list = f.ledger.map(strip);
@@ -29,17 +40,17 @@ function compare(local, file) {
   const mode = same === file.length ? 'nothing' : same === local.length ? 'merge' : 'replace';
   return { mode, same, leaving: local.length - same, mine: side(local), file: side(file) };
 }
-export const inspectImport = async (local, text) => compare(local, await read(text));
+export const inspectImport = async (local, file) => compare(local, await readBook(file));
 
 // الحركات اللي تتزاد على الموبايل. دفترين اتفرّعوا مايتدمجوش، لأن التحصيل اللي اتكتب في الاتنين هيتحسب مرتين
 export async function planImport(local, text) {
-  const file = await read(text), c = compare(local, file);
+  const file = await readBook(text), c = compare(local, file);
   if (c.mode === 'nothing') fail('NOTHING', 'مافيش جديد في الملف ده', c);
   if (c.mode === 'replace') fail('DIVERGED', 'الملف مش تكملة للي على الموبايل، فماينفعش يتدمج', c);
   return file.slice(local.length);
 }
 // الملف كله مكان اللي على الموبايل. store.js بيحفظ القديم على جنب الأول
-export const planReplace = read;
+export const planReplace = readBook;
 
 // since: عدد العمليات (جديد أو تعديل أو إلغاء) بعد آخر حركة مؤكدة في السجل، مش طرح رقمين، فعمره ما يبقى بالسالب
 const at = (ledger, mark) => mark ? ledger.findIndex(r => r.id === mark.lastId) : -1;

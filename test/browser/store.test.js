@@ -264,6 +264,8 @@ test('سجل مش مقروء أصلاً: البرنامج بيفتح ويقول�
     return [...bad, st.broken, st.state.cash.get('m1')];
   }, good);
   assert.deepEqual(r, [true, false, 'DAMAGED', 'damaged', false, 100000]);
+  const z = await open(c);
+  assert.equal(await z.evaluate(() => st.health.ok), true);
   await c.close();
 });
 
@@ -298,17 +300,38 @@ test('نسخة أحدث من البرنامج بتفتح: القديمة بتس�
   await c.close();
 });
 
-test('المساحة خلصت: رسالة مفهومة، ومافيش حاجة نصها اتكتب، وطلب التثبيت معروف رده', async () => {
+test('المساحة خلصت: رسالة مفهومة، ومافيش حاجة نصها اتكتب، والحركة الصغيرة بعدها بتتحفظ', async () => {
+  const c = await browser.newContext(), blank = await c.newPage(); await blank.goto(url);
+  // المتصفح بيفتكر المساحة الفاضية بعد أول فتح، فالحد بيتحط قبله
+  await (await c.newCDPSession(blank)).send('Storage.overrideQuotaForOrigin', { origin: url.slice(0, -1), quotaSize: 200000 });
+  const p = await open(c), logo = 'data:image/png;base64,' + 'A'.repeat(290000);
+  assert.equal(await p.evaluate(async () => typeof await st.persisting), 'boolean', 'طلب التثبيت معروف رده');
+  await seed(p);
+  const r = await p.evaluate(l => st.run('setCompany', { logo: l }).then(() => 'اتقبل', e => [e.code, e.message, st.ledger.length]), logo);
+  assert.deepEqual([r[0], /مساحة/.test(r[1]), r[2]], ['SPACE', true, 5]);
+  await p.evaluate(() => st.run('collect', { merchantId: 'm1', amount: 1000 }));
+  await p.evaluate(() => st.reload());
+  assert.deepEqual([await bal(p), await p.evaluate(async () => (await st.verify()).ok)], [99000, true]);
+  await c.close();
+});
+
+test('فحص بدأ قبل الرجوع وخلص بعده مايرجّعش علامة التالف، والتبويب التاني بيتفحص من جديد', async () => {
   const c = await browser.newContext(); const p = await open(c);
   await seed(p);
-  assert.equal(await p.evaluate(async () => typeof await st.persisting), 'boolean');
-  const cdp = await c.newCDPSession(p);
-  await cdp.send('Storage.overrideQuotaForOrigin', { origin: url.slice(0, -1), quotaSize: 1 });
-  const logo = 'data:image/png;base64,' + 'A'.repeat(200000);
-  const r = await p.evaluate(l => st.run('setCompany', { logo: l }).then(() => 'اتقبل', e => [e.code, e.message, st.ledger.length]), logo);
-  assert.equal(r[0], 'SPACE'); assert.match(r[1], /مساحة/); assert.equal(r[2], 5);
-  await cdp.send('Storage.overrideQuotaForOrigin', { origin: url.slice(0, -1) });
-  await p.evaluate(() => st.run('collect', { merchantId: 'm1', amount: 1000 }));
-  assert.equal(await bal(p), 99000);
+  const good = await p.evaluate(async () => fileText(await st.prepareBackup()));
+  await spoil(p, 5, { amount: 7 }); await p.close();
+  const q = await open(c), z = await open(c);
+  assert.equal(await z.evaluate(() => st.health.ok), false);
+  const ok = await q.evaluate(async t => {
+    const real = st.verify; let go; const gate = new Promise(r => { go = r; });
+    st.verify = async () => { const h = await real(); await gate; return h; };
+    const slow = st.prepareBackup();
+    await new Promise(r => setTimeout(r, 200));
+    await st.recover(t, { accept: 0 });
+    go(); await slow;
+    return st.health.ok;
+  }, good);
+  assert.equal(ok, true);
+  await z.waitForFunction(() => st.health?.ok === true && st.state.cash.get('m1') === 100000);
   await c.close();
 });

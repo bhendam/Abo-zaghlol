@@ -297,8 +297,8 @@ export function edit(state, { id, ...patch }, ctx, { acceptNetDelta, openCycle }
   // تلج اتأكد، أو مصروف مفتوح اتنقل ليوم أو مزرعة أو سواق تطليعته متصفّية
   const moved = farmCharge(old) === undefined || ['date', 'farmId', 'driverId'].some(k => rec[k] !== old[k]);
   if (moved && !state.idx.covered.has(rootOf(old))) return lateFix(state, [rec], ctx, { acceptNetDelta });
-  // السعر الفاضي والمزرعة الجديدة بيترفضوا في rules.js، فمانسألش عن عمولة تعديل مرفوض
-  const willRefuse = rec.farmId !== old.farmId || (old.type === 'sale' && !rec.amount);
+  // السعر الفاضي والمزرعة الجديدة والتاريخ اللي بره الدورة بيترفضوا في rules.js، فمانسألش عن عمولة تعديل مرفوض
+  const willRefuse = rec.farmId !== old.farmId || (old.type === 'sale' && (!rec.amount || !inCycleOf(state.idx, state.idx.recs.get(state.idx.covered.get(rootOf(old))), rec.date)));
   return [rec, ...(willRefuse ? [] : settledFix(state, old, rec, make, acceptNetDelta))];
 }
 

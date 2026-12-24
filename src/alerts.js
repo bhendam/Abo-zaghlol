@@ -45,10 +45,11 @@ export const drafts = (state, { farmId, merchantId } = {}) =>
 const IDLE_DAYS = 14, CYCLE_DAYS = 21; // حدود القديم: بكش راكد أسبوعين، ودورة ٣ أسابيع
 /* تلات قوايم منفصلة، كل واحدة بعددها وتفاصيلها، ومافيش فيهم حاجة بتمنع حفظ:
    know للعلم: سالب ومتأخر ونسخة · confirm محتاج من المستخدم فعل · drafts فواتير من غير سعر */
-export function alerts(state, { today, backup }) {
+export function alerts(state, { today, backup, damaged }) {
   const know = [], confirm = [];
   const old = (date, limit) => daysBetween(date, today) > limit;
 
+  if (damaged) know.push({ kind: 'damaged' }); // السلسلة مكسورة. التسجيل ماشي، والرجوع من نسخة سليمة
   if (backup && (backup.due || backup.since >= state.settings.backupWarn)) know.push({ kind: 'backup', since: backup.since, at: backup.at, due: backup.due });
   const merchants = listOf(state, 'merchant', { archived: true }), holders = [...merchants, ...listOf(state, 'farm', { archived: true })];
   for (const [id, a] of buyerAges(state, { today })) {
