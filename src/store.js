@@ -1,0 +1,100 @@
+// الحفظ في IndexedDB. إضافة بس، وكل عملية في transaction واحدة، وتبويب واحد يكتب.
+import { fail } from './errors.js';
+import { derive } from './derive.js';
+import { appendChecked } from './rules.js';
+import { chain, verifyChain } from './chain.js';
+import { exportBook, planImport, backupStatus } from './backup.js';
+import * as ops from './ops.js';
+
+const DB = 'daftar2';
+const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const finished = tx => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.onabort = () => no(tx.error || new Error('الحفظ اتلغى')); });
+
+function openDB() {
+  const r = indexedDB.open(DB, 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore('ledger', { keyPath: 'seq' }); r.result.createObjectStore('meta'); };
+  return req(r);
+}
+const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+
+export async function openStore() {
+  const db = await openDB();
+  const bus = new BroadcastChannel(DB);
+  const listeners = new Set();
+  let confirmed = null, queue = Promise.resolve();
+
+  const st = {
+    ledger: [], state: null, health: null, canWrite: false,
+    get backup() { return backupStatus(st.ledger, confirmed); },
+    onChange(f) { listeners.add(f); return () => listeners.delete(f); },
+    verify: () => verifyChain(st.ledger),
+
+    async reload() {
+      const tx = db.transaction(['ledger', 'meta']);
+      const [ledger, mark] = await Promise.all([req(tx.objectStore('ledger').getAll()), req(tx.objectStore('meta').get('backup'))]);
+      st.ledger = ledger; confirmed = mark || null; st.state = derive(ledger);
+      listeners.forEach(f => f());
+    },
+    // عملية من ops.js بالاسم، زي run('sale', {...})
+    run: (name, input, opts) => enqueue(() => {
+      const ctx = { today: today(), now: new Date().toISOString(), newId: () => crypto.randomUUID() };
+      return ops[name](st.state, input, ctx, opts);
+    }),
+    async importText(text) { return (await enqueue(() => planImport(st.ledger, text))).length; },
+    async prepareBackup() { return { text: exportBook(st.ledger), token: { lastId: st.ledger.at(-1)?.id } }; },
+    async confirmBackup(token, via) {
+      mustWrite();
+      const mark = { ...token, via, at: new Date().toISOString() };
+      const tx = db.transaction('meta', 'readwrite'), done = finished(tx);
+      tx.objectStore('meta').put(mark, 'backup');
+      await done;
+      confirmed = mark; bus.postMessage('changed');
+    },
+  };
+
+  const mustWrite = () => { if (!st.canWrite) fail('READONLY', 'البرنامج مفتوح في تبويب تاني، وده للقراءة بس'); };
+
+  // العمليات واحدة ورا التانية، عشان ضغطتين سريعتين مايتداخلوش
+  function enqueue(build) {
+    const job = queue.then(async () => {
+      mustWrite();
+      const recs = await build();
+      if (recs.length) await commit(recs);
+      return recs;
+    });
+    queue = job.catch(() => {});
+    return job;
+  }
+
+  async function commit(recs) {
+    appendChecked(st.ledger, recs);
+    const last = st.ledger.at(-1), tip = last?.hash || '';
+    let seq = last?.seq || 0;
+    const rows = (await chain(tip, recs)).map(r => ({ ...r, seq: ++seq }));
+    const tx = db.transaction('ledger', 'readwrite', { durability: 'strict' }), done = finished(tx);
+    try {
+      const store = tx.objectStore('ledger');
+      const cur = await req(store.openCursor(null, 'prev'));
+      if ((cur?.value.hash || '') !== tip) fail('STALE', 'السجل اتغيّر من مكان تاني. جرّب تاني');
+      rows.forEach(r => store.add(r));
+    } catch (e) {
+      done.catch(() => {});
+      tx.abort();
+      if (e.code === 'STALE') await st.reload();
+      throw e;
+    }
+    await done;
+    st.ledger = [...st.ledger, ...rows];
+    st.state = derive(st.ledger);
+    bus.postMessage('changed');
+    listeners.forEach(f => f());
+  }
+
+  bus.onmessage = () => { st.reload(); };
+  const never = new Promise(() => {}); // القفل يفضل معانا لحد ما التبويب يتقفل
+  st.canWrite = await new Promise(ok => navigator.locks.request(DB, { ifAvailable: true }, lock => { ok(!!lock); return lock ? never : undefined; }));
+  if (!st.canWrite) navigator.locks.request(DB, async () => { await st.reload(); st.canWrite = true; listeners.forEach(f => f()); return never; });
+  await st.reload();
+  st.health = await st.verify();
+  return st;
+}

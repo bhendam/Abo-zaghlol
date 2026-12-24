@@ -1,0 +1,212 @@
+// شكل كل حركة وقواعد قبولها. أي حركة، من نموذج أو من استيراد، بتعدّي من هنا.
+import { fail } from './errors.js';
+import { isDate } from './dates.js';
+import { commissionOf } from './money.js';
+
+export const WH = 'WH';
+const EXT_FROM = ['#PURCHASE', '#REPLACE', '#EXT'];
+const EXT_TO = ['#RECYCLE', '#REPLACE', '#LOSS', '#EXT'];
+const WAREHOUSE_ONLY = ['#PURCHASE', '#RECYCLE', '#REPLACE'];
+const KINDS = ['farm', 'merchant', 'driver', 'factory', 'route'];
+
+const COMMON = { id: 'text', opId: 'text', type: 'text', date: 'date', createdAt: 'text', note: 'text?', replaces: 'text?', root: 'text?', seq: 'any?', prevHash: 'any?', hash: 'any?' };
+
+const SHAPES = {
+  entity: { entityId: 'text', kind: 'text', name: 'text', place: 'text?', phone: 'text?', price: 'pos?', fare: 'pos?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
+  sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', amount: 'zero' },
+  collection: { merchantId: 'merchant', amount: 'pos' },
+  discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
+  farm_payment: { farmId: 'farm', amount: 'pos' },
+  driver_advance: { driverId: 'driver', amount: 'pos' },
+  driver_payment: { driverId: 'driver', amount: 'pos' },
+  factory_payment: { factoryId: 'factory', amount: 'pos' },
+  ice: { factoryId: 'factory', farmId: 'farm', qty: 'pos', supplierPrice: 'pos', farmPrice: 'zero' },
+  trip: { driverId: 'driver', routeId: 'route?', farmId: 'farm?', supplierFare: 'pos', farmFare: 'zero?' },
+  expense: { on: 'text', farmId: 'farm?', amount: 'pos' },
+  box: { from: 'text', to: 'text', intact: 'zero', damaged: 'zero', driverId: 'driver?', negligence: 'bool?', cost: 'pos?' },
+  box_fix: { to: 'text', count: 'pos' },
+  audit: { loc: 'loc', intact: 'zero', damaged: 'zero?' },
+  driver_damage_clear: { driverId: 'driver', count: 'pos' },
+  opening_cash: { entityId: 'any', amount: 'int' },
+  opening_box: { loc: 'loc', intact: 'int', damaged: 'int?' },
+  settlement: { farmId: 'farm', num: 'ratio', den: 'ratio', sales: 'list', total: 'pos', autoCommission: 'zero', commission: 'zero', reason: 'text?' },
+  commission_adjust: { settlementId: 'text', farmId: 'farm', saleRoot: 'text', amount: 'int' },
+  period_lock: { until: 'any' },
+  season: { name: 'text' },
+  void: { voidOf: 'text' },
+};
+const NOT_EDITABLE = ['entity', 'settlement', 'commission_adjust', 'period_lock', 'season', 'void'];
+const NOT_VOIDABLE = ['entity', 'commission_adjust', 'period_lock', 'season', 'void'];
+const LOCK_FREE = ['entity', 'period_lock', 'season'];
+
+/* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
+export const rootOf = r => r.root || r.id;
+export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), openings: new Map(), lockedUntil: '' });
+
+const openingKey = r => r.type === 'opening_cash' ? 'cash:' + r.entityId : r.type === 'opening_box' ? 'box:' + r.loc : null;
+
+export function indexAdd(x, r) {
+  x.recs.set(r.id, r);
+  const root = rootOf(r);
+  // التعديل ياخد ترتيب الأصل، عشان تعديل بيان ماينقلش الحركة بعد جرد نفس اليوم
+  if (!x.order.has(root)) x.order.set(root, x.order.size);
+  if (r.type === 'entity') {
+    const old = x.entities.get(r.entityId);
+    if (!old || r.createdAt >= old.createdAt) x.entities.set(r.entityId, r);
+  } else if (r.type === 'period_lock') x.lockedUntil = r.until;
+  else if (r.type === 'void') {
+    const t = x.recs.get(r.voidOf);
+    x.dead.add(r.voidOf);
+    if (t) {
+      x.current.delete(rootOf(t));
+      if (openingKey(t)) x.openings.delete(openingKey(t));
+      if (t.type === 'settlement') t.sales.forEach(s => x.covered.delete(s));
+    }
+    return x;
+  }
+  if (r.replaces) {
+    const t = x.recs.get(r.replaces);
+    x.dead.add(r.replaces);
+    if (t && openingKey(t)) x.openings.delete(openingKey(t));
+  }
+  x.current.set(root, r);
+  if (openingKey(r)) x.openings.set(openingKey(r), r.id);
+  if (r.type === 'settlement') r.sales.forEach(s => x.covered.set(s, r.id));
+  return x;
+}
+export const buildIndex = ledger => ledger.reduce(indexAdd, newIndex());
+
+/* ---- القبول ---- */
+const isInt = v => Number.isSafeInteger(v);
+const CHECK = {
+  any: () => true,
+  text: v => (typeof v === 'string' && v.trim() !== '') || 'نص فاضي',
+  bool: v => typeof v === 'boolean' || 'لازم نعم أو لأ',
+  date: v => isDate(v) || 'تاريخ غلط',
+  int: v => isInt(v) || 'لازم عدد صحيح بالقرش أو بالصندوق',
+  zero: v => (isInt(v) && v >= 0) || 'لازم عدد صحيح بالقرش أو بالصندوق، ومش سالب',
+  pos: v => (isInt(v) && v > 0) || 'لازم عدد صحيح بالقرش أو بالصندوق، وأكبر من صفر',
+  ratio: v => (typeof v === 'number' && v > 0 && Number.isFinite(v) && Math.abs(Math.round(v * 100) - v * 100) < 1e-6) || 'نسبة غلط',
+  list: v => (Array.isArray(v) && v.length > 0 && new Set(v).size === v.length) || 'قائمة فاضية أو متكررة',
+};
+
+function entity(x, id, kind, key) {
+  const e = x.entities.get(id);
+  if (!e || (kind && e.kind !== kind)) fail('PARTY', `${key}: جهة مش موجودة`);
+  if (e.deleted) fail('PARTY', `${e.name}: جهة محذوفة`);
+  return e;
+}
+function location(x, id, key) {
+  if (id === WH) return;
+  const e = entity(x, id, null, key);
+  if (e.kind !== 'farm' && e.kind !== 'merchant') fail('BOX', `${e.name}: مالوش عهدة بكش`);
+}
+
+function checkShape(x, r) {
+  const shape = SHAPES[r.type] || fail('TYPE', `نوع حركة مش معروف: ${r.type}`);
+  for (const k of Object.keys(r)) if (!(k in shape) && !(k in COMMON)) fail('FIELD', `حقل مش معروف: ${k}`);
+  for (const [k, spec] of [...Object.entries(COMMON), ...Object.entries(shape)]) {
+    const kind = spec.replace('?', '');
+    if (r[k] === undefined) { if (kind === spec && kind !== 'any') fail('FIELD', `ناقص: ${k}`); continue; }
+    if (KINDS.includes(kind)) entity(x, r[k], kind, k);
+    else if (kind === 'loc') location(x, r[k], k);
+    else { const ok = CHECK[kind](r[k]); if (ok !== true) fail('FIELD', `${k}: ${ok}`); }
+  }
+}
+
+const needNote = r => { if (!r.note || !r.note.trim()) fail('NOTE', 'لازم بيان'); };
+
+const EXTRA = {
+  entity(x, r) {
+    if (!KINDS.includes(r.kind)) fail('PARTY', 'نوع جهة مش معروف');
+    if (r.entityId === WH || r.entityId.startsWith('#')) fail('PARTY', 'رقم جهة محجوز');
+    const old = x.entities.get(r.entityId);
+    if (old && old.kind !== r.kind) fail('PARTY', 'نوع الجهة مايتغيّرش');
+  },
+  sale(x, r) { if (!r.amount && !r.boxes) fail('EMPTY', 'بيعة من غير سعر ومن غير بكش'); },
+  discount(x, r) {
+    if (r.kind !== 'discount' && r.kind !== 'bad_debt') fail('FIELD', 'خصم ولا دين معدوم؟');
+    needNote(r);
+  },
+  trip(x, r) { if (!!r.farmId !== (r.farmFare !== undefined)) fail('FIELD', 'سعر المزرعة محتاج مزرعة، والعكس'); },
+  expense(x, r) {
+    if (r.on !== 'farm' && r.on !== 'office') fail('FIELD', 'المصروف على المزرعة ولا المكتب؟');
+    if ((r.on === 'farm') !== !!r.farmId) fail('FIELD', 'مصروف المزرعة محتاج مزرعة، ومصروف المكتب من غيرها');
+    needNote(r);
+  },
+  box(x, r) {
+    const { from, to } = r;
+    if (from === to) fail('BOX', 'الطرفين نفس المكان');
+    const extFrom = EXT_FROM.includes(from), extTo = EXT_TO.includes(to);
+    if (!extFrom) location(x, from, 'from');
+    if (!extTo) location(x, to, 'to');
+    if ((WAREHOUSE_ONLY.includes(from) && to !== WH) || (WAREHOUSE_ONLY.includes(to) && from !== WH) || (extFrom && extTo)) fail('BOX', 'الحركة دي مع المخزن بس');
+    if (!r.intact && !r.damaged) fail('EMPTY', 'اكتب عدد الصناديق');
+    const damagedOk = to === WH ? from !== '#PURCHASE' : from === WH && extTo;
+    if (r.damaged && !damagedOk) fail('BOX', 'التالف مايدخلش عهدة جهة، مكانه المخزن');
+    if (r.negligence && !(r.driverId && r.damaged && to === WH)) fail('BOX', 'الإهمال محتاج سواق وتالف راجع المخزن');
+    if (r.cost && from !== '#PURCHASE') fail('BOX', 'التمن مع شراء البكش بس');
+  },
+  box_fix(x, r) { if (r.to !== 'intact' && r.to !== 'damaged') fail('BOX', 'سليم ولا تالف؟'); },
+  audit(x, r) { if (r.damaged !== undefined && r.loc !== WH) fail('BOX', 'التالف يتعدّ في المخزن بس'); },
+  opening_cash(x, r) {
+    if (entity(x, r.entityId, null, 'entityId').kind === 'route') fail('PARTY', 'المشوار مالوش رصيد');
+  },
+  opening_box(x, r) { if (r.damaged && r.loc !== WH) fail('BOX', 'التالف في المخزن بس'); },
+  settlement(x, r) {
+    let total = 0;
+    for (const root of r.sales) {
+      const s = x.current.get(root);
+      if (!s || s.type !== 'sale' || s.farmId !== r.farmId || s.date > r.date) fail('SETTLE', 'بيعة في التصفية مش مظبوطة');
+      if (!s.amount) fail('DRAFTS', 'فيه بيعة من غير سعر', { ids: [s.id] });
+      if (x.covered.has(root)) fail('SETTLE', 'بيعة متصفّية قبل كده');
+      total += s.amount;
+    }
+    if (total !== r.total || commissionOf(total, r.num, r.den) !== r.autoCommission) fail('SETTLE', 'حساب التصفية مش مطابق للبيعات');
+    if (r.commission !== r.autoCommission && !r.reason) fail('REASON', 'العمولة اتغيّرت باليد: اكتب السبب');
+  },
+  commission_adjust(x, r) {
+    const st = x.recs.get(r.settlementId);
+    if (!st || st.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId || !st.sales.includes(r.saleRoot) || !r.amount) fail('SETTLE', 'فرق عمولة من غير تصفية');
+  },
+  period_lock(x, r) { if (r.until !== '' && !isDate(r.until)) fail('FIELD', 'until: تاريخ غلط'); },
+};
+
+function checkLock(x, date) {
+  if (x.lockedUntil && date <= x.lockedUntil) fail('LOCKED', `الفترة لحد ${x.lockedUntil} مقفولة`);
+}
+export function aliveTarget(x, id, blocked) {
+  const t = x.recs.get(id);
+  if (!t) fail('TARGET', 'الحركة مش موجودة');
+  if (blocked.includes(t.type)) fail('TARGET', 'الحركة دي مابتتعدّلش من هنا');
+  if (x.dead.has(id)) fail('TARGET', 'الحركة دي اتعدّلت أو اتلغت قبل كده');
+  checkLock(x, t.date);
+  return t;
+}
+export const editTarget = (x, id) => aliveTarget(x, id, NOT_EDITABLE);
+export const voidTarget = (x, id) => aliveTarget(x, id, NOT_VOIDABLE);
+
+export function checkNext(x, r) {
+  checkShape(x, r);
+  if (x.recs.has(r.id)) fail('ID', 'رقم حركة متكرر');
+  if (!LOCK_FREE.includes(r.type)) checkLock(x, r.date);
+  if (r.type === 'void') return void voidTarget(x, r.voidOf);
+  if (r.replaces) {
+    const t = editTarget(x, r.replaces);
+    if (t.type !== r.type || r.root !== rootOf(t)) fail('TARGET', 'التعديل مش من نوع الأصل');
+    if (r.type === 'sale' && x.covered.has(r.root)) {
+      if (!r.amount) fail('SETTLE', 'البيعة متصفّية، ماينفعش تبقى من غير سعر');
+      if (r.farmId !== t.farmId) fail('SETTLE', 'البيعة متصفّية: عشان تغيّر المزرعة الغيها وسجّلها من جديد');
+    }
+  } else if (r.root) fail('TARGET', 'أصل من غير تعديل');
+  EXTRA[r.type]?.(x, r);
+  const key = openingKey(r), has = key && x.openings.get(key);
+  if (has && has !== r.replaces) fail('OPENING', 'الجهة ليها رصيد افتتاحي، عدّله بدل ما تضيف تاني');
+}
+
+// يا كل الحركات تتقبل يا ولا واحدة. السجل القديم مابيتغيّرش.
+export function appendChecked(ledger, recs) {
+  const x = buildIndex(ledger);
+  for (const r of recs) { checkNext(x, r); indexAdd(x, r); }
+  return [...ledger, ...recs];
+}
