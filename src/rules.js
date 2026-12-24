@@ -7,12 +7,12 @@ export const WH = 'WH';
 const EXT_FROM = ['#PURCHASE', '#REPLACE', '#EXT'];
 const EXT_TO = ['#RECYCLE', '#REPLACE', '#LOSS', '#EXT'];
 const WAREHOUSE_ONLY = ['#PURCHASE', '#RECYCLE', '#REPLACE'];
-const KINDS = ['farm', 'merchant', 'driver', 'factory', 'route'];
+const KINDS = ['client', 'farm', 'merchant', 'driver', 'factory', 'route'];
 
 const COMMON = { id: 'text', opId: 'text', type: 'text', date: 'date', createdAt: 'text', note: 'text?', replaces: 'text?', root: 'text?', seq: 'any?', prevHash: 'any?', hash: 'any?' };
 
 const SHAPES = {
-  entity: { entityId: 'text', kind: 'text', name: 'text', place: 'text?', phone: 'text?', price: 'pos?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
+  entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
   sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', amount: 'zero' },
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
@@ -116,6 +116,19 @@ function checkShape(x, r) {
   }
 }
 
+// كل عميل ليه مزرعة افتراضية واحدة دايماً، والمزرعة ماتتنقلش لعميل تاني لأن رصيدها وتاريخها معاها
+function checkFarm(x, r, old) {
+  if (old && old.clientId !== r.clientId) fail('PARTY', 'عميل المزرعة مايتغيّرش');
+  const client = x.entities.get(r.clientId);
+  if (client?.kind !== 'client') fail('PARTY', 'المزرعة لازم لها عميل');
+  if (client.deleted) { if (!r.deleted) fail('PARTY', `${client.name}: جهة محذوفة`); return; }
+  if (r.isDefault && !r.archived && !r.deleted) return;
+  if (!defaultFarmIn(x, r.clientId, r.entityId)) fail('DEFAULT', 'دي المزرعة الافتراضية. اختار واحدة تانية افتراضية الأول');
+}
+export function defaultFarmIn(x, clientId, except) {
+  for (const e of x.entities.values()) if (e.kind === 'farm' && e.clientId === clientId && e.isDefault && !e.deleted && !e.archived && e.entityId !== except) return e;
+}
+
 const needNote = r => { if (!r.note || !r.note.trim()) fail('NOTE', 'لازم بيان'); };
 
 const EXTRA = {
@@ -125,8 +138,11 @@ const EXTRA = {
     if (r.kind === 'route') {
       if (r.business !== 'fish' && r.business !== 'feed') fail('FIELD', 'المشوار سمك ولا علف؟');
       if (!r.fare && !r.deleted) fail('FIELD', 'المشوار محتاج سعر');
-    } else if (r.business || r.fare || r.farmFare !== undefined || r.isDefault !== undefined) fail('FIELD', 'النشاط والسعر دول لنوع المشوار بس');
+    } else if (r.business || r.fare || r.farmFare !== undefined) fail('FIELD', 'النشاط والسعر دول لنوع المشوار بس');
     const old = x.entities.get(r.entityId);
+    if (r.kind === 'farm') checkFarm(x, r, old);
+    else if (r.clientId) fail('PARTY', 'العميل بيتحدد للمزرعة بس');
+    if (r.isDefault !== undefined && r.kind !== 'farm' && r.kind !== 'route') fail('FIELD', 'الافتراضي للمزرعة ونوع المشوار بس');
     if (old && old.kind !== r.kind) fail('PARTY', 'نوع الجهة مايتغيّرش');
   },
   sale(x, r) { if (!r.amount && !r.boxes) fail('EMPTY', 'بيعة من غير سعر ومن غير بكش'); },
@@ -155,7 +171,9 @@ const EXTRA = {
   box_fix(x, r) { if (r.to !== 'intact' && r.to !== 'damaged') fail('BOX', 'سليم ولا تالف؟'); },
   audit(x, r) { if (r.damaged !== undefined && r.loc !== WH) fail('BOX', 'التالف يتعدّ في المخزن بس'); },
   opening_cash(x, r) {
-    if (entity(x, r.entityId, null, 'entityId').kind === 'route') fail('PARTY', 'المشوار مالوش رصيد');
+    const { kind } = entity(x, r.entityId, null, 'entityId');
+    if (kind === 'route') fail('PARTY', 'المشوار مالوش رصيد');
+    if (kind === 'client') fail('PARTY', 'العميل مالوش رصيد لوحده، الرصيد على مزرعته');
   },
   opening_box(x, r) { if (r.damaged && r.loc !== WH) fail('BOX', 'التالف في المخزن بس'); },
   settlement(x, r) {

@@ -5,21 +5,32 @@ export function defaultRoute(state, business) {
   for (const e of state.idx.entities.values()) if (e.kind === 'route' && e.business === business && e.isDefault && !e.deleted && !e.archived) return e;
 }
 
-// واحد لكل سواق ومزرعة ويوم، مش لكل بيعة: نفس العربية بتوزّع على كذا مبيع
-export function tripSuggestions(state, { driverId, farmId } = {}) {
-  const settled = new Set(), out = new Map(), route = defaultRoute(state, 'fish');
-  for (const r of state.live) if ((r.type === 'trip' && r.farmId) || r.type === 'trip_dismiss') settled.add(keyOf(r));
+// مرات التطليع: بيعات نفس اليوم ونفس المزرعة ونفس السواق تطليعة واحدة، حتى لو اتوزّعت على كذا مبيع
+export function loads(state, { clientId, farmId, driverId, from, to } = {}) {
+  const trips = new Map(), out = new Map();
   for (const r of state.live) {
-    if (r.type !== 'sale' || !r.driverId || settled.has(keyOf(r))) continue;
-    if ((driverId && r.driverId !== driverId) || (farmId && r.farmId !== farmId)) continue;
-    const s = out.get(keyOf(r)) || {
-      date: r.date, driverId: r.driverId, farmId: r.farmId, sales: [], boxes: 0,
-      routeId: route?.entityId, supplierFare: route?.fare, farmFare: route?.farmFare ?? route?.fare,
-    };
-    s.sales.push(r.id); s.boxes += r.boxes;
-    out.set(keyOf(r), s);
+    if (r.type === 'trip' && r.farmId) trips.set(keyOf(r), 'confirmed');
+    else if (r.type === 'trip_dismiss' && !trips.has(keyOf(r))) trips.set(keyOf(r), 'dismissed');
+  }
+  for (const r of state.live) {
+    if (r.type !== 'sale') continue;
+    const owner = state.idx.entities.get(r.farmId).clientId;
+    if ((clientId && owner !== clientId) || (farmId && r.farmId !== farmId) || (driverId && r.driverId !== driverId)) continue;
+    if ((from && r.date < from) || (to && r.date > to)) continue;
+    const k = keyOf(r);
+    const l = out.get(k) || { date: r.date, clientId: owner, farmId: r.farmId, driverId: r.driverId, sales: [], boxes: 0, amount: 0, drafts: 0, trip: r.driverId ? trips.get(k) || 'pending' : 'none' };
+    l.sales.push(r.id); l.boxes += r.boxes; l.amount += r.amount;
+    if (!r.amount) l.drafts++;
+    out.set(k, l);
   }
   return [...out.values()];
+}
+
+// التطليعات اللي رحلتها لسه مستنية تأكيد، ومعاها النوع الافتراضي وسعره
+export function tripSuggestions(state, filter) {
+  const route = defaultRoute(state, 'fish');
+  return loads(state, filter).filter(l => l.trip === 'pending')
+    .map(({ trip, ...l }) => ({ ...l, routeId: route?.entityId, supplierFare: route?.fare, farmFare: route?.farmFare ?? route?.fare }));
 }
 
 // رحلات اتأكدت من اقتراح، وبعدها البيعة اتلغت أو سواقها أو مزرعتها أو يومها اتغيّر

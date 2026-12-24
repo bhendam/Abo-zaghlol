@@ -1,5 +1,5 @@
 // كل الأرصدة من هنا. دالة نقية: نفس السجل = نفس الأرقام.
-import { buildIndex, rootOf, WH } from './rules.js';
+import { buildIndex, rootOf, defaultFarmIn, WH } from './rules.js';
 import { commissionOf, commissionTarget } from './money.js';
 
 /* أثر كل حركة على الفلوس: [الحساب، المبلغ].
@@ -82,6 +82,17 @@ export function derive(ledger, { asOf } = {}) {
   for (const [id, v] of cash) totals[idx.entities.get(id).kind] += v;
   const loss = boxes.get('#LOSS');
   return { idx, live, cash, totals, boxes, lost: loss ? loss.intact + loss.damaged : 0, driverDamage, audits, cycles, settlements: [...settlements.values()] };
+}
+
+export const defaultFarm = (state, clientId) => defaultFarmIn(state.idx, clientId);
+
+// مزارع العميل ومجموعها. للعرض بس: مافيش مزرعة بتتخصم من مزرعة
+export function clientSummary(state, clientId) {
+  const farms = [...state.idx.entities.values()].filter(e => e.kind === 'farm' && e.clientId === clientId).map(e => ({
+    farmId: e.entityId, name: e.name, isDefault: !!e.isDefault, archived: !!e.archived,
+    cash: state.cash.get(e.entityId) || 0, boxes: state.boxes.get(e.entityId)?.intact || 0,
+  }));
+  return { farms, total: farms.reduce((t, f) => t + f.cash, 0), boxes: farms.reduce((t, f) => t + f.boxes, 0) };
 }
 
 // رصيد المزرعة بعد خصم عمولة الدورة المفتوحة: اللي ينفع يتدفع فعلاً

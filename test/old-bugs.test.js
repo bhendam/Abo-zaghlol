@@ -147,7 +147,7 @@ test('استيراد: اسم قديم مايكتبش فوق الجديد، وا�
   b.do('setEntity', { entityId: 'm1', name: 'الاسم الجديد' });
   assert.deepEqual(await planImport(b.ledger, old), []);
   const c = book();
-  c.ledger = appendChecked([], b.ledger.map(r => ({ ...r })).reverse().filter(r => r.type === 'entity'));
+  c.ledger = appendChecked([], b.ledger.map(r => ({ ...r })).reverse().filter(r => r.entityId === 'm1'));
   assert.equal(c.s.idx.entities.get('m1').name, 'الاسم الجديد');
 });
 

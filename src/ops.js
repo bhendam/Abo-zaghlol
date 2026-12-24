@@ -1,6 +1,6 @@
 // العمليات: كل دالة ترجّع حركات عملية واحدة، تتحفظ كلها مع بعض. مافيش هنا حفظ ولا تعديل.
 import { fail } from './errors.js';
-import { rootOf, editTarget, voidTarget } from './rules.js';
+import { rootOf, defaultFarmIn, editTarget, voidTarget } from './rules.js';
 import { commissionOf, commissionTarget } from './money.js';
 import { tripSuggestions } from './trips.js';
 
@@ -12,7 +12,17 @@ function maker(ctx) {
     return r;
   };
 }
-const simple = (type, defaults = () => ({})) => (state, input, ctx) => [maker(ctx)(type, { ...defaults(input), ...input })];
+const simple = (type, defaults = () => ({})) => (state, input, ctx) => {
+  const i = withFarm(state, input);
+  return [maker(ctx)(type, { ...defaults(i), ...i })];
+};
+// النموذج ممكن يبعت العميل بس، فتتاخد مزرعته الافتراضية. اللي بيتسجّل في الحركة هو المزرعة
+function withFarm(state, { clientId, ...input }) {
+  if (!clientId) return input;
+  if (!input.farmId) return { ...input, farmId: defaultFarmIn(state.idx, clientId)?.entityId };
+  if (state.idx.entities.get(input.farmId)?.clientId !== clientId) fail('PARTY', 'المزرعة دي مش بتاعة العميل');
+  return input;
+}
 
 export const sale = simple('sale', () => ({ boxes: 0, amount: 0 }));
 export const collect = simple('collection');
@@ -33,7 +43,8 @@ export const newSeason = simple('season');
 export const lockPeriod = (state, { until }, ctx) => [{ ...maker(ctx)('period_lock', {}), until }];
 
 // السعر بيتنسخ من نوع المشوار جوه الرحلة، فتغيير الإعدادات مابيلمسش القديم
-export function trip(state, input, ctx) {
+export function trip(state, raw, ctx) {
+  const input = withFarm(state, raw);
   const route = input.routeId && state.idx.entities.get(input.routeId);
   const supplierFare = input.supplierFare ?? route?.fare;
   if (!supplierFare) fail('FIELD', 'اكتب سعر الرحلة');
@@ -53,27 +64,37 @@ export function dismissTrip(state, input, ctx) {
   return [maker(ctx)('trip_dismiss', { ...input, date: s.date })];
 }
 
-const ENTITY_FIELDS = ['kind', 'name', 'place', 'phone', 'price', 'business', 'fare', 'farmFare', 'isDefault', 'num', 'den', 'archived', 'deleted'];
-export function setEntity(state, input, ctx) {
+const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'price', 'business', 'fare', 'farmFare', 'isDefault', 'num', 'den', 'archived', 'deleted'];
+export function setEntity(state, { farmId, farmName, ...input }, ctx) {
+  const isNew = !state.idx.entities.has(input.entityId);
+  if ((farmId || farmName) && !(isNew && input.kind === 'client')) fail('FIELD', 'المزرعة الافتراضية بتتكتب مع عميل جديد بس');
   const old = state.idx.entities.get(input.entityId) || {};
   const kept = Object.fromEntries(ENTITY_FIELDS.map(k => [k, old[k]]));
   const make = maker(ctx), rec = make('entity', { ...kept, ...input });
+  if (isNew && rec.kind === 'client') return [rec, make('entity', { entityId: farmId || ctx.newId(), kind: 'farm', clientId: rec.entityId, name: farmName || rec.name, isDefault: true })];
   if (!rec.isDefault) return [rec];
-  // افتراضي واحد لكل نشاط: القديم يتشال في نفس العملية
-  const others = [...state.idx.entities.values()].filter(e => e.isDefault && e.business === rec.business && e.entityId !== rec.entityId);
+  // افتراضي واحد لكل نشاط ولكل عميل: القديم يتشال في نفس العملية
+  const others = [...state.idx.entities.values()].filter(e => e.isDefault && e.kind === rec.kind && e.business === rec.business && e.clientId === rec.clientId && e.entityId !== rec.entityId);
   return [rec, ...others.map(e => make('entity', { entityId: e.entityId, ...Object.fromEntries(ENTITY_FIELDS.map(k => [k, e[k]])), isDefault: false }))];
+}
+function mustBeEmpty(state, e) {
+  const id = e.entityId;
+  if (state.cash.get(id)) fail('BALANCE', `${e.name}: عليها رصيد، أرشفها بدل الحذف`);
+  if (state.boxes.get(id)?.intact) fail('BALANCE', `${e.name}: معاها بكش، أرشفها بدل الحذف`);
+  if (state.driverDamage.get(id)) fail('BALANCE', `${e.name}: عليه تالف متابعة، أرشفه بدل الحذف`);
+  if (state.cycles.get(id)?.sales.length) fail('BALANCE', `${e.name}: ليها دورة مفتوحة، أرشفها بدل الحذف`);
 }
 export function removeEntity(state, { entityId }, ctx) {
   const e = state.idx.entities.get(entityId) || fail('PARTY', 'جهة مش موجودة');
-  if (state.cash.get(entityId)) fail('BALANCE', `${e.name}: عليها رصيد، أرشفها بدل الحذف`);
-  if (state.boxes.get(entityId)?.intact) fail('BALANCE', `${e.name}: معاها بكش، أرشفها بدل الحذف`);
-  if (state.driverDamage.get(entityId)) fail('BALANCE', `${e.name}: عليه تالف متابعة، أرشفه بدل الحذف`);
-  if (state.cycles.get(entityId)?.sales.length) fail('BALANCE', `${e.name}: ليها دورة مفتوحة، أرشفها بدل الحذف`);
-  return setEntity(state, { entityId, deleted: true }, ctx);
+  // العميل يتحذف بمزارعه كلها، ولازم كلها تبقى فاضية
+  const all = [e, ...[...state.idx.entities.values()].filter(f => f.kind === 'farm' && f.clientId === entityId && !f.deleted)];
+  all.forEach(x => mustBeEmpty(state, x));
+  const make = maker(ctx);
+  return all.map(x => make('entity', { entityId: x.entityId, ...Object.fromEntries(ENTITY_FIELDS.map(k => [k, x[k]])), deleted: true }));
 }
 
-export function settle(state, input, ctx, { acceptPendingTrips } = {}) {
-  const date = input.date || ctx.today;
+export function settle(state, raw, ctx, { acceptPendingTrips } = {}) {
+  const input = withFarm(state, raw), date = input.date || ctx.today;
   const open = (state.cycles.get(input.farmId)?.sales || []).filter(s => s.date <= date);
   if (!open.length) fail('SETTLE', 'مافيش بيعات للتصفية');
   const drafts = open.filter(s => !s.amount);
