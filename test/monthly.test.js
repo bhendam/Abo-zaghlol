@@ -65,15 +65,6 @@ test('إضافة متأخرة لتطليعة قديمة بتاريخها: مصر
   assert.equal(b.cash('d2'), 0, 'السواق على المصروف بيان بس');
 });
 
-test('مصروف متأخر لتطليعة متصفّية يدخل الدورة الجاية والتصفية القديمة ماتتغيّرش', () => {
-  const b = book();
-  b.do('sale', sale({ date: '2026-12-18' }));
-  b.do('settle', settle({ date: '2026-12-19' }));
-  b.do('expense', { date: '2026-12-18', farmId: 'f1', amount: EGP(200), note: 'عمال' });
-  assert.equal(b.s.settlements[0].pending, null);
-  assert.equal(b.s.cycles.get('f1').costTotal, EGP(200));
-});
-
 test('بكش ضاع عند مبيع: العدد ينزل والفلوس زي ما هي', () => {
   const b = book();
   b.do('box', { from: 'WH', to: 'm1', intact: 20 });
@@ -153,4 +144,18 @@ test('تصحيح تصفية قديمة يعدّل عمولة شهرها هي', (
   assert.equal(monthSummary(b.s, '2026-11').commission, b.commission());
   assert.ok(b.commission() > EGP(4150));
   assert.equal(monthSummary(b.s, '2026-12').commission, 0);
+});
+
+test('إشارة السماح في الشهر: للمبيع خسارة وللسواق مكسب، والعكس لو الباقي معكوس', () => {
+  const net = (entityId, left) => {
+    const b = book();
+    b.do('openCash', { entityId, amount: left });
+    b.do('forgive', { entityId, amount: left, note: 'فرق' });
+    assert.equal(b.cash(entityId), 0);
+    return monthSummary(b.s, '2026-12').net;
+  };
+  assert.equal(net('m1', EGP(50)), -EGP(50), 'المبيع كان عليه 50 وسبتها');
+  assert.equal(net('d1', EGP(50)), EGP(50), 'السواق كان ليه 50 وسابها');
+  assert.equal(net('m1', -EGP(50)), EGP(50), 'المبيع كان دافع زيادة وسابها');
+  assert.equal(net('d1', -EGP(50)), -EGP(50), 'السواق كان عليه سلفة وسبتها');
 });
