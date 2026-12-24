@@ -46,10 +46,31 @@ test('الألوان المختارة بتوصل للسمك والتقارير �
   await a.act('mode'); await a.act('mode'); await all('dark', /غامق/);
   await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await all('dark', /غامق/);
   await a.page.reload(); await a.up(); await a.page.waitForFunction(() => HOST.api('feed') && HOST.api('reports')); await all('dark', /غامق/);
-  await a.f.locator('nav button', { hasText: 'التقارير' }).click(); await a.rep.locator('.mdb').click(); await a.quiet(); await all('light', /تلقائي|حسب الهاتف|زي الموبايل/);
+  await a.page.evaluate(() => HOST.show('screens')); await a.f.locator('nav button', { hasText: 'التقارير' }).click(); await a.rep.locator('.mdb').click(); await a.quiet(); await all('light', /تلقائي|حسب الهاتف|زي الموبايل/);
   assert.equal(await bg(a.feed), light);
   // الموبايل غامق والاختيار فاتح
   await a.page.emulateMedia({ colorScheme: 'dark' }); await all('dark', /تلقائي|حسب الهاتف|زي الموبايل/);
   await a.rep.locator('.mdb').click(); await a.quiet(); await all('light', /فاتح/);
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
+
+test('توزيع بسائق جديد من مكانه، وتشغيلة بأجرتها في حفظة واحدة، والبرنامج يفتح على آخر قسم', { timeout: 60000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); await a.quiet(); };
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'ops');
+  await W('grp', 'dis'); await W('op', 'dist'); await W('pick', 'cl|c1'); await W('src'); await a.type('1'); await W('key', 'next');
+  await W('nw', 'drv'); await a.feed.locator('#nwn').fill('سائق التجربة'); await W('nwok');
+  assert.equal(await a.feed.locator('[data-w=drv].on').innerText(), 'سائق التجربة');
+  while (await a.feed.locator('.pad:visible,[data-w=key]:visible').count()) await W('key', 'next').catch(() => {});
+  const n = (await a.ledger()).length; await a.page.waitForTimeout(400); await W('save'); await a.page.waitForTimeout(100); await a.quiet();
+  let L = await a.ledger(); const d = L.slice(n).find(r => r.type === 'feed_dist' || r.driverId);
+  assert.ok(d, JSON.stringify(L.slice(n)).slice(0, 300)); assert.equal(L.find(r => r.entityId === d.driverId).name, 'سائق التجربة');
+  await W('grp', 'bat'); await W('op', 'batch'); await W('type', 'fdt1'); await W('maker', 'fds4'); await W('part', 'fdf38'); await a.type('3');
+  while (await a.feed.locator('[data-w=key][data-v=next]:visible').count()) await W('key', 'next');
+  await W('act', 'fee'); await a.type('700'); await W('key', 'next');
+  while (await a.feed.locator('[data-w=key][data-v=next]:visible').count()) await W('key', 'next');
+  const m = (await a.ledger()).length, bal = () => a.page.evaluate(() => HOST.engine.feedSupplier(HOST.book.state, 'fds4').closing), b0 = await bal();
+  await a.page.waitForTimeout(400); await W('save'); await a.page.waitForTimeout(100); await a.quiet();
+  L = (await a.ledger()).slice(m); assert.equal(new Set(L.map(r => r.opId)).size, 1, 'عملية واحدة'); assert.equal(await bal(), b0 + 70000);
+  await a.page.reload(); await a.up(); await a.page.waitForFunction(() => document.querySelector('iframe.on').src.includes('feed'));
   assert.deepEqual(a.errors, []); await a.c.close();
 });

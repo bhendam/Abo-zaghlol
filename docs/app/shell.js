@@ -58,6 +58,7 @@ async function show(name, how) {
   how?.(api);
   if (now !== name) views[now]?.f.classList.remove('on');
   now = name;
+  if (name !== 'reports') try { localStorage.setItem(KEY + 'last', name); } catch { /* مش مهم */ }
   v.f.classList.add('on');
   v.f.contentWindow.focus();
   theme();
@@ -173,7 +174,9 @@ async function boot() {
   strip();
   st.persisting.then(v => { persisted = v; });
   st.asides().then(L => { asideN = L.length; });
+  let last = ''; try { last = localStorage.getItem(KEY + 'last'); } catch { /* أول مرة */ }
   await show('screens');
+  if (last === 'feed') await show('feed'); // يفتح على آخر قسم: السمك أو العلف
   $('#splash').remove();
   if (r.lost) await tellUser('عملية لم تُحفظ', 'آخر عملية قبل إغلاق البرنامج لم تُحفظ. راجعها واكتبها من جديد.');
 }

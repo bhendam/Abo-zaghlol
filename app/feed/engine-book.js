@@ -59,7 +59,7 @@ function engineBook(host){
    // البنود الأول والفاتورة في الآخر: تغيير تاريخها بينقل بنودها، فأرقام نسخها بتتغيّر
    return[...i.lines.map(l=>l.id?ed(l.id,lineEd(l.id,l)):['feedLine',{billId:v.id,date:v.date,...line(l)}]),...gone.map(l=>['cancel',{id:l.rec}]),ed(v.id,{date:i.date,supplierId:i.sup,closed:!i.open,note:N(i.note)})]},
   line(i){const s=V().S.get(i.id),u=users(s.id);if(i.kind!=s.kind&&u&&(s.kind=='f'||i.kind=='s'||i.kind=='f'))bad(`البند ${u}. لا يمكن تغيير نوعه.`);const f=lineEd(i.id,i);return s.inv?[ed(s.id,f),ed(s.inv,{date:i.date,supplierId:i.sup})]:[ed(s.id,{...f,date:i.date,supplierId:i.sup})]},
-  batch(i){need(i.type,'اختر نوع العلف');need(i.parts.length,'أضف بندًا من التوريد');const f={date:i.date,feedTypeId:i.type,makerId:N(i.maker),kg:N(i.made),salePrice:N(i.sale),note:N(i.note),parts:i.parts.map(p=>({line:p.line,...(p.kg?{kg:p.kg}:p.amt?{amount:p.amt}:{})}))};if(i.id&&!i.made&&users(i.id))bad(`التشغيلة ${users(i.id)}. الكمية المنتجة مطلوبة.`);return[i.id?ed(i.id,f):['feedBatch',f]]},
+  batch(i){need(i.type,'اختر نوع العلف');need(i.parts.length,'أضف بندًا من التوريد');const f={date:i.date,feedTypeId:i.type,makerId:N(i.maker),kg:N(i.made),salePrice:N(i.sale),note:N(i.note),parts:i.parts.map(p=>({line:p.line,...(p.kg?{kg:p.kg}:p.amt?{amount:p.amt}:{})}))};if(i.id&&!i.made&&users(i.id))bad(`التشغيلة ${users(i.id)}. الكمية المنتجة مطلوبة.`);const id=i.fee&&uuid();if(id)f.parts.push({line:id});return[id&&['feedLine',{id,date:i.date,supplierId:i.maker,name:'أجرة تصنيع',amount:i.fee}],i.id?ed(i.id,f):['feedBatch',f]]},
   dist(i){need(i.cl,'اختر العميل');need(i.lines.length,'اختر العلف');return i.lines.map((l,j)=>{const t=!j&&i.drv,f={date:i.date,clientId:i.cl,source:l.src,kg:l.kg,price:l.price,driverId:N(t&&i.drv),routeId:N(t&&i.trip),freight:N(t&&i.fr),note:N(i.note)};return l.id?ed(l.id,f):['feedSale',f]})},
   ret(i){const d=need(V().D.get(i.dist),'اختر التوزيع'),f={date:i.date,kg:i.kg,price:i.price??d.price,note:N(i.note)};if(!i.id)return[['feedReturn',{saleId:d.id,...f}]];const o=V().by.get(i.id);if(o.dist==d.id&&f.price==o.price)delete f.price;return o.dist==d.id?[ed(i.id,f)]:[['cancel',{id:o.rec}],['feedReturn',{saleId:d.id,...f}]]},
   ord(i){const f={date:i.date,clientId:i.cl,feedTypeId:i.type,kg:i.kg,note:N(i.note)};return[i.id?ed(i.id,f):['feedOrder',f]]},
@@ -73,7 +73,7 @@ function engineBook(host){
   ents:k=>k=='item'?V().items:k=='maker'?[...V().E.values()].filter(e=>e.maker&&!e.off):[...V().E.values()].filter(e=>e.k==k&&!e.off),
   ent:id=>V().E.get(id)||V().items.find(i=>i.id==id),set:()=>({over:V().s.settings.feedOverPct}),putSet:o=>go([['setSettings',{feedOverPct:o.over}]]),
   async putEnt(e){const v=V(),n=need((e.name||'').trim(),'اكتب الاسم'),sup=e.k=='supplier'||e.k=='maker',twin=[...(e.k=='item'?v.items:v.E.values())].find(x=>(sup?x.k=='supplier':x.k==e.k)&&x.id!=e.id&&!x.off&&norm(x.name)==norm(n));
-   if(twin&&!(e.k=='maker'&&!e.id&&!twin.maker))bad('الاسم مسجّل من قبل');
+   if(twin&&!(e.k=='maker'&&!e.id&&!twin.maker))bad(twinT(e.k,twin));
    if(e.k=='item'){const l=e.kind=='s'?'feedOfficeItems':'feedItems',o=e.id&&v.items.find(i=>i.id==e.id);if(o&&o.l&&o.l!=l)await list(o.l,L=>L.filter(x=>x!=o.name));await list(l,L=>o&&o.l==l?L.map(x=>x==o.name?n:x):L.includes(n)?L:[...L,n]);return'item:'+n}
    const id=e.id||twin?.id||uuid(),old=v.E.get(id),K={client:'client',driver:'driver',supplier:'feed_supplier',maker:'feed_supplier',type:'feed_type',trip:'route'},steps=[];
    if(e.k=='trip'&&!e.price)bad('اكتب سعر الرحلة');

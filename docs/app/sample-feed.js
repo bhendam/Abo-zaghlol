@@ -13,6 +13,7 @@ const AR='٠١٢٣٤٥٦٧٨٩',norm=s=>String(s??'').replace(/[٠-٩]/g,d=>AR.i
 const nW=(n,a,b,c)=>n==1?a:n==2?b:`${n} ${c}`;
 // اللي اتكتب على اللوحة: أطنان لكيلو، وجنيه لقرش
 const toKg=v=>Math.round((+v||0)*1000),toQ=v=>Math.round((+v||0)*100),frKg=k=>k?String(k/1000):'',frQ=q=>q?String(q/100):'';
+const twinT=(k,x)=>k=='item'?`«${x.name}» مسجّل من قبل في ${x.kind=='s'?'الخدمات':'الخامات'}`:'الاسم مسجّل من قبل';
 const lineAmt=(kg,price)=>Math.round(kg*price/1000);
 
 // بيانات متخيّلة بالكامل

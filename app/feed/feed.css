@@ -59,6 +59,6 @@
 .feed [data-k=c-wh] .ln{padding-inline-end:52px}
 .feed .ty .ln.th{position:static!important}.feed .p1:disabled{background:var(--ln);color:var(--mu)}.feed [data-k=c-wh] .n3{grid-template-columns:minmax(0,1fr) 60px 64px}
 /* المكان ضيق أو الخط مكبّر: الصافي ينزل سطر لوحده */
-.feed .nt3{flex-wrap:wrap;row-gap:6px}.feed .nt3>*{flex:none}.feed .nt3 .r{margin-inline-start:auto}
+.feed .nt3{flex-wrap:wrap;row-gap:6px}.feed .nt3>*{flex:none}.feed .nt3 .r:last-child{margin-inline-start:auto}
 /* اختيار الفاتح والغامق من البرنامج يكسب إعداد الموبايل */
 html[data-m=dark]{color-scheme:dark}html[data-m=light]{color-scheme:light}
