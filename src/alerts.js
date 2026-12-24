@@ -50,8 +50,8 @@ function oldestDebt(state, id) {
 }
 
 const LATE_DAYS = 14, CYCLE_DAYS = 21; // حدود القديم: بكش راكد أسبوعين، ودورة ٣ أسابيع
-/* قايمتين منفصلتين، كل واحدة بعددها وتفاصيلها، ومافيش فيهم حاجة بتمنع حفظ:
-   know للعلم: سالب ومتأخر ونسخة · confirm محتاج من المستخدم فعل */
+/* تلات قوايم منفصلة، كل واحدة بعددها وتفاصيلها، ومافيش فيهم حاجة بتمنع حفظ:
+   know للعلم: سالب ومتأخر ونسخة · confirm محتاج من المستخدم فعل · drafts فواتير من غير سعر */
 export function alerts(state, { today, backup }) {
   const know = [], confirm = [];
   const old = (date, limit) => daysBetween(date, today) > limit;
@@ -77,7 +77,6 @@ export function alerts(state, { today, backup }) {
 
   const wait = pendingCosts(state);
   for (const s of state.settlements) if (s.pending) confirm.push({ kind: 'settlement', id: s.id, farmId: s.farmId, date: s.date, ...s.pending });
-  for (const r of drafts(state)) confirm.push({ kind: 'draft', id: r.id, date: r.date, farmId: r.farmId, merchantId: r.merchantId, boxes: r.boxes });
   for (const s of wait.trips) confirm.push({ kind: 'trip', date: s.date, farmId: s.farmId, driverId: s.driverId, supplierFare: s.supplierFare, farmFare: s.farmFare });
   for (const r of tripWarnings(state)) confirm.push({ kind: 'trip_changed', id: r.id, date: r.date, farmId: r.farmId, driverId: r.driverId });
   for (const r of wait.ice) confirm.push({ kind: 'ice', id: r.id, date: r.date, farmId: r.farmId, qty: r.qty, farmPrice: r.farmPrice });
@@ -85,5 +84,6 @@ export function alerts(state, { today, backup }) {
   for (const r of unsortedBoxes(state)) confirm.push({ kind: 'unsorted', id: r.id, date: r.date, from: r.from, count: r.unsorted });
 
   const list = items => ({ count: items.length, items });
-  return { know: list(know), confirm: list(confirm) };
+  const unpriced = drafts(state).map(r => ({ kind: 'draft', id: r.id, date: r.date, farmId: r.farmId, merchantId: r.merchantId, boxes: r.boxes }));
+  return { know: list(know), confirm: list(confirm), drafts: list(unpriced) };
 }
