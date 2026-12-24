@@ -1,0 +1,8 @@
+# ملفات البيانات هنا كلها متخيّلة، فمسموح بيها (الريبو مانع أي json غير كده)
+!trader-day*/log.json
+!trader-day*/plan.json
+!crew-page/plan.json
+!crew-page/plan2.json
+# بتتبني من المصدر: ./build.sh
+/dashboard/index.html
+/reports/src/index.html

@@ -1,0 +1,15 @@
+{"ops":[
+{"n":1,"time":"٤ الفجر","place":"store","operation":"طلّع بكس فاضي للمزرعة","entered":["١٢٠ بكسة فاضية","السواق سعيد الدكش","لمزرعة الترعة الغربية، الحاج رزق البنهاوي"],"balances":[{"party":"بكش عند المزرعة","unit":"بكسة","before":0,"expected":120}]},
+{"n":2,"place":"farm","operation":"تطليع للمعلم فوزي الزيني","entered":["٧٠ بكسة بلطي، ١٬٤٠٠ كيلو","السعر لسه مش معروف"],"balances":[{"party":"بكش على الزيني","unit":"بكسة","before":0,"expected":70},{"party":"بكش عند المزرعة","unit":"بكسة","before":120,"expected":50}]},
+{"n":3,"place":"farm","operation":"تطليع للمعلمة نجاة","entered":["٣٠ بكسة بلطي، ٦٠٠ كيلو","١٠ بكس بوري، ٢٠٠ كيلو","السعر لسه مش معروف"],"balances":[{"party":"بكش على نجاة","unit":"بكسة","before":0,"expected":40},{"party":"بكش عند المزرعة","unit":"بكسة","before":50,"expected":10}]},
+{"n":4,"place":"farm","operation":"مصاريف المزرعة","entered":["تلج ٣٠ لوح × ٥٠ = ١٬٥٠٠","نقل ٢٬٢٠٠، عمال ٩٠٠، نثريات ١٥٠","اختبار: تليفون في نص التسجيل، يسيب البرنامج ويرجعله"],"balances":[{"party":"مصاريف المزرعة","unit":"جنيه","before":0,"expected":4750}]},
+{"n":5,"place":"buyer","operation":"سعر بيعة الزيني","entered":["١٬٤٠٠ كيلو × ٦٢"],"balances":[{"party":"فلوس على الزيني","unit":"جنيه","before":0,"expected":86800}]},
+{"n":6,"place":"buyer","operation":"أسعار بيعة نجاة","entered":["بلطي ٦٠٠ كيلو × ٦٠","بوري ٢٠٠ كيلو × ١١٠"],"balances":[{"party":"فلوس على نجاة","unit":"جنيه","before":0,"expected":58000}]},
+{"n":7,"place":"buyer","operation":"دفعة الزيني تتسجّل غلط بالقصد","entered":["٥٠٬٠٠٠ على فوزي عبد الستار بدل فوزي الزيني","اختبار: البرنامج بيساعده يلاحظ الغلطة؟"],"balances":[{"party":"فلوس على عبد الستار","unit":"جنيه","before":0,"expected":-50000},{"party":"فلوس على الزيني","unit":"جنيه","before":86800,"expected":86800}]},
+{"n":8,"place":"buyer","operation":"تصليح الدفعة الغلط","entered":["ينقل الـ٥٠٬٠٠٠ لفوزي الزيني"],"balances":[{"party":"فلوس على عبد الستار","unit":"جنيه","before":-50000,"expected":0},{"party":"فلوس على الزيني","unit":"جنيه","before":86800,"expected":36800}]},
+{"n":9,"place":"buyer","operation":"بكش راجع من الزيني","entered":["٥٥ بكسة، منهم ٣ تالف"],"balances":[{"party":"بكش على الزيني","unit":"بكسة","before":70,"expected":15}]},
+{"n":10,"place":"buyer","operation":"نجاة دفعت ورجّعت البكش","entered":["دفعت ٣٠٬٠٠٠","رجّعت ٤٠ بكسة"],"balances":[{"party":"فلوس على نجاة","unit":"جنيه","before":58000,"expected":28000},{"party":"بكش على نجاة","unit":"بكسة","before":40,"expected":0}]},
+{"n":11,"place":"office","operation":"حساب الحاج رزق البنهاوي","entered":["إجمالي البيع ١٤٤٬٨٠٠","العمولة ٥٪ = ٧٬٢٤٠","المصاريف ٤٬٧٥٠"],"balances":[{"party":"صافي المزرعة","unit":"جنيه","before":null,"expected":132810}]},
+{"n":12,"place":"office","operation":"دفع للحاج رزق","entered":["١٠٠٬٠٠٠"],"balances":[{"party":"الباقي للمزرعة","unit":"جنيه","before":132810,"expected":32810}]},
+{"n":13,"place":"office","operation":"تلج منسي بعد الحساب","entered":["١٠ ألواح بـ٥٠٠، على المزرعة"],"balances":[{"party":"الباقي للمزرعة","unit":"جنيه","before":32810,"expected":32310}]}
+]}

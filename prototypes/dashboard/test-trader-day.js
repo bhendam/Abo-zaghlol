@@ -1,0 +1,17 @@
+// يوم المزرعتين: اللي وقف التاجر
+require('./lib2').run('EC',async({p,shot,L,C,K,op,save,ok,last,T,nav,DB})=>{let r;
+await nav('الحسابات');await p.fill('#q','النورس');await C('السواقين','.tabs');ok(!(await T('#krows')).includes('مافيش اسم'),'search cleared');await C('المبايع','.tabs');ok(await p.inputValue('#q')=='','box empty');
+const names=()=>p.locator('#ppl .p[data-a=party]').evaluateAll(a=>a.map(x=>x.dataset.v));
+await op('out');const n0=await names();await p.fill('#pq','الحاج عوف');await C('عميل أو مزرعة جديدة','#ppl');await p.fill('[data-k=F0]','المالحة');await C('مزرعة كمان');await p.fill('[data-k=F1]','الجسر');await L('.ed .go');ok((await T('.cho')).includes('المالحة'),'default farm '+await T('.cho'));
+await C('عوض','.stp');await K(['4','0']);await save();r=(await last(1))[0];const n1=await names();ok(n1.slice(0,n0.length).join()==n0.join(),'farms keep places '+n0+' / '+n1);ok((await T('#ppl .p[data-v$="'+r.to+'"]')).includes('لسه مافيش دورة'),'no cycle label');await shot('newfarm');
+await pickOut(/نعمان/);async function pickOut(x){await C(x,'.pp');await K(['7','0']);await save()}ok((await names()).slice(0,n0.length).join()==n0.join(),'still in place');
+// السواق من الصادر
+await op('sale');await C('دورة جديدة');await p.fill('#pq','عوف');await C('المالحة','#ncl');await C(/المرسى/,'#lnl');await K(['2','0']);await shot('drvsug');ok((await T('main')).includes('عوض مقترح'),'driver suggested');await save();r=(await last(1))[0];ok(r.d=='d3'&&r.f&&r.boxes==20,'driver saved '+JSON.stringify(r));
+await C(/الكبيرة/,'.pp');ok(await p.locator('.stp [data-a=drv].on').count()==0,'no driver carried to another farm');await C(/المرسى/,'#lnl');await K(['1','0']);ok((await T('main')).includes('من غير سواق'),'says no driver before save');await save();ok(!(await last(1))[0].d,'never blocked');
+// سعرين الرحلة
+await op('exp');await C(/الجديدة/,'.pp');await L('[data-v^="t:"]');await K(['1','8','0','0']);await shot('trip2');ok((await T('.trh')).includes('للسواق لسه 700'),'other price flagged');await L('[data-v^="s:"]');await K(['1','5','0','0']);ok(await p.locator('.trh').count()==0,'both changed');await C('أكّد','.cfx');await save();r=(await last(3)).find(x=>x.type=='trip');ok(r.ff==1800&&r.sf==1500,'both saved '+JSON.stringify(r));
+// ادفع له
+await op('settle');await C(/الجديدة/,'.pp');await save();const f=(await last(1))[0].f;const net=(await last(1))[0].net;await shot('paytoast');ok(await p.evaluate(()=>{const t=document.querySelector('.tin').getBoundingClientRect(),m=document.querySelector('main').getBoundingClientRect();return m.bottom<=t.top+1}),'message covers nothing');
+await C(/الدهشان/,'.pp');ok(await p.locator('.tin').count()==0,'closed on next screen');ok(await p.locator('[data-a=go][data-v*="|'+f+'|"]').count()==0,'no other farm pay button');await L('.cho .pl2');ok(!(await p.locator('#app').innerText()).includes('أكّد التصفية'),'no confirm without a name');
+await L('.ls3 [data-v*="|'+f+'|"]');ok((await T('.fl .cho')).includes('الجديدة'),'names the farm');await save();r=(await last(1))[0];ok(r.type=='payF'&&r.f==f&&r.amt<=net,'pays right farm '+JSON.stringify(r));
+await nav('الرئيسية');await C('محتاج تأكيد');await shot('home');const b=await p.locator('[data-a=tq][data-v$="|y"]').count();if(b){await L('[data-a=tq][data-v$="|y"]');await shot('hometoast');ok(await p.evaluate(()=>document.querySelector('main').getBoundingClientRect().bottom<=document.querySelector('.tin').getBoundingClientRect().top+1),'home message covers nothing')}});

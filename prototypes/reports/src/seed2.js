@@ -1,0 +1,9 @@
+// يوم مليان ببيانات متخيّلة، فوق بيانات النموذج
+function seed2(){const D=seed(),T=today(),L=D.L;let k=0,at=Date.now()-36e5;const add=(o,type,f,op)=>{const id='z'+(++k);L.push({id,op:op||id,type,date:plus(T,o),at:at+=5e4,...f});return id},load=(o,f,d,S1,ice,tr,ex)=>{const op='Z'+(++k);S1.forEach(([m,b,a])=>add(o,'sale',{f,d,m,boxes:b,amt:a},op));if(ice)add(o,'ice',{i:ice[0],f,q:ice[1],sp:ice[0]=='i1'?50:52,fp:55,d},op);if(tr)add(o,'trip',{d,f,r:'r1',sf:700,ff:800},op);(ex||[]).forEach(([cat,amt])=>add(o,'exp',{f,cat,amt},op))};
+ load(0,'f3','d3',[['m7',84,130200],['m2',40,61200]],['i2',55],1,[['عمال',400],['نثريات',150]]);load(0,'f7','d4',[['m8',96,148800],['m1',22,34100]],['i1',75],1,[['عمال',450]]);
+ load(-2,'f7','d2',[['m9',60,91200]],['i2',60],1,[['عمال',300]]);load(-4,'f3','d3',[['m10',48,73900]],['i1',50],1);
+ add(0,'box',{from:'WH',to:'f3',ok:120,bad:0,d:'d3'});add(0,'box',{from:'WH',to:'f7',ok:90,bad:0,d:'d4'});add(0,'box',{from:'m7',to:'WH',ok:130,bad:6,d:'d1'});add(0,'box',{from:'m9',to:'f4',ok:35,bad:0,d:'d2'});
+ add(0,'coll',{m:'m7',amt:200000});add(0,'coll',{m:'m8',amt:75000});add(0,'coll',{m:'m3',amt:40000});add(0,'disc',{m:'m3',amt:250,why:'سماح'});add(0,'payF',{f:'f3',amt:60000});add(0,'payD',{d:'d1',amt:900});add(0,'adv',{d:'d4',amt:200});add(0,'payI',{i:'i1',amt:6000});add(0,'cx',{cat:'كهربا',amt:850});
+ {const ids=L.filter(r=>r.f=='f2'&&['sale','ice','trip','exp'].includes(r.type)).map(r=>r.id),S1=L.filter(r=>ids.includes(r.id)),g=S1.filter(r=>r.type=='sale').reduce((t,r)=>t+r.amt,0),c=S1.reduce((t,r)=>t+(r.type=='ice'?r.q*r.fp:r.type=='trip'?r.ff:r.type=='exp'?r.amt:0),0),comm=round50(g*4/96);add(0,'settle',{f:'f2',ids,comm,xd:500,xr:'فرق مصاريف',net:g-c-comm-500,base:g})}
+ {const o=L.find(r=>r.type=='sale'&&r.f=='f3'&&r.m=='m2'&&r.amt==107800);add(-3,'sale',{f:'f3',d:o.d,m:'m2',boxes:70,amt:106400,rep:o.id},o.op)}
+ return D}

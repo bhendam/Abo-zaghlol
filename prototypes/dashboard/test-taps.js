@@ -1,0 +1,36 @@
+// عدّ الضغطات من الشاشة الرئيسية: نفس العملية في القديم والجديد
+const PT=8700+Math.floor(Math.random()*200);
+const {chromium}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');const R='/home/user/Abo-zaghlol/reference/old-5.0.2';
+const seed=fs.readFileSync('/tmp/ptest/oldshots.js','utf8').match(/await p\.evaluate\(async\(\)=>\{(const E=[\s\S]*?render\(\))\}\);/)[1].replace(/count:250/g,'count:900').replace("[0,'f1','m2',42,63800,'d1']","[0,'f1','m2',42,63800,'d1'],[-1,'f6','m2',42,63800,'d1']");
+http.createServer((q,r)=>{const f=path.join(R,q.url.split('?')[0].replace(/\/$/,'/index.html'));if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':'text/html'});r.end(fs.readFileSync(f))}).listen(PT);
+// خطوة: نص زرار، أو '#رقم' كتابة، أو '@css'
+const O={
+'تطليع لـ3 مبايع بأسعارهم وسواق':[['العمليات','الكبيرة','النورس','70','رجب','@[name=amount]','#108000','واحدة تانية','اللؤلؤة','84','@[name=amount]','#126000','واحدة تانية','السويفي','@[name=boxes]','#42','@[name=amount]','#63000','وخلاص'],['@nav العمليات','البحرية','رجب','النورس','70','#108000','اللؤلؤة','84','#126000','السويفي','#42','=التالي','#63000','=احفظ']],
+'تطليع لـ3 مبايع من غير سعر':[['العمليات','الكبيرة','النورس','70','رجب','واحدة تانية','اللؤلؤة','84','واحدة تانية','السويفي','70','وخلاص'],['@nav العمليات','البحرية','رجب','النورس','70','اللؤلؤة','84','السويفي','70','=احفظ']],
+'سعر مسودتين':[['العمليات','مسوّدات','@.rec.draft .rechead >> nth=0','@[data-act=amountOnly] >> nth=0','@input[name=amount]:visible','#108000','حفظ المبلغ','@.rec.draft .rechead >> nth=0','@[data-act=amountOnly] >> nth=0','@input[name=amount]:visible','#45000','حفظ المبلغ'],['@.rwb[data-v=dr]','اكتب الأسعار','#45000','=التالي','#108000','@.ks2']],
+'صادر بكش لمزرعة':[['العمليات','بكش','نعمان الدهشان','@[name=count]','#120','رجب','وخلاص'],['@nav العمليات','@.og5 [data-v=bk]','نعمان الدهشان','#120','رجب','=احفظ']],
+'صادر بكش لـ3 مزارع':[['العمليات','بكش','نعمان الدهشان','@[name=count]','#120','رجب','واحدة تانية','البحرية','@[name=count]','#100','واحدة تانية','الكبيرة','@[name=count]','#80','وخلاص'],['@nav العمليات','@.og5 [data-v=bk]','نعمان الدهشان','#120','رجب','=احفظ','البحرية','#100','=احفظ','الكبيرة','#80','=احفظ']],
+'وارد بكش: سليم وتالف وسواق':[['العمليات','بكش','وارد','النورس','@INPUT0','#58','@INPUT1','#4','رجب','وخلاص'],['@nav العمليات','@.og5 [data-v=bk]','@.opc [data-v=in]','النورس','#62','=التالي','#4','رجب','=احفظ']],
+'فارغ من مزرعة لمبيع':[['العمليات','بكش','تحويلات','البحرية','النورس','@INPUT0','#30','رجب','وخلاص'],['@nav العمليات','@.og5 [data-v=bk]','@.opc [data-v=emp]','البحرية','النورس','#30','رجب','=احفظ']],
+'تلج لمزرعة':[['العمليات','ثلج','مصنع القطب','@[name=qty]','#85','البحرية','تسجيل العملية'],['@nav العمليات','@.og5 [data-v=ice]','البحرية','#85','=احفظ']],
+'تحصيل مبلغ':[['العمليات','تحصيل','النورس','@[name=amount]','#50000','تسجيل التحصيل'],['@nav العمليات','@.og5 [data-v=cash]','النورس','#50000','=احفظ']],
+'تحصيل الرصيد كله':[['العمليات','تحصيل','السويفي','الرصيد كامل','تسجيل التحصيل'],['@nav العمليات','@.og5 [data-v=cash]','السويفي','الرصيد كله','=احفظ']],
+'رحلة سواق':[['العمليات','سائقين','رجب','سروح','تسجيل الرحلة'],['@nav العمليات','@.og5 [data-v=drv]','رجب','=احفظ']],
+'سلفة لسواق':[['العمليات','سائقين','السلف','رجب','@INPUT0','#200','@SAVE'],['@nav العمليات','@.og5 [data-v=drv]','@.opc [data-v="pay:driver"]','رجب','#200','=احفظ']],
+'مصاريف يوم: تلج ومشوار وعمال ونثريات':[['العمليات','مصاريف المزرعة','@[data-act=costPick][data-id=f6]','@[data-act=costDay]','@form[data-cat=ice] [name=qty]','#90','@form[data-cat=ice] [name=unitPrice]','#60','@form[data-cat=ice] button[type=submit]','@form[data-cat=trip] button[type=submit]','@form[data-cat=labor] [name=note]','#1','@form[data-cat=labor] [name=amount]','#400','@form[data-cat=labor] button[type=submit]','@form[data-cat=misc] [name=note]','#1','@form[data-cat=misc] [name=amount]','#100','@form[data-cat=misc] button[type=submit]'],['@nav العمليات','@.opc [data-v=exp]','الجديدة','@[data-v=q]','90','أكّد المقترح كله','@[data-d=c0]','~عمال','@[data-v="c:0"]','#400','@[data-d=c1]','~شاي','@[data-v="c:1"]','#100','=احفظ']],
+'تصفية مزرعة':[['العمليات','تصفية مزرعة','نعمان الدهشان','اعتماد','@#dlg.on [data-r="1"]'],['@nav العمليات','@.opc [data-v=settle]','نعمان الدهشان','=أكّد']],
+'دورة جديدة وتطليع لمبيع':[['العمليات','فتح دورة جديدة','مختار زهران','النورس','70','وخلاص'],['@nav العمليات','@[data-a=nc]','~زقزو','@#ncl button','النورس','70','=احفظ']],
+};
+const W=process.argv[2];
+(async()=>{const b=await chromium.launch();const out=[];
+for(const[name,[o,n]]of Object.entries(O))if(!W||name.includes(W)){const row=[name];
+ for(const old of[1,0]){const c=await b.newContext({viewport:{width:390,height:780},serviceWorkers:'block',colorScheme:'light'});const p=await c.newPage();p.on('pageerror',e=>console.log('E',e.message));
+  if(old){await p.goto('http://localhost:'+PT+'/index.html',{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>{try{return !!S.D}catch(e){return false}});await p.evaluate(new Function('return (async()=>{'+seed+'})()'))}else await p.goto('file:///tmp/dash/index.html');await p.waitForTimeout(350);
+  let taps=0,dig=0,scr=0,fail='';const n0=await p.evaluate(old=>old?S.D.length??0:0,old).catch(()=>0);
+  for(const s of old?o:n){try{if(s[0]=='~'){await p.keyboard.type(s.slice(1));await p.waitForTimeout(80);continue}if(s[0]=='#'){dig+=s.length-1;if(old){await p.keyboard.type(s.slice(1))}else for(const ch of(s.slice(1).endsWith('000')?[...s.slice(1,-3),'000']:s.slice(1)))await p.locator(`.k[data-v="${ch}"]`).click({timeout:1500});continue}
+    let l;if(s.startsWith('@nav'))l=p.locator('nav button',{hasText:s.slice(5)});else if(/^@INPUT/.test(s))l=p.locator('main input[inputmode]:visible,.modal input:visible,main input[type=number]:visible').nth(+s[6]);else if(s=='@SAVE')l=p.locator('button:visible',{hasText:/حفظ|تسجيل|اعتماد/}).last();else if(s[0]=='@')l=p.locator(s.slice(1)).first();else if(s[0]=='=')l=p.locator('.pad button',{hasText:s.slice(1)}).or(p.locator('.go.wide',{hasText:s.slice(1)})).first();
+    else{const L=p.locator(old?'body button:visible':'#body button:visible',{hasText:s}),t=await L.evaluateAll(a=>a.map((e,i)=>[i,e.textContent.trim().length,!!e.closest('.rec,.last,.mv,nav.x')]).filter(x=>!x[2]).sort((x,y)=>x[1]-y[1])[0]);l=L.nth(t?t[0]:0)}
+    const vis=await l.evaluate(e=>{const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,h=document.elementFromPoint(x,y);return !!h&&(e.contains(h)||h.contains(e)&&h.tagName=='BUTTON')},null,{timeout:1500});if(!vis)scr++;await l.click({timeout:1500});taps++;await p.waitForTimeout(470)}catch(e){fail=s+': '+e.message.slice(0,90);await p.screenshot({path:'/tmp/ptest/tf.png',fullPage:true});break}}
+  await p.waitForTimeout(250);const t=await p.evaluate(old=>old?(document.querySelector('.toast,.tin')?.textContent||'').trim().slice(0,60):(document.querySelector('.tin')?.textContent||'').slice(0,60),old);row.push({taps,dig,scr,fail,t});await c.close()}
+ const bad=row.slice(1).some(r=>r.fail);console.log(name,row[1].taps,row[2].taps,'نزول',row[1].scr,row[2].scr,row[2].t);if(bad)console.log('| قديم',JSON.stringify(row[1]),'| جديد',JSON.stringify(row[2]))}
+await b.close();process.exit()})()

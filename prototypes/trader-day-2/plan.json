@@ -1,0 +1,358 @@
+[
+ {
+  "n": 1,
+  "place": "store",
+  "farm": "منير الصاوي · المالحة",
+  "via": "here",
+  "operation": "صادر بكش للمالحة",
+  "entered": "١٥٠ بكسة، سعيد",
+  "balances": [
+   {
+    "party": "منير الصاوي · المالحة",
+    "unit": "بكش",
+    "before": 0,
+    "expected": 150
+   }
+  ]
+ },
+ {
+  "n": 2,
+  "place": "store",
+  "farm": "حسني عجوة",
+  "via": "here",
+  "operation": "صادر بكش لعجوة",
+  "entered": "١٠٠ بكسة، سعيد",
+  "balances": [
+   {
+    "party": "حسني عجوة",
+    "unit": "بكش",
+    "before": 0,
+    "expected": 100
+   }
+  ]
+ },
+ {
+  "n": 3,
+  "place": "farm",
+  "farm": "حسني عجوة",
+  "via": "phone",
+  "operation": "تحميل عجوة للزيني (تليفون ١، وأنا في نص فاتورة المالحة)",
+  "entered": "٥٠ بكسة من غير سعر",
+  "balances": [
+   {
+    "party": "حسني عجوة",
+    "unit": "بكش",
+    "before": 100,
+    "expected": 50
+   },
+   {
+    "party": "المعلم فوزي الزيني",
+    "unit": "بكش",
+    "before": 0,
+    "expected": 50
+   },
+   {
+    "party": "منير الصاوي · المالحة",
+    "unit": "بكش",
+    "before": 150,
+    "expected": 150
+   }
+  ]
+ },
+ {
+  "n": 4,
+  "place": "farm",
+  "farm": "منير الصاوي · المالحة",
+  "via": "here",
+  "operation": "فاتورة المالحة: الزيني ونجاة",
+  "entered": "٦٠ و٤٠ من غير سعر",
+  "balances": [
+   {
+    "party": "منير الصاوي · المالحة",
+    "unit": "بكش",
+    "before": 150,
+    "expected": 50
+   },
+   {
+    "party": "المعلم فوزي الزيني",
+    "unit": "بكش",
+    "before": 50,
+    "expected": 110
+   },
+   {
+    "party": "المعلمة نجاة",
+    "unit": "بكش",
+    "before": 0,
+    "expected": 40
+   }
+  ]
+ },
+ {
+  "n": 5,
+  "place": "farm",
+  "farm": "حسني عجوة",
+  "via": "phone",
+  "operation": "تحميل عجوة لبسيوني (تليفون ٢)",
+  "entered": "٣٠ بكسة",
+  "balances": [
+   {
+    "party": "حسني عجوة",
+    "unit": "بكش",
+    "before": 50,
+    "expected": 20
+   },
+   {
+    "party": "بسيوني الدالي",
+    "unit": "بكش",
+    "before": 0,
+    "expected": 30
+   }
+  ]
+ },
+ {
+  "n": 6,
+  "place": "farm",
+  "farm": "حسني عجوة",
+  "via": "phone",
+  "operation": "تصحيح العدد (تليفون ٣)",
+  "entered": "٣٥ بدل ٣٠",
+  "balances": [
+   {
+    "party": "حسني عجوة",
+    "unit": "بكش",
+    "before": 20,
+    "expected": 15
+   },
+   {
+    "party": "بسيوني الدالي",
+    "unit": "بكش",
+    "before": 30,
+    "expected": 35
+   }
+  ]
+ },
+ {
+  "n": 7,
+  "place": "farm",
+  "farm": "منير الصاوي · المالحة",
+  "via": "here",
+  "operation": "مصاريف المالحة",
+  "entered": "تلج ٣٠×٥٠، سعيد ١٨٠٠، عمال ٨٠٠، نثريات ١٠٠",
+  "balances": [
+   {
+    "party": "منير الصاوي · المالحة",
+    "unit": "جنيه (ليه)",
+    "before": 0,
+    "expected": -4200
+   }
+  ]
+ },
+ {
+  "n": 8,
+  "place": "farm",
+  "farm": "حسني عجوة",
+  "via": "phone",
+  "operation": "مصاريف عجوة",
+  "entered": "تلج ٢٠×٥٠، سعيد ١٢٠٠، عمال ٥٠٠",
+  "balances": [
+   {
+    "party": "حسني عجوة",
+    "unit": "جنيه (ليه)",
+    "before": 0,
+    "expected": -2700
+   }
+  ]
+ },
+ {
+  "n": 9,
+  "place": "farm",
+  "farm": "منير الصاوي · المالحة",
+  "via": "phone",
+  "operation": "أسعار المالحة",
+  "entered": "الزيني ٧٢٬٠٠٠، نجاة ٥٠٬٠٠٠",
+  "balances": [
+   {
+    "party": "منير الصاوي · المالحة",
+    "unit": "جنيه (ليه)",
+    "before": -4200,
+    "expected": 117800
+   },
+   {
+    "party": "المعلم فوزي الزيني",
+    "unit": "جنيه (عليه)",
+    "before": 0,
+    "expected": 72000
+   },
+   {
+    "party": "المعلمة نجاة",
+    "unit": "جنيه (عليه)",
+    "before": 0,
+    "expected": 50000
+   }
+  ]
+ },
+ {
+  "n": 10,
+  "place": "farm",
+  "farm": "حسني عجوة",
+  "via": "phone",
+  "operation": "أسعار عجوة",
+  "entered": "الزيني ٦١٬٠٠٠، بسيوني ٤٠٬٠٠٠",
+  "balances": [
+   {
+    "party": "حسني عجوة",
+    "unit": "جنيه (ليه)",
+    "before": -2700,
+    "expected": 98300
+   },
+   {
+    "party": "المعلم فوزي الزيني",
+    "unit": "جنيه (عليه)",
+    "before": 72000,
+    "expected": 133000
+   },
+   {
+    "party": "بسيوني الدالي",
+    "unit": "جنيه (عليه)",
+    "before": 0,
+    "expected": 40000
+   }
+  ]
+ },
+ {
+  "n": 11,
+  "place": "buyer",
+  "farm": null,
+  "via": "here",
+  "operation": "تحصيل من بسيوني",
+  "entered": "٤٥٬٠٠٠",
+  "balances": [
+   {
+    "party": "بسيوني الدالي",
+    "unit": "جنيه (عليه)",
+    "before": 40000,
+    "expected": -5000
+   }
+  ]
+ },
+ {
+  "n": 12,
+  "place": "store",
+  "farm": null,
+  "via": "phone",
+  "operation": "وارد من الزيني (أمين المخزن آخر اليوم)",
+  "entered": "٩٦ سليم و٤ تالف",
+  "balances": [
+   {
+    "party": "المعلم فوزي الزيني",
+    "unit": "بكش",
+    "before": 110,
+    "expected": 10
+   }
+  ]
+ },
+ {
+  "n": 13,
+  "place": "store",
+  "farm": null,
+  "via": "phone",
+  "operation": "وارد من نجاة",
+  "entered": "٣٨ سليم و٢ تالف",
+  "balances": [
+   {
+    "party": "المعلمة نجاة",
+    "unit": "بكش",
+    "before": 40,
+    "expected": 0
+   }
+  ]
+ },
+ {
+  "n": 14,
+  "place": "store",
+  "farm": null,
+  "via": "phone",
+  "operation": "وارد من بسيوني",
+  "entered": "٤٠ سليم",
+  "balances": [
+   {
+    "party": "بسيوني الدالي",
+    "unit": "بكش",
+    "before": 35,
+    "expected": -5
+   },
+   {
+    "party": "المخزن (تغيير اليوم): إجمالي",
+    "unit": "بكش",
+    "before": null,
+    "expected": -70
+   },
+   {
+    "party": "المخزن (تغيير اليوم): سليم",
+    "unit": "بكش",
+    "before": null,
+    "expected": -76
+   },
+   {
+    "party": "المخزن (تغيير اليوم): تالف",
+    "unit": "بكش",
+    "before": null,
+    "expected": 6
+   }
+  ]
+ },
+ {
+  "n": 15,
+  "place": "office",
+  "farm": "منير الصاوي · المالحة",
+  "via": "here",
+  "operation": "تصفية المالحة",
+  "entered": "عمولة ٥٪ = ٦٬١٠٠",
+  "balances": [
+   {
+    "party": "منير الصاوي · المالحة",
+    "unit": "جنيه (ليه)",
+    "before": 117800,
+    "expected": 111700
+   }
+  ]
+ },
+ {
+  "n": 16,
+  "place": "office",
+  "farm": "حسني عجوة",
+  "via": "here",
+  "operation": "تصفية عجوة",
+  "entered": "عمولة ٥٪ = ٥٬٠٥٠",
+  "balances": [
+   {
+    "party": "حسني عجوة",
+    "unit": "جنيه (ليه)",
+    "before": 98300,
+    "expected": 93250
+   }
+  ]
+ },
+ {
+  "n": 17,
+  "place": "office",
+  "farm": "منير الصاوي · المالحة",
+  "via": "here",
+  "operation": "دفع لمنير",
+  "entered": "٦٠٬٠٠٠",
+  "balances": [
+   {
+    "party": "منير الصاوي · المالحة",
+    "unit": "جنيه (ليه)",
+    "before": 111700,
+    "expected": 51700
+   },
+   {
+    "party": "حسني عجوة",
+    "unit": "جنيه (ليه)",
+    "before": 93250,
+    "expected": 93250
+   }
+  ]
+ }
+]

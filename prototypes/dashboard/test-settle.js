@@ -1,0 +1,20 @@
+// التصفية وتعديلها ورصيد البداية
+require('./lib2').run('E3',async({p,mode,shot,L,C,K,op,save,ok,last,T,nav,DB,err})=>{const farmBal=async t=>{await nav('الحسابات');await C('المزارع','.tabs');return+(await p.locator('main .rw',{hasText:t}).first().locator(':scope > .n').innerText()).replace(/,/g,'')};
+const f1=await farmBal('البحرية');await shot('acc');await nav('الرئيسية');
+await L('.rwb[data-v=cf]');await shot('alert');await C('أكّد','[data-g=ice] .wt2');let r=(await last(1))[0];ok(r.type=='ice'&&r.cf&&r.rep&&!r.wt&&r.q==85,'confirm wd '+JSON.stringify(r));ok(f1-await farmBal('البحرية')==85*55,'farm -4675');
+await op('ice');await C(/القبلية/,'.pp');await shot('iceop');await C('70','.qk');await save();r=(await last(1))[0];ok(r.wt==1&&r.q==70,'ice wt');await op('pay:farm');await C(/القبلية/,'.pp');await shot('pay');ok((await T('.payx')).includes('3,850'),'pay pend');await K(['5','0','0','000']);ok((await T('.ft .wn')).includes('الصافي'),'overpay');await L('.kn');await C('امسح وابدأ');
+// تعديل تصفية مش مدفوعة
+await nav('الحركة');await C(/تصفية مزرعة/);await shot('st1');ok((await T('.bd')).includes('مافيش فرق'),'same');await C(/صالة المرسى/,'.bd');await L('[data-v=pr]');await K(['1','2','0','000']);await shot('st2');ok((await T('.ft .wn')).includes('تأكدها تاني'),'warn');await save();ok((await T('.df')).includes('اللي لسه ليه'),'unpaid diff');await shot('st3');const b0=await DB();await save();r=(await last(1))[0];ok(r.type=='settle'&&r.comm==5000&&!r.adj&&r.net==120000-5000-65*55-800-400,'resettle '+JSON.stringify(r));
+// تعديل بعد ما اتدفعت
+await op('pay:farm');await C(/زهران/,'.pp');await K(['1','2','0','000']);await save();
+const f4=await farmBal('زهران');await op('exp');await C(/زهران/,'.pp');await p.locator('[data-p=day] button').last().click();await L('[data-v="c:0"]');await K(['3','0','0']);await shot('late');ok((await T('.ft .wn')).includes('تأكدها'),'late warn');await save();await nav('الرئيسية');await L('.rwb[data-v=cf]');await shot('alst');await C('راجع وأكّد');ok((await T('.df')).includes('بره البرنامج'),'paid diff');await shot('st4');await save();r=(await last(1))[0];ok(r.adj==-300,'adj '+r.adj);ok(await farmBal('زهران')==f4,'nothing carries '+f4);ok(await p.locator('[data-g=st]').count()==0,'cleared');
+// إلغاء التصفية
+await nav('الحركة');await C(/تصفية مزرعة/);await C('إلغاء الحركة');await C('ألغيها');await C('تراجع','.tin');
+// رصيد البداية
+const add=async(list,btn)=>{await nav('الإعدادات');if(!await p.locator('[data-v=merch].sr').count())await C(/الأسامي والأسعار/);await C(list,'main');await C(btn,'main')};
+await add(/^المبايع/,'ضيف مبيع');await p.fill('[data-k=name]','صالة التجربة');await p.fill('[data-k="O||oa"]','25000');await p.fill('[data-k="O||ob"]','٤٠');await shot('op1');await C('احفظ','.ft');r=(await last(1))[0];ok(r.type=='open'&&r.amt==25000&&r.boxes==40,'open merch '+JSON.stringify(r));
+await p.locator('main .rw',{hasText:'صالة التجربة'}).click();ok(await p.inputValue('[data-k="O||oa"]')=='25000','prefill');await C('الفلوس ليه');await C('احفظ','.ft');r=(await last(1))[0];ok(r.amt==-25000&&r.rep,'sign');
+await add(/^العملاء/,'ضيف عميل');await p.fill('[data-k=name]','عميل تجربة');await C('مزرعة كمان');await p.fill('[data-k=F0]','شرق');await p.fill('[data-k=F1]','غرب');await p.fill('[data-k="O|0|oa"]','9000');await p.fill('[data-k="O|1|ob"]','15');await shot('op2');await C('احفظ','.ft');r=await last(2);ok(r[0].amt==9000&&r[1].boxes==15&&r[0].p!=r[1].p,'farms open');
+await op('trip');await C('سواق جديد');await p.fill('[data-k=name]','سواق تجربة');await p.fill('[data-k="O||oa"]','500');await shot('op3');await C('احفظ وكمّل');ok(await p.locator('.cho').count()==0,'no money opened');await C('سواق تجربة','.pp');ok((await T('.cho')).includes('سواق تجربة'),'continue');ok((await last(1))[0].amt==500,'drv open');
+await nav('الإعدادات');if(!await p.locator('[data-v="wh|"]').count())await C(/الأسامي والأسعار/);await C(/بكش المخزن في البداية/);await shot('wh');await p.fill('[data-k=ob]','1300');await C('احفظ','.ft');r=(await last(1))[0];ok(r.p=='WH'&&r.boxes==1300&&r.rep,'wh')
+})

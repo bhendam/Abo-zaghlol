@@ -1,0 +1,20 @@
+// الفاتورة سطر واحد في كل شاشة، بعد كل خطوة
+require('./lib2').run('E2',async({p,mode,shot,L,C,K,op,save,ok,last,T,nav,err})=>{const N=async l=>+(await l.first().innerText()).replace(/[,\s]/g,'').replace('−','-');
+const st=async(t,k)=>{await nav('الحسابات');await C(k,'.tabs');await p.locator('main .rw',{hasText:t}).first().click();const v={m:await N(p.locator('.tot2 .n')),b:await N(p.locator('.tot2 .bk')),n:await p.locator('button.l3',{hasText:/فاتورة بيع/}).count(),d:await p.locator('button.l3',{hasText:'مسودة'}).count()};if((await p.locator('.tot2 .fg').first().innerText()).includes('ليه عندك'))v.m=-v.m;return v};
+const all=async()=>{await p.waitForTimeout(480);const o={f:await st('القبلية','المزارع'),a:await st('حلقة الدلتا','المبايع'),z:await st('صالة الجزيرة','المبايع')};for(const[k,l]of[['','all'],['bk','bak'],['fish','fish']]){await nav('الحركة');await L(`.tabs [data-v="${k}"]`);o[l]=await p.locator('main .mv',{hasText:'القبلية ←'}).count()}await L('.tabs [data-v=""]');await nav('الرئيسية');if(await p.locator('.rwb[data-v=dr][aria-expanded=false]').count())await L('.rwb[data-v=dr]');o.home=await p.locator('.lst .mv',{hasText:'القبلية ←'}).count();o.dr=+(await p.locator('[data-g=price] h3 b').innerText().catch(()=>0));return o};
+const exp=(n,o,s,x)=>{const g={fb:o.f.b-s.f.b,fm:o.f.m-s.f.m,fn:o.f.n-s.f.n,ab:o.a.b-s.a.b,am:o.a.m-s.a.m,an:o.a.n-s.a.n,zb:o.z.b-s.z.b,zm:o.z.m-s.z.m,zn:o.z.n-s.z.n,all:o.all-s.all,bak:o.bak-s.bak,fish:o.fish-s.fish,dr:o.dr-s.dr};for(const k in g)if(g[k]!==(x[k]||0))err.push(`${mode} ${n}: ${k}=${g[k]} المتوقع ${x[k]||0}`)};
+await shot('home');
+const s=await all();const open=async()=>{await nav('الحركة');await p.locator('main .mv',{hasText:'القبلية ←'}).first().click()};
+await op('sale');await C(/القبلية/,'.pp');await p.fill('#pq','الدلتا');await C(/الدلتا/,'#lnl');await K(['7','0']);await shot('draftform');await p.waitForTimeout(460);await p.locator('.ks2').dblclick();
+exp('مسودة',await all(),s,{fb:-70,ab:70,fn:1,an:1,all:1,bak:1,fish:1,dr:1});await shot('homedraft');
+await open();await shot('edit');await L('.fd[data-v=n]');await K(['6','0']);await save();exp('العدد 60',await all(),s,{fb:-60,ab:60,fn:1,an:1,all:1,bak:1,fish:1,dr:1});await st('حلقة الدلتا','المبايع');await shot('stdraft');
+// من صفحة المبيع نفسها
+await p.locator('button.l3',{hasText:'مسودة'}).first().click();await L('.fd[data-v=pr]');await K(['9','0','000']);await save();exp('السعر',await all(),s,{fb:-60,fm:90000,ab:60,am:90000,fn:1,an:1,all:1,bak:1,fish:1});
+await open();await p.locator('.fl .pl2').last().click();await p.fill('#pq','الجزير');await C(/الجزيرة/,'.fl .pp');await shot('chg');await save();exp('المبيع',await all(),s,{fb:-60,fm:90000,zb:60,zm:90000,fn:1,zn:1,all:1,bak:1,fish:1});await st('القبلية','المزارع');await shot('stfarm');await C('البكش','.seg:has([data-a=lf])');await shot('stfarmb');await C('الكل','.seg:has([data-a=lf])');
+await open();await L('[data-v=pr]');await K(['0']);await save();exp('رجعت مسودة',await all(),s,{fb:-60,zb:60,fn:1,zn:1,all:1,bak:1,fish:1,dr:1});
+for(const o of['emp','sale']){await op(o);await C(/القبلية/,'.pp');await p.fill('#pq','الجزير');await C(/الجزيرة/,o=='sale'?'#lnl':'.pp');await K(['6','0']);ok(await p.locator('.ft .wn').count()==1,'similar '+o);if(o=='sale')await shot('similar');await L('.kn');if(await p.locator('.kn').count())await L('.kn')}
+await op('disc');await p.fill('#pq','الجزير');await C(/الجزيرة/,'.pp');await C('سماح','.ch');await K(['5']);ok((await p.locator('.ft .wn').innerText()).includes('مسودة'),'disc draft');await L('.kn');if(await p.locator('.kn').count())await L('.kn');
+// تحصيل من المبيع مايلمسش الفاتورة
+await op('coll');await p.fill('#pq','الجزير');await C(/الجزيرة/,'.pp');await K(['5','0','0']);await save();exp('تحصيل',await all(),s,{fb:-60,zb:60,zm:-500,fn:1,zn:1,all:1,bak:1,fish:1,dr:1});
+await open();await C('إلغاء الحركة');await C('ألغيها');exp('إلغاء',await all(),s,{zm:-500})
+})

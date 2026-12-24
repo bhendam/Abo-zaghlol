@@ -1,0 +1,618 @@
+[
+ {
+  "n": 1,
+  "time": "16:18",
+  "place": "store",
+  "farm": "منير الصاوي · المالحة",
+  "via": "here",
+  "operation": "عميل جديد بمزرعتين وصادر ١٥٠ بكسة للمالحة، والسواق أضفته من جوه العملية",
+  "entered": "١٥٠ بكسة، سعيد الدكش",
+  "balances": [
+   {
+    "party": "المالحة",
+    "unit": "بكش",
+    "before": 0,
+    "after": 150,
+    "expected": 150
+   },
+   {
+    "party": "المخزن (إجمالي)",
+    "unit": "بكش",
+    "before": 773,
+    "after": 623,
+    "expected": 623
+   },
+   {
+    "party": "المخزن (سليم)",
+    "unit": "بكش",
+    "before": 765,
+    "after": 615,
+    "expected": 615
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "بكش",
+    "before": 1599,
+    "after": 1749,
+    "expected": 1749
+   }
+  ],
+  "match": true,
+  "hesitation": "بعد حفظ العميل فتحلي مزرعة «الجسر» (التانية) مش الافتراضية «المالحة». لو كتبت العدد على طول كان راح على المزرعة الغلط. ومزارع جديدة مكتوب جنبها «متصفّية».",
+  "screenshot": "../trader-day-2/shots/11-sader-a-saved.png"
+ },
+ {
+  "n": 2,
+  "time": "16:18",
+  "place": "store",
+  "farm": "حسني عجوة",
+  "via": "here",
+  "operation": "صادر ١٠٠ بكسة لعجوة",
+  "entered": "١٠٠ بكسة، سعيد",
+  "balances": [
+   {
+    "party": "حسني عجوة",
+    "unit": "بكش",
+    "before": 0,
+    "after": 100,
+    "expected": 100
+   },
+   {
+    "party": "المخزن (إجمالي)",
+    "unit": "بكش",
+    "before": 623,
+    "after": 523,
+    "expected": 523
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "بكش",
+    "before": 1749,
+    "after": 1849,
+    "expected": 1849
+   }
+  ],
+  "match": true,
+  "hesitation": "مافيش. الاسم اللي بحثت بيه انتقل لخانة العميل.",
+  "screenshot": "../trader-day-2/shots/16-agwa-saved.png"
+ },
+ {
+  "n": 3,
+  "time": "16:20",
+  "place": "farm",
+  "farm": "حسني عجوة",
+  "via": "phone",
+  "operation": "تليفون وأنا بدخل فاتورة المالحة: عجوة حمّل للزيني",
+  "entered": "الزيني ٥٠ بكسة، من غير سعر، ونسيت السواق",
+  "balances": [
+   {
+    "party": "المبايع (كلهم)",
+    "unit": "بكش",
+    "before": 1999,
+    "after": 2049,
+    "expected": 2049
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "بكش",
+    "before": 1849,
+    "after": 1799,
+    "expected": 1799
+   }
+  ],
+  "match": true,
+  "hesitation": "النص اللي كتبته فضل متعلّق فوق ورجعتله بلمسة. السواق مابيتنقلش من التطليع، وقالي بعد الحفظ «من غير سواق».",
+  "screenshot": "../trader-day-2/shots/28-call1-agwa-saved-nodriver.png"
+ },
+ {
+  "n": 4,
+  "time": "16:20",
+  "place": "farm",
+  "farm": "منير الصاوي · المالحة",
+  "via": "here",
+  "operation": "فاتورة المالحة: الزيني ٦٠ ونجاة ٤٠ (مبيع جديد)",
+  "entered": "٦٠ + ٤٠ من غير سعر، سعيد",
+  "balances": [
+   {
+    "party": "المبايع (كلهم)",
+    "unit": "بكش",
+    "before": 2049,
+    "after": 2149,
+    "expected": 2149
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "بكش",
+    "before": 1799,
+    "after": 1699,
+    "expected": 1699
+   },
+   {
+    "party": "المبايع (كلهم)",
+    "unit": "فلوس",
+    "before": 6212850,
+    "after": 6212850,
+    "expected": 6212850
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "فلوس",
+    "before": 2079750,
+    "after": 2079750,
+    "expected": 2079750
+   }
+  ],
+  "match": true,
+  "hesitation": "رجعت للمكتوب زي ما هو: ٦٠ والسواق.",
+  "screenshot": "../trader-day-2/shots/32-malha-saved.png"
+ },
+ {
+  "n": 5,
+  "time": "16:20",
+  "place": "farm",
+  "farm": "حسني عجوة",
+  "via": "phone",
+  "operation": "تليفون ٢: عجوة حمّل لبسيوني (مبيع جديد)",
+  "entered": "٣٠ بكسة، سعيد",
+  "balances": [
+   {
+    "party": "المبايع (كلهم)",
+    "unit": "بكش",
+    "before": 2149,
+    "after": 2179,
+    "expected": 2179
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "بكش",
+    "before": 1699,
+    "after": 1669,
+    "expected": 1669
+   }
+  ],
+  "match": true,
+  "hesitation": "دوسة واحدة على عجوة من كروت المزارع. مكتوب تحت اسمه «عنده ٥٠». السواق فضل متعلّم.",
+  "screenshot": "../trader-day-2/shots/34-agwa-bas-30.png"
+ },
+ {
+  "n": 6,
+  "time": "16:20",
+  "place": "farm",
+  "farm": "حسني عجوة",
+  "via": "phone",
+  "operation": "تليفون ٣: العدد ٣٥ مش ٣٠ — صلّحت",
+  "entered": "٣٥ بدل ٣٠",
+  "balances": [
+   {
+    "party": "المبايع (كلهم)",
+    "unit": "بكش",
+    "before": 2179,
+    "after": 2184,
+    "expected": 2184
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "بكش",
+    "before": 1669,
+    "after": 1664,
+    "expected": 1664
+   },
+   {
+    "party": "حسني عجوة",
+    "unit": "بكش",
+    "before": 20,
+    "after": 15,
+    "expected": 15
+   }
+  ],
+  "match": true,
+  "hesitation": "دوسة على الفاتورة في «آخر فاتورة»، وورّاني قبل ← بعد للمزرعة والمبيع. سهلة.",
+  "screenshot": "../trader-day-2/shots/36-fix-35.png"
+ },
+ {
+  "n": 7,
+  "time": "16:21",
+  "place": "farm",
+  "farm": "منير الصاوي · المالحة",
+  "via": "here",
+  "operation": "مصاريف المالحة: تلج ٣٠×٥٠، سعيد ١٨٠٠، عمال ٨٠٠، نثريات ١٠٠",
+  "entered": "٤٢٠٠",
+  "balances": [
+   {
+    "party": "المالحة",
+    "unit": "جنيه (عليه)",
+    "before": 0,
+    "after": 4200,
+    "expected": 4200
+   }
+  ],
+  "match": true,
+  "hesitation": "التلج والمشوار مقترحين ومابيتحسبوش إلا بتأكيد، وبعد التأكيد بيقول «متأكد» و«رجوع». المشوار كان مقترح ٨٠٠ وكتبت ١٨٠٠.",
+  "screenshot": "../trader-day-2/shots/47-expenses-saved.png"
+ },
+ {
+  "n": 8,
+  "time": "16:21",
+  "place": "farm",
+  "farm": "حسني عجوة",
+  "via": "phone",
+  "operation": "مصاريف عجوة بالتليفون: تلج ٢٠×٥٠، سعيد ١٢٠٠، عمال ٥٠٠",
+  "entered": "٢٧٠٠",
+  "balances": [
+   {
+    "party": "حسني عجوة",
+    "unit": "جنيه (عليه)",
+    "before": 0,
+    "after": 2700,
+    "expected": 2700
+   }
+  ],
+  "match": true,
+  "hesitation": "مافيش. ساب لي سعر التلج ٥٠ اللي كتبته في المزرعة اللي قبلها كمقترح.",
+  "screenshot": "../trader-day-2/shots/48-agwa-expenses.png"
+ },
+ {
+  "n": 9,
+  "time": "16:22",
+  "place": "farm",
+  "farm": "المزرعتين",
+  "via": "here",
+  "operation": "كتبت أسعار الأربع فواتير من «مسودات»",
+  "entered": "٧٢٠٠٠ / ٥٠٠٠٠ / ٦١٠٠٠ / ٤٠٠٠٠",
+  "balances": [
+   {
+    "party": "منير · المالحة",
+    "unit": "جنيه (ليه)",
+    "before": -4200,
+    "after": 117800,
+    "expected": 117800
+   },
+   {
+    "party": "حسني عجوة",
+    "unit": "جنيه (ليه)",
+    "before": -2700,
+    "after": 98300,
+    "expected": 98300
+   },
+   {
+    "party": "المعلم فوزي الزيني",
+    "unit": "جنيه",
+    "before": 0,
+    "after": 133000,
+    "expected": 133000
+   },
+   {
+    "party": "المعلمة نجاة",
+    "unit": "جنيه",
+    "before": 0,
+    "after": 50000,
+    "expected": 50000
+   },
+   {
+    "party": "بسيوني الدالي",
+    "unit": "جنيه",
+    "before": 0,
+    "after": 40000,
+    "expected": 40000
+   }
+  ],
+  "match": true,
+  "hesitation": "مافيش. المسودات متجمعة بالمزرعة وسعر البكشة ظاهر.",
+  "screenshot": "../trader-day-2/shots/51-prices-saved.png"
+ },
+ {
+  "n": 10,
+  "time": "16:22",
+  "place": "farm",
+  "farm": "مراجعة بالاسم",
+  "via": "here",
+  "operation": "فتحت كل مزرعة وكل مبيع باسمه",
+  "entered": "بحث في التقارير",
+  "balances": [
+   {
+    "party": "منير · المالحة",
+    "unit": "بكش",
+    "before": 50,
+    "after": 50,
+    "expected": 50
+   },
+   {
+    "party": "منير · الجسر",
+    "unit": "بكش",
+    "before": 0,
+    "after": 0,
+    "expected": 0
+   },
+   {
+    "party": "منير · الجسر",
+    "unit": "جنيه",
+    "before": 0,
+    "after": 0,
+    "expected": 0
+   },
+   {
+    "party": "حسني عجوة",
+    "unit": "بكش",
+    "before": 15,
+    "after": 15,
+    "expected": 15
+   },
+   {
+    "party": "المعلم فوزي الزيني",
+    "unit": "بكش",
+    "before": 110,
+    "after": 110,
+    "expected": 110
+   },
+   {
+    "party": "المعلمة نجاة",
+    "unit": "بكش",
+    "before": 40,
+    "after": 40,
+    "expected": 40
+   },
+   {
+    "party": "بسيوني الدالي",
+    "unit": "بكش",
+    "before": 35,
+    "after": 35,
+    "expected": 35
+   },
+   {
+    "party": "منير · المالحة",
+    "unit": "جنيه",
+    "before": 117800,
+    "after": 117800,
+    "expected": 117800
+   },
+   {
+    "party": "حسني عجوة",
+    "unit": "جنيه",
+    "before": 98300,
+    "after": 98300,
+    "expected": 98300
+   }
+  ],
+  "match": true,
+  "hesitation": "مافيش حاجة راحت على المزرعة الغلط.",
+  "screenshot": "../trader-day-2/shots/53-check-agwa.png"
+ },
+ {
+  "n": 11,
+  "time": "16:22",
+  "place": "office",
+  "farm": "بسيوني الدالي",
+  "via": "here",
+  "operation": "تحصيل من بسيوني ٤٥ ألف وهو عليه ٤٠",
+  "entered": "٤٥٠٠٠",
+  "balances": [
+   {
+    "party": "بسيوني الدالي",
+    "unit": "جنيه",
+    "before": 40000,
+    "after": -5000,
+    "expected": -5000
+   },
+   {
+    "party": "بسيوني الدالي",
+    "unit": "بكش",
+    "before": 35,
+    "after": 35,
+    "expected": 35
+   }
+  ],
+  "match": true,
+  "hesitation": "مافيش. قبل الحفظ ورّاني «عليه ٤٠٠٠٠ ← ليه عندك ٥٠٠٠».",
+  "screenshot": "../trader-day-2/shots/58-collect.png"
+ },
+ {
+  "n": 12,
+  "time": "16:23",
+  "place": "store",
+  "farm": "المخزن والمبايع",
+  "via": "here",
+  "operation": "أمين المخزن بلّغ آخر اليوم: رجوع البكش",
+  "entered": "الزيني ١٠٠ (٤ تالف)، نجاة ٤٠ (٢ تالف)، بسيوني ٤٠ سليم",
+  "balances": [
+   {
+    "party": "المعلم فوزي الزيني",
+    "unit": "بكش",
+    "before": 110,
+    "after": 10,
+    "expected": 10
+   },
+   {
+    "party": "المعلمة نجاة",
+    "unit": "بكش",
+    "before": 40,
+    "after": 0,
+    "expected": 0
+   },
+   {
+    "party": "بسيوني الدالي",
+    "unit": "بكش",
+    "before": 35,
+    "after": -5,
+    "expected": -5
+   },
+   {
+    "party": "المخزن (إجمالي)",
+    "unit": "بكش",
+    "before": 523,
+    "after": 703,
+    "expected": 703
+   },
+   {
+    "party": "المخزن (سليم)",
+    "unit": "بكش",
+    "before": 515,
+    "after": 689,
+    "expected": 689
+   },
+   {
+    "party": "المخزن (تالف)",
+    "unit": "بكش",
+    "before": 8,
+    "after": 14,
+    "expected": 14
+   },
+   {
+    "party": "المبايع (كلهم)",
+    "unit": "جنيه",
+    "before": 6212850,
+    "after": 6390850,
+    "expected": 6390850
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "جنيه",
+    "before": 2079750,
+    "after": 2295850,
+    "expected": 2295850
+   }
+  ],
+  "match": true,
+  "hesitation": "لو سيبت خانة التالف فاضية بيقول «مستني فرز»، وده مظبوط. للسليم كله كتبت صفر.",
+  "screenshot": "../trader-day-2/shots/66-home-after-returns.png"
+ },
+ {
+  "n": 13,
+  "time": "16:23",
+  "place": "office",
+  "farm": "منير الصاوي · المالحة",
+  "via": "here",
+  "operation": "تصفية المالحة: كتبت ٥٪ بدل المقترح ٤٫١٧",
+  "entered": "عمولة ٦١٠٠",
+  "balances": [
+   {
+    "party": "منير · المالحة",
+    "unit": "جنيه (ليه)",
+    "before": 117800,
+    "after": 111700,
+    "expected": 111700
+   },
+   {
+    "party": "حسني عجوة",
+    "unit": "جنيه (ليه)",
+    "before": 98300,
+    "after": 98300,
+    "expected": 98300
+   }
+  ],
+  "match": true,
+  "hesitation": "المقترح «٤ على ٩٦» (٥١٠٠). الأساس والمصاريف مكتوبين تحت، وتغيير النسبة سهل.",
+  "screenshot": "../trader-day-2/shots/70-settled-malha.png"
+ },
+ {
+  "n": 14,
+  "time": "16:23",
+  "place": "office",
+  "farm": "حسني عجوة",
+  "via": "here",
+  "operation": "تصفية عجوة ٥٪",
+  "entered": "عمولة ٥٠٥٠",
+  "balances": [
+   {
+    "party": "حسني عجوة",
+    "unit": "جنيه (ليه)",
+    "before": 98300,
+    "after": 93250,
+    "expected": 93250
+   },
+   {
+    "party": "منير · المالحة",
+    "unit": "جنيه (ليه)",
+    "before": 111700,
+    "after": 111700,
+    "expected": 111700
+   }
+  ],
+  "match": true,
+  "hesitation": "رسالة «ادفع له ١١١٧٠٠» بتاعة منير فضلت على شاشة تصفية عجوة شوية.",
+  "screenshot": "../trader-day-2/shots/73-agwa-settled.png"
+ },
+ {
+  "n": 15,
+  "time": "16:24",
+  "place": "office",
+  "farm": "منير الصاوي · المالحة",
+  "via": "here",
+  "operation": "دفعت لمنير ٦٠ ألف من صافي المالحة",
+  "entered": "٦٠٠٠٠",
+  "balances": [
+   {
+    "party": "منير · المالحة",
+    "unit": "جنيه (ليه)",
+    "before": 111700,
+    "after": 51700,
+    "expected": 51700
+   },
+   {
+    "party": "منير · الجسر",
+    "unit": "جنيه",
+    "before": 0,
+    "after": 0,
+    "expected": 0
+   },
+   {
+    "party": "حسني عجوة",
+    "unit": "جنيه (ليه)",
+    "before": 93250,
+    "after": 93250,
+    "expected": 93250
+   }
+  ],
+  "match": true,
+  "hesitation": "مافيش. زرار «ادفع له» من قايمة التصفية، والاسم في رسالة التأكيد.",
+  "screenshot": "../trader-day-2/shots/76-paid.png"
+ },
+ {
+  "n": 16,
+  "time": "16:25",
+  "place": "store",
+  "farm": "حسني عجوة",
+  "via": "here",
+  "operation": "تلج منسي ٥ بلاطات بعد التصفية (اختبار)",
+  "entered": "٥ بلاطات",
+  "balances": [
+   {
+    "party": "حسني عجوة",
+    "unit": "جنيه (ليه)",
+    "before": 93250,
+    "after": 93250,
+    "expected": 93250
+   }
+  ],
+  "match": true,
+  "hesitation": "أحسن من المرة اللي فاتت: قال إنه اتحسب على المصنع بس وفيه زرار «أكّد على المزرعة».",
+  "screenshot": "../trader-day-2/shots/89-late-ice-saved.png"
+ },
+ {
+  "n": 17,
+  "time": "16:25",
+  "place": "store",
+  "farm": "مختار زهران",
+  "via": "here",
+  "operation": "سيبت فاتورة نص مكتوبة وقفلت البرنامج وفتحته (اختبار)",
+  "entered": "٧ بكشات من غير حفظ",
+  "balances": [
+   {
+    "party": "المخزن (إجمالي)",
+    "unit": "بكش",
+    "before": 703,
+    "after": 703,
+    "expected": 703
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "جنيه",
+    "before": 2224700,
+    "after": 2224700,
+    "expected": 2224700
+   }
+  ],
+  "match": true,
+  "hesitation": "الرئيسية بتقول «واحدة ماخلصتش».",
+  "screenshot": "../trader-day-2/shots/92-home-after-reopen.png"
+ }
+]
