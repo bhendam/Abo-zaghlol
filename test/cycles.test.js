@@ -43,7 +43,7 @@ test('كذا مزرعة للعميل: المستخدم يختار، ولو وا�
   open(b, 'f3');
   const byClient = sale({ farmId: undefined, clientId: 'c1' });
   assert.equal(b.do('sale', byClient).farmId, 'f3', 'المفتوحة مش الافتراضية');
-  assert.equal(b.do('expense', { clientId: 'c1', amount: 5, note: 'x' }).farmId, 'f3');
+  assert.equal(b.do('expense', { category: 'عمال', clientId: 'c1', amount: 5, note: 'x' }).farmId, 'f3');
   assert.equal(b.do('payFarm', { clientId: 'c1', amount: 5 }).farmId, 'f1', 'الدفع مالوش دعوة بالدورة');
   open(b, 'f1');
   assert.deepEqual(fails(() => b.do('sale', byClient), 'CHOOSE_FARM').farms, ['f1', 'f3']);
@@ -97,7 +97,7 @@ test('بكش وفلوس ومصاريف وتلج المزرعة من غير دو�
   b.do('box', { from: 'WH', to: 'f1', intact: 70 });
   b.do('box', { from: 'f1', to: 'm1', intact: 5 });
   b.do('payFarm', { farmId: 'f1', amount: EGP(100) });
-  b.do('expense', { farmId: 'f1', amount: EGP(50), note: 'تجهيز' });
+  b.do('expense', { category: 'عمال', farmId: 'f1', amount: EGP(50), note: 'تجهيز' });
   b.ice({ farmId: 'f1', factoryId: 'i1', qty: 2, supplierPrice: EGP(50) });
   open(b);
   b.do('sale', sale());

@@ -52,14 +52,14 @@ test('إضافة متأخرة لتطليعة قديمة بتاريخها: مصر
   const b = book();
   b.do('setEntity', { entityId: 'd2', kind: 'driver', name: 'سواق باء' });
   b.do('sale', sale({ date: '2026-12-18', driverId: 'd1' }));
-  b.do('expense', { date: '2026-12-18', farmId: 'f1', amount: EGP(200), note: 'عمال' });
+  b.do('expense', { category: 'عمال', date: '2026-12-18', farmId: 'f1', amount: EGP(200), note: 'عمال' });
   b.ice({ date: '2026-12-18', farmId: 'f1', factoryId: 'i1', qty: 3, supplierPrice: EGP(50) });
   let [l] = loads(b.s);
   assert.deepEqual([l.expenses.length, l.expenseTotal, l.iceQty], [1, EGP(200), 3]);
   assert.deepEqual(statement(b.s, 'f1').map(r => r.date), Array(3).fill('2026-12-18'));
   b.do('sale', sale({ date: '2026-12-18', driverId: 'd2' }));
   assert.equal(unassignedCosts(b.s).length, 2, 'تطليعتين ومافيش سواق: مانخمّنش');
-  const y = b.do('expense', { date: '2026-12-18', farmId: 'f1', driverId: 'd2', amount: EGP(90), note: 'عمال' });
+  const y = b.do('expense', { category: 'عمال', date: '2026-12-18', farmId: 'f1', driverId: 'd2', amount: EGP(90), note: 'عمال' });
   assert.deepEqual(loads(b.s).map(x => x.expenseTotal), [0, EGP(90)]);
   assert.equal(y.driverId, 'd2');
   assert.equal(b.cash('d2'), 0, 'السواق على المصروف بيان بس');

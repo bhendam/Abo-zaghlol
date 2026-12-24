@@ -62,7 +62,7 @@ test('المحتاج تأكيد: كل نوع بمكانه، ويختفي لما 
   const x = b.do('sale', sale({ driverId: 'd1', boxes: 5, amount: 0 }));
   const i = b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 2, supplierPrice: EGP(50) });
   const u = b.do('box', { from: 'm2', to: 'WH', unsorted: 9 });
-  const e = b.do('expense', { farmId: 'f2', amount: EGP(5), note: 'x' });
+  const e = b.do('expense', { category: 'عمال', farmId: 'f2', amount: EGP(5), note: 'x' });
   b.do('confirmDay', { farmId: 'f2', date: T });
   assert.equal(todo(b).some(k => k.kind === 'day'), false);
   b.do('edit', { id: e.id, amount: EGP(6) });

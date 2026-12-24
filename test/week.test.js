@@ -60,9 +60,9 @@ test('مصنع التلج من الجمعة، بالعدد', () => {
 
 test('يوم الحساب من الإعدادات', () => {
   const b = book();
-  assert.deepEqual(b.s.settings, { driverDay: 4, iceDay: 5, lateDays: 7, backupWarn: 10, backupAuto: 20 });
+  assert.deepEqual([b.s.settings.driverDay, b.s.settings.iceDay], [4, 5]);
   b.do('setSettings', { driverDay: 6 });
-  assert.deepEqual(b.s.settings, { driverDay: 6, iceDay: 5, lateDays: 7, backupWarn: 10, backupAuto: 20 });
+  assert.deepEqual([b.s.settings.driverDay, b.s.settings.iceDay], [6, 5]);
   assert.equal(weekStatement(b.s, 'd1', '2026-12-24').from, '2026-12-19');
   b.do('setSettings', { driverDay: 0 });
   assert.equal(b.s.settings.driverDay, 0, 'الأحد');

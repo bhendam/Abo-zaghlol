@@ -107,7 +107,7 @@ test('إلغاء التصفية بعد تعديل يرجّع الدورة ويل
 test('الصافي المتوقع قبل التصفية = الرصيد بعدها', () => {
   const b = book();
   b.do('sale', sale());
-  b.do('expense', { farmId: 'f1', amount: EGP(1000), note: 'عمال' });
+  b.do('expense', { category: 'عمال', farmId: 'f1', amount: EGP(1000), note: 'عمال' });
   assert.equal(b.cash('f1'), EGP(99000));
   const e = expectedNet(b.s, 'f1', 4, 96);
   b.do('settle', settle());

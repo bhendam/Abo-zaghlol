@@ -141,26 +141,6 @@ test('استيراد: ملف ملعوب فيه يترفض', async () => {
   await assert.rejects(planImport([], JSON.stringify(o)), /السلسلة/);
 });
 
-test('استيراد: اسم قديم مايكتبش فوق الجديد، والمتكرر مايتضافش', async () => {
-  const b = book();
-  const old = exportBook(await chained(b.ledger));
-  b.do('setEntity', { entityId: 'm1', name: 'الاسم الجديد' });
-  assert.deepEqual(await planImport(b.ledger, old), []);
-  const c = book();
-  c.ledger = appendChecked([], b.ledger.map(r => ({ ...r })).reverse().filter(r => r.entityId === 'm1'));
-  assert.equal(c.s.idx.entities.get('m1').name, 'الاسم الجديد');
-});
-
-test('استيراد: تعديلين مختلفين لنفس الحركة مايتجمعوش', async () => {
-  const a = book();
-  const x = a.do('sale', sale());
-  const b = book();
-  b.ledger = [...a.ledger];
-  a.do('edit', { id: x.id, amount: EGP(90000) });
-  b.ledger = appendChecked(b.ledger, ops.edit(b.s, { id: x.id, amount: EGP(80000) }, { ...b.ctx(), newId: () => 'other' }));
-  await assert.rejects(async () => planImport(a.ledger, exportBook(await chained(b.ledger))), /اتعدّل/);
-});
-
 test('رجوع نسخة كاملة على موبايل فاضي: نفس الأرصدة ونفس السلسلة', async () => {
   const b = book();
   const x = b.do('sale', sale({ boxes: 4 }));

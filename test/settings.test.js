@@ -27,11 +27,11 @@ test('الاسم مايبقاش فاضي، واللوجو صورة صغيرة ب
   assert.throws(() => b.do('setCompany', { logo: 'data:image/png;base64,' + 'A'.repeat(400000) }), /كبير/);
 });
 
-test('استيراد بيانات شركة قديمة مايكتبش فوق الجديدة، والقفل مابيمنعهاش', () => {
+test('بيانات الشركة: كل خانة بآخر قيمة ليها في السجل، والقفل مابيمنعهاش', () => {
   const b = book();
   const old = b.do('setCompany', { name: 'الاسم القديم', phone: '000' });
   const c = book();
-  c.ledger = appendChecked(c.ledger, [{ ...old, id: 'n', createdAt: '2027-01-01T00:00:00.000Z', name: 'الاسم الجديد', phone: undefined }, old]);
+  c.ledger = appendChecked(c.ledger, [old, { ...old, id: 'n', opId: 'n', createdAt: '2020-01-01T00:00:00.000Z', name: 'الاسم الجديد', phone: undefined }]);
   assert.deepEqual(c.s.company, { name: 'الاسم الجديد', phone: '000', logo: '' });
   b.do('lockPeriod', { until: '2026-12-31' });
   b.do('setCompany', { phone: '1' });

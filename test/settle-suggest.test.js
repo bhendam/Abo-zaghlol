@@ -11,7 +11,7 @@ const cycle = () => {
   b.do('sale', sale({ amount: EGP(60000) })); b.do('sale', sale({ merchantId: 'm2', amount: EGP(41000) }));
   b.ice({ farmId: 'f1', factoryId: 'i1', qty: 10, supplierPrice: EGP(50), farmPrice: EGP(55) });
   b.do('trip', { farmId: 'f1', driverId: 'd1', supplierFare: EGP(700), farmFare: EGP(800) });
-  b.do('expense', { farmId: 'f1', amount: EGP(200), note: 'عمال' });
+  b.do('expense', { category: 'عمال', farmId: 'f1', amount: EGP(200), note: 'عمال' });
   return b;
 };
 const st = b => b.s.settlements[0];
@@ -58,10 +58,10 @@ test('تعديل المجموع بالنقصان: تنازل باسمه، وال
   const m = monthSummary(b.s, '2026-12');
   assert.deepEqual([m.expenseCuts, m.net], [EGP(50), EGP(4200 + 50 + 100 - 50)]);
   b.do('cancel', { id: st(b).id });
-  assert.equal(b.s.cycles.get('f1').costTotal, EGP(1500), 'إلغاء التصفية: التنازل يفضل ظاهر في بنود الدورة');
-  assert.equal(settleSuggestion(b.s, { farmId: 'f1' }).cuts, EGP(50));
+  assert.equal(b.s.cycles.get('f1').costTotal, EGP(1550), 'إلغاء التصفية بيلغي الفرق اللي اتعمل معاها');
+  assert.equal(settleSuggestion(b.s, { farmId: 'f1' }).cuts, 0);
   b.do('settle', settle());
-  assert.equal(st(b).costsNow, EGP(1500), 'مايتخصمش مرتين');
+  assert.equal(st(b).costsNow, EGP(1550));
 });
 
 test('من غير سبب: الحفظ مايقفش، والبند اسمه «فرق مصاريف» ويتغيّر بعد كده من غير ما الصافي يتحرك', () => {

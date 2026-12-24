@@ -13,7 +13,7 @@ const settled = (o = {}) => {
   b.st = b.do('settle', settle({ date: '2026-12-19', ...o }), { acceptPending: true });
   return b;
 };
-const late = { date: D, farmId: 'f1', amount: EGP(200), note: 'عمال' };
+const late = { category: 'عمال', date: D, farmId: 'f1', amount: EGP(200), note: 'عمال' };
 const ask = (b, name, input) => { try { b.do(name, input); } catch (e) { return e; } assert.fail('المفروض ينبّه الأول'); };
 
 test('مصروف متأخر: تنبيه بالصافي القديم والجديد، وبعد الموافقة تصفيته هي اللي تتغيّر', () => {
@@ -78,19 +78,19 @@ test('تعديله وإلغاؤه وإلغاء التصفية بعده', () => {
 
 test('لو يومها فيه تطليعة لسه مفتوحة أو مافيهوش تطليعة: الدورة المفتوحة', () => {
   const b = settled();
-  b.do('expense', { ...late, date: '2026-12-17' });
+  b.do('expense', { category: 'عمال', ...late, date: '2026-12-17' });
   assert.equal(b.s.cycles.get('f1').costTotal, EGP(200), 'يوم من غير تطليعة');
   b.do('sale', sale({ date: D, driverId: 'd2' }));
   b.do('expense', late);
-  b.do('expense', { ...late, driverId: 'd2' });
+  b.do('expense', { category: 'عمال', ...late, driverId: 'd2' });
   assert.equal(b.s.cycles.get('f1').costTotal, EGP(600));
-  assert.equal(ask(b, 'expense', { ...late, driverId: 'd1' }).code, 'CONFIRM', 'السواق بيقول إنها المتصفّية');
+  assert.equal(ask(b, 'expense', { category: 'عمال', ...late, driverId: 'd1' }).code, 'CONFIRM', 'السواق بيقول إنها المتصفّية');
   assert.equal(b.s.settlements[0].pending, null);
 });
 
 test('نقل مصروف مفتوح لتطليعة متصفّية ينبّه، وتعديل البيان بس لأ', () => {
   const b = settled();
-  const x = b.do('expense', { ...late, date: '2026-12-20' });
+  const x = b.do('expense', { category: 'عمال', ...late, date: '2026-12-20' });
   const y = b.do('edit', { id: x.id, note: 'تحميل' });
   assert.equal(ask(b, 'edit', { id: y.id, date: D }).netDelta, -EGP(200));
   b.do('edit', { id: y.id, date: D }, { acceptNetDelta: -EGP(200) });

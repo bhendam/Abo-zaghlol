@@ -36,7 +36,7 @@ test('الخانة الفاضية = مسودة، والبكش الفاضي = ص�
   const x = b.do('sale', sale({ boxes: 4, farmId: 'f2' }));
   assert.equal(b.do('edit', { id: x.id, amount: '' }).amount, 0, 'مسح السعر يرجّعها مسودة');
   assert.equal(b.cash('f2'), 0);
-  const e = b.do('expense', { farmId: 'f1', amount: 5, note: 'x', driverId: 'd1' });
+  const e = b.do('expense', { category: 'عمال', farmId: 'f1', amount: 5, note: 'x', driverId: 'd1' });
   assert.equal('driverId' in b.do('edit', { id: e.id, driverId: '' }), false);
 });
 

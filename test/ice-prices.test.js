@@ -41,14 +41,14 @@ test('من غير سعر في المصنع ولا في الحركة: يترفض'
 test('اقتراح التلج في التطليع: المصنع وسعر العميل بس، من غير رصيد، والعدد يتكتب', () => {
   const b = priced();
   b.do('sale', sale({ driverId: 'd1' }));
-  assert.deepEqual(iceSuggestion(b.s, 'f1', '2026-12-20'), { factoryId: undefined, farmPrice: undefined, recorded: 0 }, 'مصنعين ومافيش سابقة: يختار');
+  assert.deepEqual(iceSuggestion(b.s, 'f1', '2026-12-20'), { factoryId: undefined, farmPrice: undefined, recorded: 0, none: false }, 'مصنعين ومافيش سابقة: يختار');
   b.do('ice', { factoryId: 'i2', farmId: 'f2', qty: 3, date: '2026-12-18' });
   assert.equal(iceSuggestion(b.s, 'f1', '2026-12-20').factoryId, 'i2', 'آخر مصنع اتعاملت معاه');
   b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 4, date: '2026-12-10' });
   const g = iceSuggestion(b.s, 'f1', '2026-12-20');
-  assert.deepEqual(g, { factoryId: 'i1', farmPrice: EGP(55), recorded: 0 }, 'آخر مصنع للمزرعة نفسها أولى');
+  assert.deepEqual(g, { factoryId: 'i1', farmPrice: EGP(55), recorded: 0, none: false }, 'آخر مصنع للمزرعة نفسها أولى');
   const before = b.cash('f1');
-  assert.throws(() => b.do('ice', { ...g, recorded: undefined, farmId: 'f1' }), /qty/);
+  assert.throws(() => b.do('ice', { ...g, recorded: undefined, none: undefined, farmId: 'f1' }), /qty/);
   assert.equal(b.cash('f1'), before);
   b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 7 });
   assert.equal(iceSuggestion(b.s, 'f1', '2026-12-20').recorded, 7, 'عشان مايتسجّلش مرتين');

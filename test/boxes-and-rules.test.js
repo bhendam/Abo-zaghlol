@@ -92,6 +92,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
   for (let run = 0; run < 200; run++) {
     const b = book();
     b.do('setEntity', { entityId: 'f3', kind: 'farm', clientId: 'c1', name: 'مزرعة جيم' });
+    const setup = new Set(b.ledger.map(r => r.opId));
     for (let i = 0; i < 80; i++) {
       const date = `2026-12-${String(1 + rnd(20)).padStart(2, '0')}`;
       const amount = 1 + rnd(9000000);
@@ -114,7 +115,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
         ...(waiting.length ? Array(2).fill(['confirmIce', { id: pick(waiting).id, farmPrice: 1 + rnd(9999) }]) : []), ['confirmDay', { date, farmId }],
         ['trip', { date, driverId: 'd1', farmId, supplierFare: 1 + rnd(9999), farmFare: 1 + rnd(9999) }],
         ['trip', { date, driverId: 'd1', supplierFare: 1 + rnd(9999) }],
-        ['expense', { date, farmId, amount, note: 'x' }], ['openCash', { date, entityId: pick(['m1', 'f1', 'd1', 'i1']), amount: amount - 4000000 }],
+        ['expense', { category: 'عمال', date, farmId, amount, note: 'x' }], ['openCash', { date, entityId: pick(['m1', 'f1', 'd1', 'i1']), amount: amount - 4000000 }],
         ['box', { date, from: merchantId, to: 'WH', intact: rnd(9), damaged: 1 + rnd(5) }],
         ['box', { date, from: merchantId, to: 'WH', unsorted: 1 + rnd(9) }], ...waitingBoxes.length ? [['sortBoxes', { id: pick(waitingBoxes).id, damaged: rnd(2) }]] : [],
         ['settle', { date: lastSale(farmId, date), farmId, costTotal: rnd(90000), costReason: 'x' }],
@@ -125,8 +126,8 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
         ['companyExpense', { date, category: 'إيجار', amount }],
         ['box', { date, from: '#PURCHASE', to: 'WH', intact: 1 + rnd(9), cost: 1 + rnd(9999) }],
         ['forgive', { date, entityId: 'd1', amount: b.cash('d1'), note: 'x' }], ['forgive', { date, entityId: merchantId, amount: b.cash(merchantId), note: 'x' }],
-        t && ['cancel', { id: t.id }], t && ['edit', { id: t.id, note: 'e' }],
-        closedSales.length && ['expense', { date: closedSales[0].date, farmId: closedSales[0].farmId, amount, note: 'متأخر' }],
+        t && ['cancel', { id: t.id }], !setup.has(b.s.idx.lastOp) && ['undo', { opId: b.s.idx.lastOp }], t && ['edit', { id: t.id, note: 'e' }],
+        closedSales.length && ['expense', { category: 'عمال', date: closedSales[0].date, farmId: closedSales[0].farmId, amount, note: 'متأخر' }],
         ...(closedSales.length ? Array(3).fill(['edit', { id: pick(closedSales).id, amount }]) : []),
         t && t.type === 'sale' && ['edit', { id: t.id, amount }],
       ].filter(Boolean));

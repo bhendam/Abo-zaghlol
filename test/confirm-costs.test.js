@@ -78,7 +78,7 @@ test('مزرعة عليها تلج مستني ماتتحذفش', () => {
 
 test('تأكيد مصاريف اليوم: بيرجع «اتعدّل» مع أي تغيير، ووقت التأكيد محفوظ، والرصيد مابيتأثرش', () => {
   const b = book();
-  const e = b.do('expense', { farmId: 'f1', amount: EGP(200), note: 'عمال' });
+  const e = b.do('expense', { category: 'عمال', farmId: 'f1', amount: EGP(200), note: 'عمال' });
   assert.deepEqual([day(b).status, day(b).total, day(b).confirmedAt], ['none', EGP(200), null]);
   const cash = b.cash('f1');
   const c = b.do('confirmDay', { farmId: 'f1', date: D });
@@ -90,7 +90,7 @@ test('تأكيد مصاريف اليوم: بيرجع «اتعدّل» مع أي 
   assert.deepEqual([day(b).status, day(b).confirmedAt], ['changed', c.createdAt]);
   const c2 = b.do('confirmDay', { farmId: 'f1', date: D });
   assert.deepEqual([day(b).status, day(b).confirmedAt], ['confirmed', c2.createdAt]);
-  b.do('expense', { farmId: 'f1', amount: EGP(10), note: 'شاي' });
+  b.do('expense', { category: 'عمال', farmId: 'f1', amount: EGP(10), note: 'شاي' });
   assert.equal(day(b).status, 'changed', 'إضافة');
   b.do('confirmDay', { farmId: 'f1', date: D });
   b.do('edit', { id: e2.id, date: '2026-12-19' });
@@ -139,8 +139,8 @@ test('التلج المستني جوه تطليعته، وكشف المزرعة 
 
 test('الاستيراد مايقبلش تأكيد يوم بمصاريف مش بتاعته', () => {
   const b = book();
-  b.do('expense', { farmId: 'f1', amount: 5, note: 'x' });
-  const o = b.do('expense', { farmId: 'f2', amount: 5, note: 'x' });
+  b.do('expense', { category: 'عمال', farmId: 'f1', amount: 5, note: 'x' });
+  const o = b.do('expense', { category: 'عمال', farmId: 'f2', amount: 5, note: 'x' });
   const c = b.do('confirmDay', { farmId: 'f1', date: D });
   assert.throws(() => appendChecked(b.ledger, [{ ...c, id: 'z', items: [o.id] }]), /اليوم/);
   assert.throws(() => b.do('cancel', { id: c.id }), /من هنا/);

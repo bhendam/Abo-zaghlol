@@ -166,3 +166,48 @@ test('المعاينة ترجّع قبل وبعد ومابتحفظش', async () 
   assert.deepEqual(r, { v: [['f1', -7], ['m1', 7]], same: true });
   await c.close();
 });
+
+test('حفظة مجمّعة: الكل أو ولا حاجة، والحركة الناقصة تتشال مع الكل بس، والمعاينة بنفس القايمة', async () => {
+  const c = await browser.newContext(); const p = await open(c);
+  await seed(p);
+  const r = await p.evaluate(async () => {
+    const id = await st.saveForm({ op: 'sale', input: { farmId: 'f1' } }), n = st.ledger.length, one = { op: 'collect', input: { merchantId: 'm1', amount: 100 } };
+    const err = await st.run([one, { op: 'collect', input: { merchantId: 'مين', amount: 1 } }], { formId: id }).then(() => null, e => e.step);
+    const failed = [err, st.ledger.length - n, st.forms.length];
+    const after = st.preview([one, one]).cash[0].after, still = st.ledger.length - n;
+    await st.run([one, one, one], { formId: id });
+    await st.reload();
+    const saved = [st.ledger.length - n, st.forms.length, st.state.cash.get('m1'), new Set(st.lastOp.recs.map(x => x.opId)).size, st.lastOp.recs.length];
+    const op = st.lastOp.opId, both = await Promise.allSettled([st.run('undo', { opId: op }), st.run('undo', { opId: op })]);
+    return { failed, after, still, saved, undo: both.map(x => x.status), cash: st.state.cash.get('m1') };
+  });
+  assert.deepEqual(r, { failed: [1, 0, 1], after: 99800, still: 0, saved: [3, 0, 99700, 1, 3], undo: ['fulfilled', 'rejected'], cash: 100000 });
+  await c.close();
+});
+
+test('الاستبدال: يسأل ومعاه الأعداد، ويحفظ القديم على جنب، والقديم يرجع', async () => {
+  const c = await browser.newContext(); const p = await open(c);
+  await seed(p);
+  const text = await p.evaluate(async () => (await st.prepareBackup()).text);
+  const c2 = await browser.newContext(); const q = await open(c2);
+  const r = await q.evaluate(async t => {
+    await st.run('openBox', { loc: 'WH', intact: 50 });
+    const mode = (await st.inspectImport(t)).mode;
+    const merge = await st.importText(t).then(() => 'اتقبل', e => e.code);
+    const ask = await st.replaceBook(t).then(() => 'اتقبل', e => [e.code, e.leaving, e.mine.count, e.file.count]);
+    const add = IDBObjectStore.prototype.add; let k = 0;
+    IDBObjectStore.prototype.add = function (...a) { if (++k === 3) throw new Error('عطل'); return add.apply(this, a); };
+    const broken = await st.replaceBook(t, { accept: 1 }).then(() => 'اتقبل', e => e.message);
+    IDBObjectStore.prototype.add = add;
+    await st.reload();
+    const kept = [st.ledger.length, (await st.asides()).length];
+    await st.replaceBook(t, { accept: 1 });
+    await st.reload();
+    const now = [st.ledger.length, st.state.cash.get('m1'), (await st.verify()).ok, st.backup.done], old = await st.asides();
+    await st.run('collect', { merchantId: 'm1', amount: 100 });
+    await st.replaceBook(old[0].text, { accept: 6 });
+    return { mode, merge, ask, broken, kept, now, old: [old.length, old[0].count], back: st.state.boxes.get('WH').intact, all: (await st.asides()).length };
+  }, text);
+  assert.deepEqual(r, { mode: 'replace', merge: 'DIVERGED', ask: ['CONFIRM', 1, 1, 5], broken: 'عطل', kept: [1, 0], now: [5, 100000, true, false], old: [1, 1], back: 50, all: 2 });
+  await c.close(); await c2.close();
+});

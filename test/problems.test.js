@@ -54,20 +54,21 @@ test('٥: مافيش حساب للمكتب، والسعرين محفوظين ف�
   const x = b.ice({ factoryId: 'i1', farmId: 'f1', qty: 100, supplierPrice: EGP(50), farmPrice: EGP(55) });
   assert.deepEqual([x.supplierPrice, x.farmPrice], [EGP(50), EGP(55)], 'الفرق يتحسب من الحركة لو احتاجه بعدين');
   assert.equal('office' in b.s, false);
-  assert.throws(() => b.do('expense', { on: 'office', amount: EGP(250), note: 'إيجار ميزان' }), /on/);
-  assert.throws(() => b.do('expense', { amount: EGP(250), note: 'إيجار ميزان' }), /farmId/);
+  assert.throws(() => b.do('expense', { category: 'عمال', on: 'office', amount: EGP(250), note: 'إيجار ميزان' }), /on/);
+  assert.throws(() => b.do('expense', { category: 'عمال', amount: EGP(250), note: 'إيجار ميزان' }), /farmId/);
 });
 
 test('٦: المصاريف من البنود بس، والعمولة اليدوي سببها متسجّل دايماً', () => {
   const b = book();
   b.do('sale', sale());
-  b.do('expense', { farmId: 'f1', amount: EGP(5000), note: 'عمال' });
+  b.do('expense', { category: 'عمال', farmId: 'f1', amount: EGP(5000), note: 'عمال' });
   assert.throws(() => b.do('settle', settle({ expenses: 0 })), /expenses/);
   const st = b.do('settle', settle({ commission: EGP(4000), reason: 'اتفاق' }));
   assert.equal(st.autoCommission, EGP(4150));
   assert.equal(st.reason, 'اتفاق');
   assert.equal(b.cash('f1'), EGP(100000 - 5000 - 4000));
-  assert.throws(() => b.do('expense', { farmId: 'f1', amount: 1, note: '' }), /بيان/);
+  assert.throws(() => b.do('expense', { farmId: 'f1', amount: 1, note: 'عمال' }), /category/, 'البند إجباري والبيان اختياري');
+  assert.equal(b.do('expense', { category: 'نثريات', farmId: 'f2', amount: 1 }).category, 'نثريات');
 });
 
 test('٧: الخصم والدين المعدوم ينقصوا دين المبيع وحق المزرعة ثابت', () => {

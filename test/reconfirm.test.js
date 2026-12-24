@@ -104,7 +104,7 @@ test('دورة جديدة مفتوحة: بيعاتها مابتتخصمش منه
 test('مصروف اتعدّل أو اتلغى بعد التصفية: نفس المعاملة، والعمولة زي ما هي', () => {
   const b = book();
   b.do('sale', sale());
-  const e = b.do('expense', { farmId: 'f1', amount: EGP(1000), note: 'عمال' });
+  const e = b.do('expense', { category: 'عمال', farmId: 'f1', amount: EGP(1000), note: 'عمال' });
   const i = b.ice({ factoryId: 'i1', farmId: 'f1', qty: 10, supplierPrice: EGP(50) });
   const s = b.do('settle', settle());
   assert.deepEqual([s.costs.length, s.costTotal], [2, EGP(1500)]);
@@ -121,7 +121,7 @@ test('مصروف اتعدّل أو اتلغى بعد التصفية: نفس ال
 
 test('مصروف جديد على يوم مافيهوش تطليعة يدخل الدورة الجاية', () => {
   const { b, s } = start();
-  b.do('expense', { date: '2026-12-15', farmId: 'f1', amount: EGP(500), note: 'متأخر' });
+  b.do('expense', { category: 'عمال', date: '2026-12-15', farmId: 'f1', amount: EGP(500), note: 'متأخر' });
   assert.equal(st(b, s.id).pending, null);
   assert.equal(b.s.cycles.get('f1').costTotal, EGP(500));
 });
