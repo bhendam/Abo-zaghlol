@@ -25,6 +25,7 @@ export function kit(today = T) {
       ({ ledger, state } = tx);
       return tx;
     },
+    engine(steps) { ({ ledger, state } = makeTx(ledger, state, { now }).add(steps)); },
     push: (r, opts) => k.do(db => db.L.push({ id: crypto.randomUUID(), op: crypto.randomUUID(), date: D, ...r }), opts),
     last: t => k.p.X.live.findLast(r => r.type === t),
     cash: id => k.p.X.cash[id] || 0, box: id => k.p.X.box[id] || 0,
@@ -161,6 +162,19 @@ test('التصفية: عمولة وفرق مصاريف، وتعديل فاتور
   s = k.last('settle'); assert.deepEqual([s.comm, s.xd, k.cash('f1')], [4500, undefined, 120000 - 500 - 4500]);
   k.push({ type: 'void', void: s.id });
   assert.equal(k.cash('f1'), 119500);
+});
+
+test('خصم العلف في تصفية السمك: مع التصفية، وتعديله ومسحه لوحده، وحدّه الباقي عليه', () => {
+  const k = kit();
+  k.push({ type: 'sale', f: 'f1', m: 'm1', boxes: 70, amt: 96000 });
+  const feed = [{ op: 'setEntity', input: { entityId: 's1', kind: 'feed_supplier', name: 'مورد' } }, { op: 'setEntity', input: { entityId: 't1', kind: 'feed_type', name: 'نوع' } }, { op: 'feedLine', input: { id: 'l1', supplierId: 's1', name: 'علف', kg: 1000, price: 1000000, feedTypeId: 't1', salePrice: 1200000, date: D } }, { op: 'feedSale', input: { clientId: 'c1', source: 'l1', kg: 1000, price: 1200000, date: D } }];
+  k.engine(feed);
+  assert.throws(() => k.push({ type: 'settle', f: 'f1', ids: [], comm: 4000, fd: 12001 }), e => e.code === 'DEDUCT');
+  k.push({ type: 'settle', f: 'f1', ids: [], comm: 4000, fd: 5000 });
+  let s = k.last('settle'); assert.deepEqual([s.fd, s.net, k.cash('f1')], [5000, 92000, 87000]);
+  k.push({ ...strip(s), rep: s.id, fd: 12000 }); s = k.last('settle'); assert.deepEqual([s.fd, k.cash('f1')], [12000, 80000]);
+  k.push({ ...strip(s), rep: s.id, comm: 3000 }); s = k.last('settle'); assert.deepEqual([s.fd, k.cash('f1')], [12000, 81000]);
+  k.push({ ...strip(s), rep: s.id, fd: 0 }); s = k.last('settle'); assert.deepEqual([s.fd, k.cash('f1')], [undefined, 93000]);
 });
 
 test('اللي محتاج موافقة بيتجمّع، والمنسي من دورة مصفّاة بيتسأل عليه', () => {

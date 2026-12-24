@@ -61,7 +61,7 @@ function create(r) {
 // المصاريف اللي صاحب الشغل كتبها = المسجّل + الفرق. المسجّل بيتقرا وقت الحفظ
 const settle = r => state => {
   const ratio = r.pc ? { num: r.pc, den: 100 } : {}, g = settleSuggestion(state, { farmId: r.f, date: r.date, ...ratio });
-  return { op: 'settle', input: { farmId: r.f, date: r.date, ...ratio, commission: c(r.comm), ...(r.xd ? { costTotal: g.costTotal + c(r.xd), costReason: r.xr } : {}) } };
+  return { op: 'settle', input: { farmId: r.f, date: r.date, ...ratio, commission: c(r.comm), ...(r.xd ? { costTotal: g.costTotal + c(r.xd), costReason: r.xr } : {}), ...(r.fd ? { feedDeduct: c(r.fd) } : {}) } };
 };
 
 const cancel = id => step('cancel', { id });
@@ -85,7 +85,10 @@ function edit(r, old, source, state) {
   }
   if (r.type === 'settle') {
     const st = state.settlements.find(s => s.id === id), unchanged = c(r.comm) === st?.commissionNow && c(r.xd) === c(old.xd) && r.date === old.date;
-    if (unchanged) return st.pending ? [step('reconfirm', { id })] : [];
+    if (unchanged) {
+      const cut = state.live.find(x => x.type === 'feed_deduct' && x.settlementId === id), fd = c(r.fd);
+      return [...(st.pending ? [step('reconfirm', { id })] : []), ...(fd === (cut?.amount || 0) ? [] : [!cut ? step('feedDeduct', { settlementId: id, amount: fd }) : fd ? step('edit', { id: cut.id, amount: fd }) : cancel(cut.id)])];
+    }
     return [cancel(id), settle({ ...r, xd: r.xd || 0 })];
   }
   // تعديل مبلغ سلفة قديمة بيفضل سلفة

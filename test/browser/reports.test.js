@@ -49,7 +49,7 @@ test('واتساب بياخد ملف PDF من قايمة المشاركة', asyn
 test('شكل الورقة من الإعدادات بيتحفظ في الدفتر ويرجع للإعدادات', async () => {
   const a = await open();
   await a.R('nav [data-v=set]'); await a.f.locator('[data-a=sg][data-v=shp]').click(); await a.f.locator('[data-a=shp][data-v="s.merch"]').click();
-  await a.rep.locator('.ov').waitFor(); await a.R('[data-a=shm]'); await a.rep.getByRole('button', { name: /حفظ|احفظ/ }).first().click(); await a.quiet();
+  await a.rep.locator('.ov').waitFor(); await a.R('[data-a=shz]'); await a.R('[data-a=shs]'); await a.quiet();
   assert.equal((await a.ledger()).at(-1).type, 'report_shape');
   await a.page.waitForTimeout(200); assert.equal(await a.on(), 'screens');
   clean(a); await a.c.close();

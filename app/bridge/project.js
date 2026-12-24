@@ -80,10 +80,11 @@ export function project(state, ledger, { today }) {
   const inside = new Map(), closed = new Map();
   for (const [root, st] of idx.covered) if (!inside.has(st)) inside.set(st, [root]); else inside.get(st).push(root);
   for (const r of state.live) if (r.type === 'settlement_confirm') closed.set(r.settlementId, (closed.get(r.settlementId) || 0) + r.closed);
+  const feedCut = new Map(state.live.filter(r => r.type === 'feed_deduct').map(r => [r.settlementId, r]));
   const settle = s => {
     const r = idx.recs.get(s.id), fix = r.fix && idx.current.get(rootOf(idx.recs.get(r.fix)));
     const xd = fix ? (fix.type === 'expense' ? fix.amount : -fix.amount) : 0;
-    return { ...base(r), type: 'settle', f: s.farmId, ids: (inside.get(s.id) || []).filter(x => !fix || x !== rootOf(fix)), comm: L(s.commissionNow), base: L(s.totalNow), net: L(s.pending ? s.pending.oldNet : s.net),
+    return { ...base(r), type: 'settle', f: s.farmId, ids: (inside.get(s.id) || []).filter(x => !fix || x !== rootOf(fix)), comm: L(s.commissionNow), ...(feedCut.get(s.id) ? { fd: L(feedCut.get(s.id).amount) } : {}), base: L(s.totalNow), net: L(s.pending ? s.pending.oldNet : s.net),
       ...(r.den === 100 ? { pc: r.num } : {}), ...(xd ? { xd: L(xd), xr: fix.note } : {}), ...(closed.get(s.id) ? { adj: L(closed.get(s.id)) } : {}), ...(s.pending ? { pnd: 1, now: L(s.net) } : {}) };
   };
   const st = new Map(state.settlements.map(s => [s.id, settle(s)]));
@@ -106,6 +107,7 @@ export function project(state, ledger, { today }) {
     num: s.num, den: s.den, quick: [...s.boxCounts], iceq: [...s.iceCounts], cats: [...s.farmItems], ccats: [...s.companyItems], why: [...s.discountReasons],
     plus: s.plus.length ? [...s.plus] : [...PLUS], co: { ...state.company }, wk: { driver: s.driverDay, ice: s.iceDay }, late: s.lateDays, bk: { warn: s.backupWarn, auto: s.backupAuto },
   });
+  db.E = db.E.filter(e => e.kind !== 'feed' && e.fk !== 'feed'); // ناس العلف ورحلاته ليهم قوايمهم في شاشات العلف
   if (!db.E.some(e => e.kind === 'route' && e.def && e.fk === 'fish')) db.E.push({ id: NO_ROUTE, kind: 'route', name: 'سروح', def: 1, sf: 0, ff: 0, fk: 'fish' });
 
   const box = {}, bad = { WH: 0 }, X = { live, box, bad, un: state.unsorted, cash: {}, neg: {}, aud: {} };

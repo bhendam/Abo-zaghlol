@@ -67,6 +67,16 @@ X2.smp=v=>H.openSample(v=='1');
 guard=()=>{};
 document.addEventListener('click',()=>H.guard(),true);
 
+// علف العميل في تصفية السمك: الباقي من السابق والجديد للعلم، والخصم اختياري وبره العمولة وصافي التصفية
+const fdOf=d=>{const f=H.engine.feedAtSettlement(H.book.state,d.rep?{settlementId:d.rep}:{farmId:d.a,date:d.date});return{p:f.previous/100,n:f.fresh/100,t:f.total/100}};
+const fdV=d=>d.fe==null?X.live.find(r=>r.id==d.rep)?.fd||0:num(d.fe);
+{const f0=flds;flds=d=>d.op=='settle'&&d.a&&fdOf(d).t>0?[...f0(d),['fe','خصم علف']]:f0(d);
+ const z0=setZ;setZ=d=>{const z=z0(d);return{...z,left:z.left-fdV(d)}};
+ const r0=recs;recs=d=>{const R=r0(d),v=d.op=='settle'?fdV(d):0;return v&&R.length?[{...R[0],fd:v},...R.slice(1)]:R};
+ const x0=setX;setX=d=>{const h=x0(d),f=d.a&&fdOf(d),v=f&&fdV(d);if(!f||!(f.t>0||v))return h;
+  const t=`<tr><td>علف من السابق</td><td><b class="n">${m$(f.p)}</b></td></tr><tr><td>علف جديد</td><td><b class="n">${m$(f.n)}</b></td></tr><tr><td>خصم علف <small>اختياري، الباقي ${m$(f.t-v)}</small></td><td><button type="button" class="fd ${d.act=='fe'?'on':''}" data-a="act" data-v="fe" aria-label="خصم علف ${m$(v)}"><b class="n">${m$(v)}</b></button></td></tr>`;
+  const at=h.indexOf('<tr class="tt lft">'),i=at<0?h.indexOf('</table>',h.indexOf('class="stt"')):at;return i<0?h:h.slice(0,i)+t+h.slice(i)}}
+
 APP.refresh=()=>{if(tx||busy)return;fresh();S.hold=S.hold.filter(d=>!d.rep||X.live.some(r=>r.id==d.rep));if(S.d?.rep&&!X.live.some(r=>r.id==S.d.rep))S.d=null;for(const k of['sid'])if(S[k]&&!X.E[S[k]]){S.tab='home';S.sid=''}draw()};
 APP.run=(a,v)=>APP.act(()=>{X2[a](v);draw()});
 APP.toast=t=>{tell(t);draw()};
