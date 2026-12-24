@@ -1,6 +1,6 @@
 // العمليات: كل دالة ترجّع حركات عملية واحدة، تتحفظ كلها مع بعض. مافيش هنا حفظ ولا تعديل.
 import { fail } from './errors.js';
-import { rootOf, defaultFarmIn, editTarget, voidTarget } from './rules.js';
+import { rootOf, defaultFarmIn, editTarget, voidTarget, checkNext } from './rules.js';
 import { commissionOf, commissionTarget, farmCharge, outsidePart } from './money.js';
 import { statement } from './derive.js';
 import { tripSuggestions } from './trips.js';
@@ -32,7 +32,8 @@ export const payFarm = simple('farm_payment');
 export const advance = simple('driver_advance');
 export const payDriver = simple('driver_payment');
 export const payFactory = simple('factory_payment');
-export const expense = simple('expense');
+const plainExpense = simple('expense');
+export const expense = (state, input, ctx, opts) => lateFix(state, plainExpense(state, input, ctx), ctx, opts);
 export const companyExpense = simple('company_expense');
 export const box = simple('box', () => ({ intact: 0, damaged: 0 }));
 export const fixBoxes = simple('box_fix');
@@ -52,29 +53,29 @@ export function forgive(state, input, ctx) {
 }
 
 // السعرين بييجوا من بيانات المصنع ويتنسخوا جوه الحركة، فتغييرهم بعدين مابيلمسش القديم
-export function ice(state, raw, ctx) {
+export function ice(state, raw, ctx, opts) {
   const input = withFarm(state, raw), factory = state.idx.entities.get(input.factoryId);
   const supplierPrice = input.supplierPrice ?? factory?.price;
   if (factory && !supplierPrice) fail('FIELD', 'سجّل سعر الشراء في بيانات المصنع');
-  return [maker(ctx)('ice', { ...input, supplierPrice, farmPrice: input.farmPrice ?? factory?.farmPrice ?? supplierPrice })];
+  return lateFix(state, [maker(ctx)('ice', { ...input, supplierPrice, farmPrice: input.farmPrice ?? factory?.farmPrice ?? supplierPrice })], ctx, opts);
 }
 
 // السعر بيتنسخ من نوع المشوار جوه الرحلة، فتغيير الإعدادات مابيلمسش القديم
-export function trip(state, raw, ctx) {
+export function trip(state, raw, ctx, opts) {
   const input = withFarm(state, raw);
   const route = input.routeId && state.idx.entities.get(input.routeId);
   const supplierFare = input.supplierFare ?? route?.fare;
   if (!supplierFare) fail('FIELD', 'اكتب سعر الرحلة');
   const farmFare = input.farmId ? input.farmFare ?? route?.farmFare ?? supplierFare : input.farmFare;
-  return [maker(ctx)('trip', { ...input, supplierFare, farmFare })];
+  return lateFix(state, [maker(ctx)('trip', { ...input, supplierFare, farmFare })], ctx, opts);
 }
 function findSuggestion(state, { driverId, farmId, date }, ctx) {
   const day = date || ctx.today;
   return tripSuggestions(state, { driverId, farmId }).find(s => s.date === day) || fail('NO_SUGGESTION', 'الرحلة دي اتأكدت أو اتلغت قبل كده');
 }
-export function confirmTrip(state, input, ctx) {
+export function confirmTrip(state, input, ctx, opts) {
   const s = findSuggestion(state, input, ctx);
-  return trip(state, { routeId: s.routeId, ...input, date: s.date, suggested: true }, ctx);
+  return trip(state, { routeId: s.routeId, ...input, date: s.date, suggested: true }, ctx, opts);
 }
 export function dismissTrip(state, input, ctx) {
   const s = findSuggestion(state, input, ctx);
@@ -153,6 +154,21 @@ function settledFix(state, old, next, make, accepted) {
   return commissionDelta ? [make('commission_adjust', { settlementId: stId, farmId: st.farmId, saleRoot: rootOf(old), amount: commissionDelta })] : [];
 }
 
+/* مصروف اتكتب على تطليعة متصفّية بيتحسب في تصفيتها هي، بنفس تنبيه التعديل.
+   تطليعته: بيعات يومه ومزرعته، وبتاعة سواقه لو معروف. لو فيها بيع لسه مفتوح يبقى للدورة المفتوحة. */
+function lateFix(state, recs, ctx, { acceptNetDelta } = {}) {
+  const c = recs[0], charge = farmCharge(c);
+  if (charge === undefined) return recs;
+  const day = state.live.filter(r => r.type === 'sale' && r.farmId === c.farmId && r.date === c.date);
+  const own = day.filter(r => c.driverId && r.driverId === c.driverId);
+  const stIds = (own.length ? own : day).map(r => state.idx.covered.get(rootOf(r)));
+  if (!stIds.length || stIds.includes(undefined)) return recs;
+  checkNext(state.idx, c); // غلطة في النموذج تتقال قبل سؤال التصفية
+  const st = state.settlements.findLast(s => stIds.includes(s.id));
+  if (charge && acceptNetDelta !== -charge) fail('CONFIRM', 'التطليعة دي متصفّية، والتصفية هتتغيّر وتحتاج تأكيد من تاني', { settlementId: st.id, commissionDelta: 0, netDelta: -charge, oldNet: st.net, newNet: st.net - charge });
+  return [...recs, { ...maker(ctx)('late_cost', { settlementId: st.id, farmId: c.farmId, costRoot: rootOf(c) }), opId: c.opId }];
+}
+
 // تأكيد تصفية اتعدّلت. الجزء اللي كان اتدفع خلاص بيتقفل على إنه اتحاسب بره البرنامج
 export function reconfirm(state, { id, note }, ctx, { acceptClose } = {}) {
   const st = state.settlements.find(s => s.id === id) || fail('TARGET', 'التصفية مش موجودة');
@@ -172,6 +188,9 @@ export function edit(state, { id, ...patch }, ctx, { acceptNetDelta } = {}) {
   const old = editTarget(state.idx, id), make = maker(ctx);
   const { seq, hash, prevHash, id: _, opId, createdAt, ...body } = old;
   const rec = make(old.type, { ...body, ...patch, replaces: old.id, root: rootOf(old) });
+  // مصروف مفتوح اتنقل ليوم أو مزرعة أو سواق تطليعته متصفّية
+  const moved = ['date', 'farmId', 'driverId'].some(k => rec[k] !== old[k]);
+  if (moved && !state.idx.covered.has(rootOf(old))) return lateFix(state, [rec], ctx, { acceptNetDelta });
   // السعر الفاضي والمزرعة الجديدة بيترفضوا في rules.js، فمانسألش عن عمولة تعديل مرفوض
   const willRefuse = rec.farmId !== old.farmId || (old.type === 'sale' && !rec.amount);
   return [rec, ...(willRefuse ? [] : settledFix(state, old, rec, make, acceptNetDelta))];

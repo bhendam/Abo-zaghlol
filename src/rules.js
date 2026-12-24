@@ -36,23 +36,27 @@ const SHAPES = {
   settlement: { farmId: 'farm', num: 'ratio', den: 'ratio', sales: 'list', total: 'pos', costs: 'roots', costTotal: 'zero', autoCommission: 'zero', commission: 'zero', reason: 'text?' },
   settlement_confirm: { settlementId: 'text', farmId: 'farm', total: 'zero', commission: 'zero', costTotal: 'zero', closed: 'int' },
   commission_adjust: { settlementId: 'text', farmId: 'farm', saleRoot: 'text', amount: 'int' },
+  late_cost: { settlementId: 'text', farmId: 'farm', costRoot: 'text' },
   period_lock: { until: 'any' },
   season: { name: 'text' },
   void: { voidOf: 'text' },
 };
-const NOT_EDITABLE = ['entity', 'company', 'settlement', 'settlement_confirm', 'commission_adjust', 'period_lock', 'season', 'void'];
-const NOT_VOIDABLE = ['entity', 'company', 'commission_adjust', 'period_lock', 'season', 'void'];
+const NOT_EDITABLE = ['entity', 'company', 'settlement', 'settlement_confirm', 'commission_adjust', 'late_cost', 'period_lock', 'season', 'void'];
+const NOT_VOIDABLE = ['entity', 'company', 'commission_adjust', 'late_cost', 'period_lock', 'season', 'void'];
 const LOCK_FREE = ['entity', 'company', 'period_lock', 'season'];
 
 /* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
 export const rootOf = r => r.root || r.id;
-export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), openings: new Map(), confirms: new Map(), company: {}, lockedUntil: '' });
+export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), lateCosts: new Map(), openings: new Map(), confirms: new Map(), company: {}, lockedUntil: '' });
 
 const COMPANY = ['name', 'phone', 'logo'];
 const LOGO_MAX = 300000; // حروف، يعني حوالي ٢٢٠ كيلو. الشاشة تصغّر الصورة قبل ما تبعتها
 export const companyOf = x => Object.fromEntries(COMPANY.map(k => [k, x.company[k]?.value ?? '']));
 
 const openingKey = r => r.type === 'opening_cash' ? 'cash:' + r.entityId : r.type === 'opening_box' ? 'box:' + r.loc : null;
+
+// مصاريف التصفية: اللي كانت فيها، واللي اتكتبت متأخر على تطليعاتها
+const costRoots = (x, st) => [...st.costs, ...(x.lateCosts.get(st.id) || [])];
 
 export function indexAdd(x, r) {
   x.recs.set(r.id, r);
@@ -72,7 +76,7 @@ export function indexAdd(x, r) {
     if (t) {
       x.current.delete(rootOf(t));
       if (openingKey(t)) x.openings.delete(openingKey(t));
-      if (t.type === 'settlement') [...t.sales, ...t.costs].forEach(s => x.covered.delete(s));
+      if (t.type === 'settlement') [...t.sales, ...costRoots(x, t)].forEach(s => x.covered.delete(s));
       if (t.type === 'settlement_confirm') x.confirms.get(t.settlementId).pop();
     }
     return x;
@@ -85,6 +89,7 @@ export function indexAdd(x, r) {
   x.current.set(root, r);
   if (openingKey(r)) x.openings.set(openingKey(r), r.id);
   if (r.type === 'settlement') [...r.sales, ...r.costs].forEach(s => x.covered.set(s, r.id));
+  if (r.type === 'late_cost') { x.covered.set(r.costRoot, r.settlementId); x.lateCosts.set(r.settlementId, [...(x.lateCosts.get(r.settlementId) || []), r.costRoot]); }
   if (r.type === 'settlement_confirm') x.confirms.set(r.settlementId, [...(x.confirms.get(r.settlementId) || []), r]);
   return x;
 }
@@ -227,6 +232,10 @@ const EXTRA = {
     const st = x.recs.get(r.settlementId);
     if (!st || st.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId || !st.sales.includes(r.saleRoot) || !r.amount) fail('SETTLE', 'فرق عمولة من غير تصفية');
   },
+  late_cost(x, r) {
+    const st = x.recs.get(r.settlementId), c = x.current.get(r.costRoot);
+    if (!st || st.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId || !c || farmCharge(c) === undefined || c.farmId !== r.farmId || c.date > st.date || x.covered.has(r.costRoot)) fail('SETTLE', 'مصروف متأخر على تصفية مش مظبوطة');
+  },
   settlement_confirm(x, r) {
     const st = x.recs.get(r.settlementId);
     if (!st || st.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId) fail('SETTLE', 'تأكيد من غير تصفية');
@@ -239,7 +248,7 @@ const EXTRA = {
 // إجمالي بيعات ومصاريف التصفية بأرقامها دلوقتي، بعد أي تعديل
 export function settledNow(x, st) {
   const sum = (roots, f) => roots.reduce((t, root) => { const c = x.current.get(root); return t + (c ? f(c) : 0); }, 0);
-  return { total: sum(st.sales, c => c.amount), costTotal: sum(st.costs, farmCharge) };
+  return { total: sum(st.sales, c => c.amount), costTotal: sum(costRoots(x, st), farmCharge) };
 }
 function checkVoid(x, t) {
   const done = x.confirms.get(t.type === 'settlement' ? t.id : t.settlementId) || [];

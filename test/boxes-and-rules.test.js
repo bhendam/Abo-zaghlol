@@ -93,7 +93,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     return ((t ^ (t >>> 14)) >>> 0) % n;
   };
   const pick = a => a[rnd(a.length)];
-  let confirms = 0, settled = 0, forgiven = 0;
+  let confirms = 0, settled = 0, forgiven = 0, late = 0;
   for (let run = 0; run < 200; run++) {
     const b = book();
     b.do('setEntity', { entityId: 'f3', kind: 'farm', clientId: 'c1', name: 'مزرعة جيم' });
@@ -122,6 +122,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
         ['box', { date, from: '#PURCHASE', to: 'WH', intact: 1 + rnd(9), cost: 1 + rnd(9999) }],
         ['forgive', { date, entityId: 'd1', amount: b.cash('d1'), note: 'x' }], ['forgive', { date, entityId: merchantId, amount: b.cash(merchantId), note: 'x' }],
         t && ['cancel', { id: t.id }], t && ['edit', { id: t.id, note: 'e' }],
+        closedSales.length && ['expense', { date: closedSales[0].date, farmId: closedSales[0].farmId, amount, note: 'متأخر' }],
         ...(closedSales.length ? Array(3).fill(['edit', { id: pick(closedSales).id, amount }]) : []),
         t && t.type === 'sale' && ['edit', { id: t.id, amount }],
       ].filter(Boolean));
@@ -150,10 +151,11 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     const wealth = T.merchant - T.farm - T.driver - T.factory - opened + sum('collection') - paid;
     assert.equal(months(s).reduce((t, m) => t + monthSummary(s, m).net, 0), wealth, `ملخص دفتر ${run}`);
     forgiven += s.live.filter(r => r.type === 'forgive').length;
+    late += s.live.filter(r => r.type === 'late_cost').length;
     let boxes = 0;
     for (const v of s.boxes.values()) boxes += v.intact + v.damaged;
     assert.equal(boxes, 0, `بكش دفتر ${run}`);
     for (const st of s.settlements) assert.equal(st.commissionNow, st.expectedCommission, `عمولة دفتر ${run}`);
   }
-  assert.ok(confirms > 100 && settled > 200 && forgiven > 100, `تصفيات ${settled}، تأكيدات بفرق ${confirms}`);
+  assert.ok(confirms > 100 && settled > 200 && forgiven > 100 && late > 100, `تصفيات ${settled}، تأكيدات بفرق ${confirms}، متأخر ${late}`);
 });

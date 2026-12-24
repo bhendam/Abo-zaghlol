@@ -39,7 +39,7 @@ test('المزرعة كانت قبضت: الفرق يتحاسب بره ويتأ�
   const e = ask(b, 'reconfirm', { id: b.st.id });
   assert.equal(e.close, -EGP(200));
   b.do('reconfirm', { id: b.st.id }, { acceptClose: e.close });
-  b.do('settle', settle());
+  b.do('settle', settle(), { acceptPendingTrips: true });
   assert.deepEqual(b.s.settlements.map(s => s.net), [EGP(95650), EGP(95850)], 'التصفية الجديدة مالهاش دعوة');
   assert.equal(b.cash('f1'), EGP(95850));
   assert.equal(statement(b.s, 'f1').at(-1).after, EGP(95850));

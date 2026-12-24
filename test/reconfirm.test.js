@@ -119,9 +119,9 @@ test('مصروف اتعدّل أو اتلغى بعد التصفية: نفس ال
   assert.throws(() => b.do('edit', { id: b.s.live.find(r => r.type === 'expense').id, farmId: 'f2' }), /متصفّي/);
 });
 
-test('مصروف جديد بعد التصفية يدخل الدورة الجاية', () => {
+test('مصروف جديد على يوم مافيهوش تطليعة يدخل الدورة الجاية', () => {
   const { b, s } = start();
-  b.do('expense', { farmId: 'f1', amount: EGP(500), note: 'متأخر' });
+  b.do('expense', { date: '2026-12-15', farmId: 'f1', amount: EGP(500), note: 'متأخر' });
   assert.equal(st(b, s.id).pending, null);
   assert.equal(b.s.cycles.get('f1').costTotal, EGP(500));
 });
