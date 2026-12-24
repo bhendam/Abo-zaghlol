@@ -14,6 +14,18 @@ export function preview(ledger, recs) {
     boxes.push({ loc, before, after, belowZero });
   }
   for (const [id, after] of b.cash) if (after !== (a.cash.get(id) || 0)) cash.push({ id, before: a.cash.get(id) || 0, after });
-  const by = k => (x, y) => x[k] < y[k] ? -1 : 1;
-  return { boxes: boxes.sort(by('loc')), cash: cash.sort(by('id')) };
+  return { boxes: boxes.sort(by('loc')), cash: cash.sort(by('id')), similar: similar(a, recs[0]) };
+}
+const by = k => (x, y) => x[k] < y[k] ? -1 : 1;
+
+/* شكلها متسجّلة قبل كده: بيعة بنفس اليوم والمزرعة والمبيع ونفس العدد أو المبلغ،
+   أو بكش البيعة متسجّل لوحده كمان. تنبيه مش منع، لأن بيعتين زي بعض ممكنين */
+function similar(state, rec) {
+  const shape = r => r.type === 'sale' ? r : r.type === 'box' ? { date: r.date, farmId: r.from, merchantId: r.to, boxes: r.intact } : null;
+  const n = shape(rec);
+  if (!n) return [];
+  return state.live.filter(r => {
+    const o = r.id !== rec.replaces && (r.type === 'sale' || rec.type === 'sale') && shape(r);
+    return o && ['date', 'farmId', 'merchantId'].every(k => o[k] === n[k]) && ((n.boxes && o.boxes === n.boxes) || (n.amount && o.amount === n.amount));
+  }).map(r => r.id);
 }

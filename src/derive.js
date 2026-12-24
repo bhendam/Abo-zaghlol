@@ -148,6 +148,28 @@ export function statement(state, id) {
   return rows;
 }
 
+/* كشف الجهة أو المخزن للعرض: كل حركة سطر واحد بفلوسها وبكشها والرصيد بعدها، وبيبدأ برصيد ما قبل from.
+   المسودة سطر بيع عادي مبلغه صفر (draft). drafts: عددها، فالرصيد لسه ناقص سعرها. */
+export function accountStatement(state, id, { from, to } = {}) {
+  const audits = new Map(state.audits.map(a => [a.id, a])), rows = [];
+  let after = 0, box = { intact: 0, damaged: 0 }, opening = 0, openingBoxes = box, drafts = 0;
+  for (const r of state.live) {
+    if (to && r.date > to) continue;
+    const audit = r.type === 'audit' && r.loc === id ? audits.get(r.id) : null;
+    const moves = audit ? [[id, audit.diffIntact, audit.diffDamaged]] : boxEffects(r).filter(([loc]) => loc === id);
+    const amount = moneyEffects(r).reduce((t, [acct, amt]) => acct === id ? t + amt : t, 0) || 0;
+    const boxes = moves.reduce((t, m) => t + m[1], 0) || 0, damaged = moves.reduce((t, m) => t + m[2], 0) || 0;
+    if (!amount && !boxes && !damaged && !audit && !(r.type === 'settlement' && r.farmId === id)) continue;
+    const draft = r.type === 'sale' && !r.amount;
+    if (draft) drafts++;
+    after += amount;
+    box = { intact: box.intact + boxes, damaged: box.damaged + damaged };
+    if (from && r.date < from) { opening = after; openingBoxes = box; continue; }
+    rows.push({ id: r.id, type: r.type, date: r.date, note: r.note, draft, amount, after, boxes, damaged, boxesAfter: box });
+  }
+  return { opening, openingBoxes, rows, closing: after, closingBoxes: box, drafts };
+}
+
 /* كشف مصنع التلج للمراجعة معاه: السواق أخد كام بلاطة لأنهي مزرعة، والمدفوع والرصيد.
    مع فلتر سواق أو مزرعة بيبقى تلج بس من غير رصيد، لأن الرصيد ساعتها يبقى ناقص. */
 export function iceStatement(state, factoryId, { driverId, farmId, from, to } = {}) {

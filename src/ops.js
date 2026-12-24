@@ -19,7 +19,10 @@ const simple = (type, defaults = () => ({})) => (state, input, ctx) => {
   return [maker(ctx)(type, { ...defaults(i), ...i })];
 };
 // النموذج ممكن يبعت العميل بس، فتتاخد مزرعته الافتراضية. اللي بيتسجّل في الحركة هو المزرعة
-function withFarm(state, { clientId, ...input }) {
+// والخانة الفاضية كأنها ماتبعتتش، فبيعة سعرها فاضي بتبقى مسودة
+const filled = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== ''));
+function withFarm(state, raw) {
+  const { clientId, ...input } = filled(raw);
   if (!clientId) return input;
   if (!input.farmId) return { ...input, farmId: defaultFarmIn(state.idx, clientId)?.entityId };
   if (state.idx.entities.get(input.farmId)?.clientId !== clientId) fail('PARTY', 'المزرعة دي مش بتاعة العميل');
@@ -47,6 +50,8 @@ export const lockPeriod = (state, { until }, ctx) => [{ ...maker(ctx)('period_lo
 
 // سماح: يقفل الباقي كله. المبلغ لازم يطابق الرصيد، عشان المستخدم يبقى شاف هو سايب كام
 export function forgive(state, input, ctx) {
+  const open = state.live.filter(r => r.type === 'sale' && !r.amount && r.merchantId === input.entityId);
+  if (open.length) fail('DRAFTS', 'عنده بيعة من غير سعر، فالباقي لسه مش كامل', { ids: open.map(r => r.id) });
   const left = state.cash.get(input.entityId) || 0;
   const rec = maker(ctx)('forgive', { ...input, amount: left });
   if (left && rec.note && input.amount !== left) fail('CONFIRM', 'أكّد المبلغ اللي هيتقفل', { amount: left });
@@ -132,6 +137,7 @@ function mustBeEmpty(state, e) {
   if (state.cash.get(id)) fail('BALANCE', `${e.name}: عليها رصيد، أرشفها بدل الحذف`);
   if (state.boxes.get(id)?.intact) fail('BALANCE', `${e.name}: معاها بكش، أرشفها بدل الحذف`);
   if (pendingCosts(state, { farmId: id }).ice.length && e.kind === 'farm') fail('BALANCE', `${e.name}: عليها تلج لسه ماتأكدش`);
+  if (state.live.some(r => r.type === 'sale' && !r.amount && r.merchantId === id)) fail('BALANCE', `${e.name}: عنده بيعة من غير سعر`);
   if (state.driverDamage.get(id)) fail('BALANCE', `${e.name}: عليه تالف متابعة، أرشفه بدل الحذف`);
   if (state.cycles.get(id)?.sales.length) fail('BALANCE', `${e.name}: ليها دورة مفتوحة، أرشفها بدل الحذف`);
 }
@@ -206,9 +212,12 @@ export function reconfirm(state, { id, note }, ctx, { acceptClose } = {}) {
   return [maker(ctx)('settlement_confirm', { settlementId: id, farmId: st.farmId, total: st.totalNow, commission: st.commissionNow, costTotal: st.costsNow, closed, note })];
 }
 
+// مسح السعر أو العدد = صفر. أي خانة تانية تتمسح بتتشال من الحركة
+const ZERO_IF_BLANK = { sale: ['amount', 'boxes'], box: ['intact', 'damaged'] };
 export function edit(state, { id, ...patch }, ctx, { acceptNetDelta } = {}) {
   const old = editTarget(state.idx, id), make = maker(ctx);
   const { seq, hash, prevHash, id: _, opId, createdAt, ...body } = old;
+  for (const k of ZERO_IF_BLANK[old.type] || []) if (k in patch) patch[k] = patch[k] || 0;
   const rec = make(old.type, { ...body, ...patch, replaces: old.id, root: rootOf(old) });
   // تلج اتأكد، أو مصروف مفتوح اتنقل ليوم أو مزرعة أو سواق تطليعته متصفّية
   const moved = farmCharge(old) === undefined || ['date', 'farmId', 'driverId'].some(k => rec[k] !== old[k]);
