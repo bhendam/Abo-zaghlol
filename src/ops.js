@@ -2,6 +2,7 @@
 import { fail } from './errors.js';
 import { rootOf, editTarget, voidTarget } from './rules.js';
 import { commissionOf, commissionTarget } from './money.js';
+import { tripSuggestions } from './trips.js';
 
 function maker(ctx) {
   const opId = ctx.newId();
@@ -21,7 +22,6 @@ export const advance = simple('driver_advance');
 export const payDriver = simple('driver_payment');
 export const payFactory = simple('factory_payment');
 export const ice = simple('ice', i => ({ farmPrice: i.supplierPrice }));
-export const trip = simple('trip', i => i.farmId ? { farmFare: i.supplierFare } : {});
 export const expense = simple('expense');
 export const box = simple('box', () => ({ intact: 0, damaged: 0 }));
 export const fixBoxes = simple('box_fix');
@@ -32,11 +32,36 @@ export const openBox = simple('opening_box');
 export const newSeason = simple('season');
 export const lockPeriod = (state, { until }, ctx) => [{ ...maker(ctx)('period_lock', {}), until }];
 
-const ENTITY_FIELDS = ['kind', 'name', 'place', 'phone', 'price', 'fare', 'num', 'den', 'archived', 'deleted'];
+// السعر بيتنسخ من نوع المشوار جوه الرحلة، فتغيير الإعدادات مابيلمسش القديم
+export function trip(state, input, ctx) {
+  const route = input.routeId && state.idx.entities.get(input.routeId);
+  const supplierFare = input.supplierFare ?? route?.fare;
+  if (!supplierFare) fail('FIELD', 'اكتب سعر الرحلة');
+  const farmFare = input.farmId ? input.farmFare ?? route?.farmFare ?? supplierFare : input.farmFare;
+  return [maker(ctx)('trip', { ...input, supplierFare, farmFare })];
+}
+function findSuggestion(state, { driverId, farmId, date }, ctx) {
+  const day = date || ctx.today;
+  return tripSuggestions(state, { driverId, farmId }).find(s => s.date === day) || fail('NO_SUGGESTION', 'الرحلة دي اتأكدت أو اتلغت قبل كده');
+}
+export function confirmTrip(state, input, ctx) {
+  const s = findSuggestion(state, input, ctx);
+  return trip(state, { routeId: s.routeId, ...input, date: s.date, suggested: true }, ctx);
+}
+export function dismissTrip(state, input, ctx) {
+  const s = findSuggestion(state, input, ctx);
+  return [maker(ctx)('trip_dismiss', { ...input, date: s.date })];
+}
+
+const ENTITY_FIELDS = ['kind', 'name', 'place', 'phone', 'price', 'business', 'fare', 'farmFare', 'isDefault', 'num', 'den', 'archived', 'deleted'];
 export function setEntity(state, input, ctx) {
   const old = state.idx.entities.get(input.entityId) || {};
   const kept = Object.fromEntries(ENTITY_FIELDS.map(k => [k, old[k]]));
-  return [maker(ctx)('entity', { ...kept, ...input })];
+  const make = maker(ctx), rec = make('entity', { ...kept, ...input });
+  if (!rec.isDefault) return [rec];
+  // افتراضي واحد لكل نشاط: القديم يتشال في نفس العملية
+  const others = [...state.idx.entities.values()].filter(e => e.isDefault && e.business === rec.business && e.entityId !== rec.entityId);
+  return [rec, ...others.map(e => make('entity', { entityId: e.entityId, ...Object.fromEntries(ENTITY_FIELDS.map(k => [k, e[k]])), isDefault: false }))];
 }
 export function removeEntity(state, { entityId }, ctx) {
   const e = state.idx.entities.get(entityId) || fail('PARTY', 'جهة مش موجودة');
@@ -47,12 +72,14 @@ export function removeEntity(state, { entityId }, ctx) {
   return setEntity(state, { entityId, deleted: true }, ctx);
 }
 
-export function settle(state, input, ctx) {
+export function settle(state, input, ctx, { acceptPendingTrips } = {}) {
   const date = input.date || ctx.today;
   const open = (state.cycles.get(input.farmId)?.sales || []).filter(s => s.date <= date);
   if (!open.length) fail('SETTLE', 'مافيش بيعات للتصفية');
   const drafts = open.filter(s => !s.amount);
   if (drafts.length) fail('DRAFTS', `فيه ${drafts.length} بيعة من غير سعر. اكتب سعرها الأول`, { ids: drafts.map(s => s.id) });
+  const trips = tripSuggestions(state, { farmId: input.farmId }).filter(t => t.date <= date);
+  if (trips.length && !acceptPendingTrips) fail('PENDING_TRIPS', `فيه ${trips.length} رحلة مستنية تأكيد، وتكلفتها مش داخلة التصفية`, { trips });
   const total = open.reduce((t, s) => t + s.amount, 0);
   const autoCommission = commissionOf(total, input.num, input.den);
   return [maker(ctx)('settlement', { commission: autoCommission, ...input, sales: open.map(rootOf), total, autoCommission })];

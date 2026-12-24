@@ -12,7 +12,7 @@ const KINDS = ['farm', 'merchant', 'driver', 'factory', 'route'];
 const COMMON = { id: 'text', opId: 'text', type: 'text', date: 'date', createdAt: 'text', note: 'text?', replaces: 'text?', root: 'text?', seq: 'any?', prevHash: 'any?', hash: 'any?' };
 
 const SHAPES = {
-  entity: { entityId: 'text', kind: 'text', name: 'text', place: 'text?', phone: 'text?', price: 'pos?', fare: 'pos?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
+  entity: { entityId: 'text', kind: 'text', name: 'text', place: 'text?', phone: 'text?', price: 'pos?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
   sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', amount: 'zero' },
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
@@ -21,7 +21,8 @@ const SHAPES = {
   driver_payment: { driverId: 'driver', amount: 'pos' },
   factory_payment: { factoryId: 'factory', amount: 'pos' },
   ice: { factoryId: 'factory', farmId: 'farm', qty: 'pos', supplierPrice: 'pos', farmPrice: 'zero' },
-  trip: { driverId: 'driver', routeId: 'route?', farmId: 'farm?', supplierFare: 'pos', farmFare: 'zero?' },
+  trip: { driverId: 'driver', routeId: 'route?', farmId: 'farm?', supplierFare: 'pos', farmFare: 'zero?', suggested: 'bool?' },
+  trip_dismiss: { driverId: 'driver', farmId: 'farm' },
   expense: { on: 'text', farmId: 'farm?', amount: 'pos' },
   box: { from: 'text', to: 'text', intact: 'zero', damaged: 'zero', driverId: 'driver?', negligence: 'bool?', cost: 'pos?' },
   box_fix: { to: 'text', count: 'pos' },
@@ -90,10 +91,10 @@ const CHECK = {
   list: v => (Array.isArray(v) && v.length > 0 && new Set(v).size === v.length) || 'قائمة فاضية أو متكررة',
 };
 
-function entity(x, id, kind, key) {
+function entity(x, id, kind, key, deletedOk) {
   const e = x.entities.get(id);
   if (!e || (kind && e.kind !== kind)) fail('PARTY', `${key}: جهة مش موجودة`);
-  if (e.deleted) fail('PARTY', `${e.name}: جهة محذوفة`);
+  if (e.deleted && !deletedOk) fail('PARTY', `${e.name}: جهة محذوفة`);
   return e;
 }
 function location(x, id, key) {
@@ -103,12 +104,13 @@ function location(x, id, key) {
 }
 
 function checkShape(x, r) {
+  const was = r.replaces && x.recs.get(r.replaces);
   const shape = SHAPES[r.type] || fail('TYPE', `نوع حركة مش معروف: ${r.type}`);
   for (const k of Object.keys(r)) if (!(k in shape) && !(k in COMMON)) fail('FIELD', `حقل مش معروف: ${k}`);
   for (const [k, spec] of [...Object.entries(COMMON), ...Object.entries(shape)]) {
     const kind = spec.replace('?', '');
     if (r[k] === undefined) { if (kind === spec && kind !== 'any') fail('FIELD', `ناقص: ${k}`); continue; }
-    if (KINDS.includes(kind)) entity(x, r[k], kind, k);
+    if (KINDS.includes(kind)) entity(x, r[k], kind, k, was && was[k] === r[k]); // تعديل حركة قديمة على جهة اتحذفت بعدها
     else if (kind === 'loc') location(x, r[k], k);
     else { const ok = CHECK[kind](r[k]); if (ok !== true) fail('FIELD', `${k}: ${ok}`); }
   }
@@ -120,6 +122,10 @@ const EXTRA = {
   entity(x, r) {
     if (!KINDS.includes(r.kind)) fail('PARTY', 'نوع جهة مش معروف');
     if (r.entityId === WH || r.entityId.startsWith('#')) fail('PARTY', 'رقم جهة محجوز');
+    if (r.kind === 'route') {
+      if (r.business !== 'fish' && r.business !== 'feed') fail('FIELD', 'المشوار سمك ولا علف؟');
+      if (!r.fare && !r.deleted) fail('FIELD', 'المشوار محتاج سعر');
+    } else if (r.business || r.fare || r.farmFare !== undefined || r.isDefault !== undefined) fail('FIELD', 'النشاط والسعر دول لنوع المشوار بس');
     const old = x.entities.get(r.entityId);
     if (old && old.kind !== r.kind) fail('PARTY', 'نوع الجهة مايتغيّرش');
   },
@@ -128,7 +134,10 @@ const EXTRA = {
     if (r.kind !== 'discount' && r.kind !== 'bad_debt') fail('FIELD', 'خصم ولا دين معدوم؟');
     needNote(r);
   },
-  trip(x, r) { if (!!r.farmId !== (r.farmFare !== undefined)) fail('FIELD', 'سعر المزرعة محتاج مزرعة، والعكس'); },
+  trip(x, r) {
+    if (!!r.farmId !== (r.farmFare !== undefined)) fail('FIELD', 'سعر المزرعة محتاج مزرعة، والعكس');
+    if (r.routeId && x.entities.get(r.routeId).business !== 'fish') fail('FIELD', 'المشوار ده خاص بالعلف');
+  },
   expense(x, r) {
     if (r.on !== 'farm' && r.on !== 'office') fail('FIELD', 'المصروف على المزرعة ولا المكتب؟');
     if ((r.on === 'farm') !== !!r.farmId) fail('FIELD', 'مصروف المزرعة محتاج مزرعة، ومصروف المكتب من غيرها');
