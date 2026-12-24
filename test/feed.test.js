@@ -28,7 +28,6 @@ test('مثال المواصفة بالأرقام: من التوريد للصاف
 test('المرتجع: تمن العلف بينزل، والنقل وأجرة السواق مكانهم، والعلف رجع لمصدره', () => {
   const { b, batch, sell } = example(), d = sell();
   const r = b.do('feedReturn', { saleId: d.id, kg: T(1), date: '2026-12-14' });
-  assert.equal(r.price, EGP(15500));
   assert.equal(b.left(), EGP(23750));
   assert.equal(b.cash('d1'), EGP(500));
   assert.deepEqual([b.source(batch.id).left, b.source(batch.id).returned], [T(8.5), T(1)]);

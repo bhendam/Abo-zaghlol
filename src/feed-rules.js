@@ -14,7 +14,7 @@ export const FEED_SHAPES = {
   feed_payment: { supplierId: 'feed_supplier', amount: 'pos' },
   feed_batch: { makerId: 'feed_supplier?', feedTypeId: 'feed_type', kg: 'pos?', salePrice: 'pos?', parts: 'parts' },
   feed_sale: { clientId: 'client', source: 'text', kg: 'pos', price: 'pos', driverId: 'driver?', routeId: 'route?', freight: 'pos?' },
-  feed_return: { saleId: 'text', kg: 'pos', price: 'zero' },
+  feed_return: { saleId: 'text', kg: 'pos', price: 'zero?' }, // من غير سعر = سعر توزيعته
   feed_clear: { source: 'text', kg: 'pos' },
   feed_order: { clientId: 'client', feedTypeId: 'feed_type', kg: 'pos' },
   feed_collection: { clientId: 'client', amount: 'pos' },
@@ -29,10 +29,13 @@ export const isRest = p => !p.kg && !p.amount;
 
 /* ---- حساب مشترك بين القواعد والأرصدة ---- */
 export const amountOf = r => r.price === undefined ? r.amount || 0 : shareOf(r.price, r.kg, 1000);
+// المرتجع ماشي مع سعر توزيعته، فتصحيحها بيصحّحه، إلا لو سعره اتكتب باليد
+export const returnPrice = (x, r) => r.price ?? x.current.get(r.saleId).price;
+export const returnAmount = (x, r) => shareOf(returnPrice(x, r), r.kg, 1000);
 
 /* أثر الحركة على الباقي على العميل. التوزيع بالنقل، والمرتجع من غيره */
-const DELTA = { feed_sale: r => amountOf(r) + (r.freight || 0), feed_return: r => -amountOf(r), feed_collection: r => -r.amount, feed_deduct: r => -r.amount };
-export const clientDelta = r => DELTA[r.type]?.(r) ?? 0;
+const DELTA = { feed_sale: r => amountOf(r) + (r.freight || 0), feed_return: (r, x) => -returnAmount(x, r), feed_collection: r => -r.amount, feed_deduct: r => -r.amount };
+export const clientDelta = (x, r) => DELTA[r.type]?.(r, x) ?? 0;
 export const inAccount = r => r.type in DELTA || r.type === 'feed_close';
 export function clientOf(x, r) {
   if (r.type === 'feed_return') return x.current.get(r.saleId)?.clientId;
@@ -54,11 +57,15 @@ export function closeOver(x, r) {
   const closes = closesOf(x, clientOf(x, r));
   return closes[cycleAt(closes, keyOf(x, r))]?.r;
 }
-// الباقي على العميل لحد نقطة، من آخر قفل قبلها
+/* الباقي على العميل لحد نقطة في الدورة المفتوحة: left وقتها · free أقل رصيد من ساعتها للآخر، يعني اللي لسه ماتخصمش فعلاً
+   after: حركات الدورة اللي بعد النقطة بترتيبها */
 function leftAt(x, clientId, key, without) {
-  const rows = account(x, clientId, without), last = closesOf(x, clientId).filter(c => before(c.key, key)).at(-1);
-  const mine = rows.filter(e => !before(key, e.key) && (!last || before(last.key, e.key)));
-  return { left: mine.reduce((t, e) => t + clientDelta(e.r), 0), count: mine.length };
+  const last = closesOf(x, clientId).at(-1), rows = account(x, clientId, without).filter(e => !last || before(last.key, e.key)).sort((a, b) => before(a.key, b.key) ? -1 : 1);
+  const after = rows.filter(e => before(key, e.key)), upTo = rows.length - after.length;
+  const left = rows.slice(0, upTo).reduce((t, e) => t + clientDelta(x, e.r), 0);
+  let now = left, free = left;
+  for (const e of after) free = Math.min(free, now += clientDelta(x, e.r));
+  return { left, free, count: upTo, after };
 }
 
 /* ---- القواعد ---- */
@@ -136,21 +143,34 @@ export const FEED_EXTRA = {
   feed_trip: feedRoute,
   feed_close(x, r) {
     sameCycle(x, r);
-    const { left, count } = leftAt(x, r.clientId, keyOf(x, r));
+    const { left, count, after } = leftAt(x, r.clientId, keyOf(x, r));
     if (!count) fail('EMPTY', 'مافيش حركات علف للعميل من آخر قفل');
+    // خصم أو دفع بعد تاريخ القفل كان على العلف اللي قبله، فالقفل كده هيحسبه مرتين
+    let next = 0;
+    for (const e of after) if ((next += clientDelta(x, e.r)) < 0) fail('FEED_LATER', `فيه خصم أو دفع أو مرتجع بعد التاريخ ده. اقفل بتاريخ ${e.key[0]} أو بعده`, { date: e.key[0] });
     if (left !== r.amount) fail('CONFIRM', 'أكّد المبلغ اللي اتحاسبتوا عليه', { amount: left });
   },
   feed_deduct(x, r) {
     const st = x.recs.get(r.settlementId);
     if (st?.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId || st.date !== r.date) fail('DEDUCT', 'التصفية مش موجودة أو اتلغت');
     if (all(x, d => d.type === 'feed_deduct' && d.settlementId === r.settlementId && d.id !== r.replaces).length) fail('DEDUCT', 'التصفية دي فيها خصم علف. عدّله');
-    const { left } = leftAt(x, clientOf(x, r), keyOf(x, r), r.replaces);
-    if (r.amount > left) fail('DEDUCT', 'الخصم أكبر من الباقي عليه من العلف', { max: Math.max(0, left) });
     sameCycle(x, r);
+    const old = r.replaces && x.recs.get(r.replaces);
+    if (old?.amount === r.amount) return;
+    if (old) deductOpen(x, old);
+    const { free } = leftAt(x, clientOf(x, r), keyOf(x, r), r.replaces);
+    if (r.amount > free) fail('DEDUCT', 'الخصم أكبر من الباقي عليه من العلف', { max: Math.max(0, free) });
   },
 };
+// اتحاسبتوا على الباقي بعد الخصم، فرجوعه للسمك لوحده بيضيّعه من العلف
+function deductOpen(x, d) {
+  const c = closeOver(x, d);
+  if (c) fail('FEED_CLOSED', `خصم العلف ده جوه دورة علف اتقفلت ${c.date}. الغي قفلها الأول`, { clientId: c.clientId, closeId: c.id, until: c.date });
+}
 export function checkFeedVoid(x, t) {
   const root = rootOf(t);
+  if (t.type === 'settlement') all(x, r => r.type === 'feed_deduct' && r.settlementId === t.id).forEach(d => deductOpen(x, d));
+  if (t.type === 'feed_deduct') deductOpen(x, t);
   if (t.type === 'feed_bill') used('الفاتورة فيها بنود', all(x, r => r.type === 'feed_line' && r.billId === root));
   else if (t.type === 'feed_line') used('البند متاخد في تشغيلة أو اتوزّع منه', [...batchesOf(x, root), ...movesOf(x, root)]);
   else if (t.type === 'feed_batch') used('التشغيلة اتوزّع منها', movesOf(x, root));

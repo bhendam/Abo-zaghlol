@@ -2,7 +2,7 @@
 import { fail } from './errors.js';
 import { rootOf } from './ref.js';
 import { maker, filled } from './make.js';
-import { clientDelta, clientOf, closeOver, needSource } from './feed-rules.js';
+import { clientDelta, clientOf, closeOver, needSource, amountOf } from './feed-rules.js';
 
 const simple = type => (state, input, ctx) => [maker(ctx)(type, input)];
 export const openFeed = simple('opening_feed');
@@ -22,10 +22,12 @@ export function feedSale(state, raw, ctx) {
   if (!price) { needSource(state.idx, input); fail('FIELD', 'اكتب سعر الطن'); }
   return [maker(ctx)('feed_sale', { ...input, price, routeId, freight: input.freight ?? (input.driverId ? state.idx.entities.get(routeId)?.fare : undefined) })];
 }
-export function feedReturn(state, raw, ctx) {
-  const input = filled(raw);
-  return [maker(ctx)('feed_return', { ...input, price: input.price ?? state.idx.current.get(input.saleId)?.price })];
+// سعر المرتجع لو هو سعر توزيعته مابيتكتبش، فبيفضل ماشي معاها
+export function ownPrice(state, r) {
+  const { price, ...rest } = r;
+  return r.type === 'feed_return' && price === state.idx.current.get(r.saleId)?.price ? rest : r;
 }
+export const feedReturn = (state, input, ctx) => [maker(ctx)('feed_return', ownPrice(state, { ...filled(input), type: 'feed_return' }))];
 // تصفية المخزن باليد: من غير كمية بتشيل كل الفاضل
 export function feedClear(state, raw, ctx) {
   const input = filled(raw), left = state.feed.sources.get(input.source)?.left;
@@ -49,21 +51,28 @@ export function feedDeduct(state, { settlementId, amount }, ctx) {
 
 /* تعديل أو إلغاء جوه دورة مقفولة: المستخدم يوافق على الفرق ويكتب السبب. الفرق بيفضل جوه المقفول، ورصيد النهارده مابيتغيّرش */
 export function askClosed(state, old, next, reason, accepted) {
-  const close = clientDelta(old) && closeOver(state.idx, old);
-  if (!close || (next && clientOf(state.idx, next) !== clientOf(state.idx, old))) return; // القواعد هترفض تغيير العميل
-  const delta = (next ? clientDelta(next) : 0) - clientDelta(old);
+  const { idx } = state;
+  const close = clientDelta(idx, old) && old.type !== 'feed_deduct' && closeOver(idx, old);
+  if (!close || (next && clientOf(idx, next) !== clientOf(idx, old))) return; // القواعد هترفض تغيير العميل
+  const back = next && old.type === 'feed_sale' ? followers(state, old).filter(r => closeOver(idx, r) === close) : [];
+  const delta = (next ? clientDelta(idx, next) : 0) - clientDelta(idx, old) - back.reduce((t, r) => t + amountOf({ kg: r.kg, price: next.price }) - amountOf({ kg: r.kg, price: old.price }), 0);
   if (!delta) return;
   if (accepted !== delta) fail('CONFIRM', 'دي في دورة علف متقفلة واتحاسبتوا عليها', { clientId: close.clientId, closeId: close.id, closedOn: close.date, closedDelta: delta });
   if (!reason?.trim()) fail('NOTE', 'اكتب سبب التصحيح');
 }
+// مرتجعات ماشية مع سعر التوزيعة دي
+const followers = (state, sale) => [...state.idx.current.values()].filter(r => r.type === 'feed_return' && r.saleId === rootOf(sale) && r.price === undefined);
+function again(make, old, patch, opId) {
+  const { seq, hash, prevHash, id, opId: _, createdAt, ...body } = old;
+  return { ...make(old.type, { ...body, ...patch, replaces: old.id, root: rootOf(old) }), opId };
+}
 const linesOf = (state, bill) => state.feed.bills.get(rootOf(bill))?.lines.map(root => state.idx.current.get(root)) || [];
-// تاريخ الفاتورة اتغيّر: بنود نفس يومها بتتنقل معاها
-export function billMoves(state, old, next, make) {
-  if (old.type !== 'feed_bill' || old.date === next.date) return [];
-  return linesOf(state, old).filter(l => l.date === old.date).map(l => {
-    const { seq, hash, prevHash, id, opId, createdAt, ...body } = l;
-    return { ...make('feed_line', { ...body, date: next.date, replaces: l.id, root: rootOf(l) }), opId: next.opId };
-  });
+/* حركات بتتعدّل مع الأصل في نفس العملية:
+   تاريخ الفاتورة اتغيّر: بنود نفس يومها بتتنقل معاها · سعر توزيعة مقفولة اتصحّح: مرتجعها اللي في دورة تانية بيثبت على سعره، فرصيدها مايتغيّرش */
+export function feedAlso(state, old, next, make) {
+  if (old.type === 'feed_bill' && old.date !== next.date) return linesOf(state, old).filter(l => l.date === old.date).map(l => again(make, l, { date: next.date }, next.opId));
+  if (old.type === 'feed_sale' && old.price !== next.price) return followers(state, old).filter(r => closeOver(state.idx, r) !== closeOver(state.idx, old)).map(r => again(make, r, { price: old.price }, next.opId));
+  return [];
 }
 export function cancelFeed(state, old, note, make) {
   if (old.type === 'feed_bill') return [...linesOf(state, old), old].map(r => make('void', { voidOf: r.id, note }));
