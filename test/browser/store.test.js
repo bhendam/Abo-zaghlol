@@ -74,7 +74,7 @@ test('فشل في نص العملية: ولا حركة منها تتكتب', asy
   await seed(p);
   const r = await p.evaluate(async () => {
     const id = st.ledger.at(-1).id;
-    await st.run('settle', { date: '2026-12-20', clientId: 'c1', num: 4, den: 96 });
+    await st.run('settle', { date: '2026-12-20', farmId: 'f1', num: 4, den: 96 });
     const n = st.ledger.length, add = IDBObjectStore.prototype.add; let k = 0;
     IDBObjectStore.prototype.add = function (...a) { if (this.name === 'ledger' && ++k === 2) throw new Error('عطل'); return add.apply(this, a); };
     const err = await st.run('edit', { id, amount: 9000000 }, { acceptCommissionDelta: 375000 - 5000 * Math.round(100000 * 4 / 96 / 5000) }).then(() => '', e => e.message);

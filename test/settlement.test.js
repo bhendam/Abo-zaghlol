@@ -17,16 +17,16 @@ test('تعديل بيعة بعد التصفية: العمولة تتظبط بع�
   const b = book();
   const x = b.do('sale', sale());
   b.do('settle', settle());
-  b.do('payClient', { clientId: 'c1', amount: EGP(95850) });
+  b.do('payFarm', { farmId: 'f1', amount: EGP(95850) });
   const n = b.ledger.length;
   assert.throws(() => b.do('edit', { id: x.id, amount: EGP(90000) }), e => e.code === 'CONFIRM' && e.commissionDelta === -EGP(400));
   assert.equal(b.ledger.length, n, 'من غير موافقة مافيش حاجة اتسجّلت');
   b.do('edit', { id: x.id, amount: EGP(90000) }, { acceptCommissionDelta: -EGP(400) });
   assert.equal(b.ledger.length, n + 2);
   assert.equal(b.ledger.at(-1).opId, b.ledger.at(-2).opId, 'التعديل وفرق العمولة عملية واحدة');
-  assert.equal(b.cash('c1'), -EGP(9600));
+  assert.equal(b.cash('f1'), -EGP(9600));
   assert.equal(b.commission(), EGP(3750));
-  assert.equal(b.s.cycles.get('c1').sales.length, 0, 'التصفية فضلت مقفولة');
+  assert.equal(b.s.cycles.get('f1').sales.length, 0, 'التصفية فضلت مقفولة');
 });
 
 test('تعديلات ورا بعض وإلغاء: العمولة دايماً على الإجمالي الحالي', () => {
@@ -47,7 +47,7 @@ test('تعديلات ورا بعض وإلغاء: العمولة دايماً ع�
   assert.equal(b.commission(), commissionOf(EGP(75333), 4, 96));
   go('cancel', { id: x3.id });
   assert.equal(b.commission(), 0);
-  assert.equal(b.cash('c1'), 0);
+  assert.equal(b.cash('f1'), 0);
   assert.equal(b.cash('m1'), 0);
 });
 
@@ -72,12 +72,12 @@ test('ممنوع تصفية وفيه بيعة من غير سعر', () => {
   assert.equal(b.box('m1').intact, 15);
 });
 
-test('بيعة متصفّية ماترجعش مسوّدة وماتتنقلش لعميل تاني', () => {
+test('بيعة متصفّية ماترجعش مسوّدة وماتتنقلش لمزرعة تانية', () => {
   const b = book();
   const x = b.do('sale', sale({ boxes: 5 }));
   b.do('settle', settle());
   assert.throws(() => b.do('edit', { id: x.id, amount: 0 }), /سعر/);
-  assert.throws(() => b.do('edit', { id: x.id, farmId: 'f2' }), /عميل/);
+  assert.throws(() => b.do('edit', { id: x.id, farmId: 'f2' }), /مزرعة/);
 });
 
 test('التصفية تغطّي لحد تاريخها، ومافيش تصفية فاضية ولا مرتين', () => {
@@ -86,7 +86,7 @@ test('التصفية تغطّي لحد تاريخها، ومافيش تصفية 
   b.do('sale', sale({ date: '2026-12-15', amount: EGP(50000) }));
   b.do('settle', settle({ date: '2026-12-12' }));
   assert.equal(b.commission(), EGP(4150));
-  assert.equal(b.s.cycles.get('c1').total, EGP(50000));
+  assert.equal(b.s.cycles.get('f1').total, EGP(50000));
   assert.throws(() => b.do('settle', settle({ date: '2026-12-12' })), /مافيش/);
 });
 
@@ -97,8 +97,8 @@ test('إلغاء التصفية بعد تعديل يرجّع الدورة ويل
   b.do('edit', { id: x.id, amount: EGP(90000) }, { acceptCommissionDelta: -EGP(400) });
   b.do('cancel', { id: st.id });
   assert.equal(b.commission(), 0);
-  assert.equal(b.cash('c1'), EGP(90000));
-  assert.equal(b.s.cycles.get('c1').sales.length, 1);
+  assert.equal(b.cash('f1'), EGP(90000));
+  assert.equal(b.s.cycles.get('f1').sales.length, 1);
   b.do('settle', settle());
   assert.equal(b.commission(), EGP(3750));
 });
@@ -107,20 +107,20 @@ test('الصافي المتوقع قبل التصفية = الرصيد بعده�
   const b = book();
   b.do('sale', sale());
   b.do('expense', { farmId: 'f1', amount: EGP(1000), note: 'عمال' });
-  assert.equal(b.cash('c1'), EGP(99000));
-  const e = expectedNet(b.s, 'c1', 4, 96);
+  assert.equal(b.cash('f1'), EGP(99000));
+  const e = expectedNet(b.s, 'f1', 4, 96);
   b.do('settle', settle());
   assert.equal(e, EGP(94850));
-  assert.equal(b.cash('c1'), e);
+  assert.equal(b.cash('f1'), e);
 });
 
 test('كشف المزرعة: الرصيد بعد آخر سطر = رصيدها، والافتتاحي داخل', () => {
   const b = book();
-  b.do('openCash', { entityId: 'c1', amount: -EGP(3000), date: '2026-12-01' });
+  b.do('openCash', { entityId: 'f1', amount: -EGP(3000), date: '2026-12-01' });
   b.do('sale', sale());
   b.do('settle', settle());
-  b.do('payClient', { clientId: 'c1', amount: EGP(20000) });
-  const st = statement(b.s, 'c1');
+  b.do('payFarm', { farmId: 'f1', amount: EGP(20000) });
+  const st = statement(b.s, 'f1');
   assert.deepEqual(st.map(r => r.after), [-3000, 97000, 92850, 72850].map(EGP));
-  assert.equal(st.at(-1).after, b.cash('c1'));
+  assert.equal(st.at(-1).after, b.cash('f1'));
 });

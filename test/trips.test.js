@@ -6,7 +6,7 @@ import { tripSuggestions, tripWarnings } from '../src/trips.js';
 
 const withTypes = () => {
   const b = book();
-  b.do('setEntity', { entityId: 'r1', kind: 'route', name: 'سروح', business: 'fish', fare: EGP(700), clientFare: EGP(800), isDefault: true });
+  b.do('setEntity', { entityId: 'r1', kind: 'route', name: 'سروح', business: 'fish', fare: EGP(700), farmFare: EGP(800), isDefault: true });
   b.do('setEntity', { entityId: 'r2', kind: 'route', name: 'مشوار بعيد', business: 'fish', fare: EGP(1200) });
   b.do('setEntity', { entityId: 'r9', kind: 'route', name: 'نقلة علف', business: 'feed', fare: EGP(500) });
   return b;
@@ -27,11 +27,11 @@ test('الرحلة تاخد سعر النوع، وتغيير السعر بعده
   const b = withTypes();
   b.do('trip', { driverId: 'd1', routeId: 'r1', farmId: 'f1' });
   assert.equal(b.cash('d1'), EGP(700));
-  assert.equal(b.cash('c1'), -EGP(800));
-  b.do('setEntity', { entityId: 'r1', fare: EGP(900), clientFare: EGP(1000) });
+  assert.equal(b.cash('f1'), -EGP(800));
+  b.do('setEntity', { entityId: 'r1', fare: EGP(900), farmFare: EGP(1000) });
   assert.equal(b.cash('d1'), EGP(700));
   b.do('trip', { driverId: 'd1', routeId: 'r2', farmId: 'f1' });
-  assert.equal(b.cash('c1'), -EGP(2000), 'نوع من غير سعر مزرعة: يتملى بسعر السواق');
+  assert.equal(b.cash('f1'), -EGP(2000), 'نوع من غير سعر مزرعة: يتملى بسعر السواق');
   b.do('trip', { driverId: 'd1', routeId: 'r1', farmId: 'f2', supplierFare: EGP(650) });
   assert.equal(b.cash('d1'), EGP(700 + 1200 + 650), 'السعر يتعدّل في الرحلة نفسها');
 });
@@ -56,11 +56,11 @@ test('الاقتراح مابيحرّكش رصيد، وواحد لكل سواق 
   b.do('sale', load({ amount: 0 }));
   b.do('sale', sale());
   assert.equal(b.cash('d1'), 0);
-  assert.equal(b.cash('c1'), EGP(300000));
+  assert.equal(b.cash('f1'), EGP(300000));
   const s = tripSuggestions(b.s);
   assert.equal(s.length, 1);
   assert.equal(s[0].sales.length, 3);
-  assert.deepEqual([s[0].routeId, s[0].supplierFare, s[0].clientFare], ['r1', EGP(700), EGP(800)]);
+  assert.deepEqual([s[0].routeId, s[0].supplierFare, s[0].farmFare], ['r1', EGP(700), EGP(800)]);
   b.do('sale', load({ farmId: 'f2' }));
   b.do('sale', load({ date: '2026-12-19' }));
   assert.equal(tripSuggestions(b.s).length, 3);
@@ -74,7 +74,7 @@ test('التأكيد يعمل حركة واحدة ويختفي الاقتراح�
   b.do('confirmTrip', one);
   assert.equal(b.ledger.length, n + 1);
   assert.equal(b.cash('d1'), EGP(700));
-  assert.equal(b.cash('c1'), EGP(100000 - 800));
+  assert.equal(b.cash('f1'), EGP(100000 - 800));
   assert.equal(tripSuggestions(b.s).length, 0);
   assert.throws(() => b.do('confirmTrip', one), e => e.code === 'NO_SUGGESTION');
   b.do('sale', load({ merchantId: 'm2' }));
@@ -88,9 +88,9 @@ test('التأكيد بسعر أو نوع تاني', () => {
   assert.equal(b.cash('d1'), EGP(1200));
   b.do('cancel', { id: t.id });
   assert.equal(tripSuggestions(b.s).length, 1, 'إلغاء الرحلة يرجّع الاقتراح');
-  b.do('confirmTrip', { ...one, supplierFare: EGP(750), clientFare: EGP(850) });
+  b.do('confirmTrip', { ...one, supplierFare: EGP(750), farmFare: EGP(850) });
   assert.equal(b.cash('d1'), EGP(750));
-  assert.equal(b.cash('c1'), EGP(100000 - 850));
+  assert.equal(b.cash('f1'), EGP(100000 - 850));
 });
 
 test('رحلة متسجّلة باليد تلغي الاقتراح', () => {
@@ -137,7 +137,7 @@ test('تصفية المزرعة تنبّه لو فيه رحلة مستنية، �
   b.do('sale', load());
   assert.throws(() => b.do('settle', settle()), e => e.code === 'PENDING_TRIPS' && e.trips.length === 1);
   b.do('settle', settle(), { acceptPendingTrips: true });
-  assert.equal(b.cash('c1'), EGP(95850));
+  assert.equal(b.cash('f1'), EGP(95850));
 });
 
 test('رحلة نوعها اتحذف يتعدّل بيانها عادي', () => {
@@ -152,7 +152,7 @@ test('مشوار من غير مزرعة: للسواق بس', () => {
   const b = withTypes();
   b.do('trip', { driverId: 'd1', routeId: 'r2' });
   assert.equal(b.cash('d1'), EGP(1200));
-  assert.equal(b.s.totals.client, 0);
+  assert.equal(b.s.totals.farm, 0);
 });
 
 test('عربية حمّلت من مزرعتين: تأكيد واحدة و«مافيش رحلة» للتانية، أو تقسيم الأسعار', () => {
@@ -160,9 +160,9 @@ test('عربية حمّلت من مزرعتين: تأكيد واحدة و«ما�
   b.do('sale', load()); b.do('sale', load({ farmId: 'f2' }));
   const t = b.do('confirmTrip', one);
   const d = b.do('dismissTrip', { ...one, farmId: 'f2' });
-  assert.deepEqual([b.cash('d1'), b.cash('c1'), b.cash('c2')], [700, 99200, 100000].map(EGP));
+  assert.deepEqual([b.cash('d1'), b.cash('f1'), b.cash('f2')], [700, 99200, 100000].map(EGP));
   assert.deepEqual([tripSuggestions(b.s).length, tripWarnings(b.s).length], [0, 0]);
   b.do('cancel', { id: t.id }); b.do('cancel', { id: d.id });
-  for (const farmId of ['f1', 'f2']) b.do('confirmTrip', { ...one, farmId, supplierFare: EGP(350), clientFare: EGP(400) });
-  assert.deepEqual([b.cash('d1'), b.cash('c1'), b.cash('c2')], [700, 99600, 99600].map(EGP));
+  for (const farmId of ['f1', 'f2']) b.do('confirmTrip', { ...one, farmId, supplierFare: EGP(350), farmFare: EGP(400) });
+  assert.deepEqual([b.cash('d1'), b.cash('f1'), b.cash('f2')], [700, 99600, 99600].map(EGP));
 });
