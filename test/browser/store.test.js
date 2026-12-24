@@ -104,6 +104,17 @@ test('النسخة ماتبقاش «تمّت» غير بعد التأكيد، و
   await c.close(); await c2.close();
 });
 
+test('بيانات الشركة واللوجو يفضلوا ويرجعوا مع النسخة', async () => {
+  const c = await browser.newContext(); const p = await open(c);
+  const logo = 'data:image/png;base64,' + 'A'.repeat(40000);
+  await p.evaluate(l => st.run('setCompany', { name: 'شركة متخيّلة', phone: '000', logo: l }), logo);
+  const text = await p.evaluate(async () => (await st.prepareBackup()).text);
+  const c2 = await browser.newContext(); const q = await open(c2);
+  await q.evaluate(t => st.importText(t), text);
+  assert.deepEqual(await q.evaluate(() => st.state.company), { name: 'شركة متخيّلة', phone: '000', logo });
+  await c.close(); await c2.close();
+});
+
 test('المعاينة ترجّع قبل وبعد ومابتحفظش', async () => {
   const c = await browser.newContext(); const p = await open(c);
   await seed(p);

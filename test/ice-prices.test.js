@@ -38,15 +38,15 @@ test('من غير سعر في المصنع ولا في الحركة: يترفض'
   assert.throws(() => b.do('setEntity', { entityId: 'm1', price: 5 }), /المصنع/);
 });
 
-test('اقتراح التلج في التطليع: المصنع والسعرين، من غير رصيد، والعدد يتكتب', () => {
+test('اقتراح التلج في التطليع: المصنع وسعر العميل بس، من غير رصيد، والعدد يتكتب', () => {
   const b = priced();
   b.do('sale', sale({ driverId: 'd1' }));
-  assert.deepEqual(iceSuggestion(b.s, 'f1', '2026-12-20'), { factoryId: undefined, supplierPrice: undefined, farmPrice: undefined, recorded: 0 }, 'مصنعين ومافيش سابقة: يختار');
+  assert.deepEqual(iceSuggestion(b.s, 'f1', '2026-12-20'), { factoryId: undefined, farmPrice: undefined, recorded: 0 }, 'مصنعين ومافيش سابقة: يختار');
   b.do('ice', { factoryId: 'i2', farmId: 'f2', qty: 3, date: '2026-12-18' });
   assert.equal(iceSuggestion(b.s, 'f1', '2026-12-20').factoryId, 'i2', 'آخر مصنع اتعاملت معاه');
   b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 4, date: '2026-12-10' });
   const g = iceSuggestion(b.s, 'f1', '2026-12-20');
-  assert.deepEqual(g, { factoryId: 'i1', supplierPrice: EGP(50), farmPrice: EGP(55), recorded: 0 }, 'آخر مصنع للمزرعة نفسها أولى');
+  assert.deepEqual(g, { factoryId: 'i1', farmPrice: EGP(55), recorded: 0 }, 'آخر مصنع للمزرعة نفسها أولى');
   const before = b.cash('f1');
   assert.throws(() => b.do('ice', { ...g, recorded: undefined, farmId: 'f1' }), /qty/);
   assert.equal(b.cash('f1'), before);
@@ -54,4 +54,17 @@ test('اقتراح التلج في التطليع: المصنع والسعرين
   assert.equal(iceSuggestion(b.s, 'f1', '2026-12-20').recorded, 7, 'عشان مايتسجّلش مرتين');
   b.do('setEntity', { entityId: 'i1', archived: true });
   assert.equal(iceSuggestion(b.s, 'f1', '2026-12-20').factoryId, 'i2');
+});
+
+test('سعر الشراء يتعدّل من ناحية المصنع، وحساب العميل ثابت حتى بعد التصفية', () => {
+  const b = priced();
+  const x = b.do('ice', { factoryId: 'i1', farmId: 'f1', qty: 10, farmPrice: EGP(60) });
+  assert.equal(b.cash('i1'), EGP(500), 'سعر الشراء من بيانات المصنع لوحده');
+  const y = b.do('edit', { id: x.id, supplierPrice: EGP(48) });
+  assert.deepEqual([b.cash('i1'), b.cash('f1')], [EGP(480), -EGP(600)]);
+  b.do('sale', sale());
+  b.do('settle', { farmId: 'f1', num: 4, den: 96 });
+  b.do('edit', { id: y.id, supplierPrice: EGP(47) });
+  assert.equal(b.cash('i1'), EGP(470));
+  assert.equal(b.s.settlements[0].pending, null, 'التصفية مالهاش دعوة بسعر الشراء');
 });
