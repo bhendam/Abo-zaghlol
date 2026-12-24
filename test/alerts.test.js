@@ -32,7 +32,7 @@ test('المتأخر: فلوس، ودورة، وبكش راكد', () => {
   b.do('sale', sale({ date: '2026-12-05', boxes: 10, amount: EGP(500) }), { openCycle: true });
   b.do('sale', sale({ date: '2026-12-15', amount: EGP(300) }));
   b.do('collect', { merchantId: 'm1', amount: EGP(200), date: '2026-12-10' });
-  assert.deepEqual(know(b).filter(i => i.kind === 'late_payment'), [{ kind: 'late_payment', id: 'm1', since: '2026-12-05', days: 15, amount: EGP(300) }], 'التحصيل بيقفل الأقدم الأول');
+  assert.deepEqual(know(b).filter(i => i.kind === 'late_payment'), [{ kind: 'late_payment', id: 'm1', since: '2026-12-05', days: 15, amount: EGP(300), recent: EGP(300) }], 'التحصيل بيقفل الأقدم الأول');
   b.do('collect', { merchantId: 'm1', amount: EGP(300) });
   assert.equal(know(b).some(i => i.kind === 'late_payment'), false, 'القديم اتقفل والباقي لسه جديد');
   assert.deepEqual(know(b).filter(i => i.kind === 'idle_boxes').map(i => [i.id, i.intact, i.days]), [['m1', 10, 15]]);
@@ -42,13 +42,11 @@ test('المتأخر: فلوس، ودورة، وبكش راكد', () => {
   assert.equal(know(b).some(i => i.kind === 'idle_boxes'), false);
 });
 
-test('الحد: ١٤ يوم بالظبط لسه مش متأخر، والرصيد الافتتاحي بيتحسب والخصم بيقفل', () => {
+test('حد البكش: ١٤ يوم بالظبط لسه مش راكد', () => {
   const b = book();
-  b.do('openCash', { entityId: 'm1', amount: EGP(100), date: '2026-12-06' });
-  const late = d => know(b, { today: d }).some(i => i.kind === 'late_payment');
-  assert.deepEqual([late('2026-12-20'), late('2026-12-21')], [false, true]);
-  b.do('discount', { merchantId: 'm1', amount: EGP(100), kind: 'discount', note: 'x' });
-  assert.equal(late('2026-12-21'), false);
+  b.do('openBox', { loc: 'm1', intact: 5, date: '2026-12-06' });
+  const idle = d => know(b, { today: d }).some(i => i.kind === 'idle_boxes');
+  assert.deepEqual([idle('2026-12-20'), idle('2026-12-21')], [false, true]);
 });
 
 test('النسخة وتالف السواق للعلم', () => {

@@ -12,3 +12,4 @@ export function settlePeriod(today, weekday) {
   return { from: iso(t - back * DAY), to: today };
 }
 export const daysBetween = (from, to) => Math.round((ms(to) - ms(from)) / DAY);
+export const addDays = (d, n) => iso(ms(d) + n * DAY);

@@ -142,6 +142,7 @@ test('معاد النسخة ظاهر من طبقة الحفظ', async () => {
   assert.equal(await p.evaluate(() => st.backupDue()), false);
   await seed(p);
   assert.equal(await p.evaluate(() => st.backupDue()), true);
+  assert.equal(await p.evaluate(() => [...st.buyerAges().values()].every(a => a.recent.owed + a.older.owed === a.balance && a.days === 7)), true);
   assert.deepEqual(await p.evaluate(() => st.alerts().know.items.filter(i => i.kind === 'backup').map(i => i.since)), [await p.evaluate(() => st.ledger.length)]);
   await p.evaluate(async () => st.confirmBackup((await st.prepareBackup()).token, 'drive'));
   assert.equal(await p.evaluate(() => st.backupDue()), false);

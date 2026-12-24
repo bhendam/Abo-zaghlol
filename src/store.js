@@ -6,6 +6,7 @@ import { chain, verifyChain } from './chain.js';
 import { exportBook, planImport, backupStatus, backupDue } from './backup.js';
 import { preview } from './preview.js';
 import { alerts } from './alerts.js';
+import { buyerAges } from './buyers.js';
 import * as ops from './ops.js';
 
 const DB = 'daftar2';
@@ -40,6 +41,7 @@ export async function openStore() {
     },
     dropForm: id => putForms(old => old.filter(f => f.id !== id)),
     backupDue: () => backupDue(st.backup, st.ledger.length, new Date().toISOString()),
+    buyerAges: () => buyerAges(st.state, { today: today() }),
     alerts: () => alerts(st.state, { today: today(), backup: { due: st.backupDue(), since: st.backup.since, at: st.backup.at } }),
     onChange(f) { listeners.add(f); return () => listeners.delete(f); },
     verify: () => verifyChain(st.ledger),

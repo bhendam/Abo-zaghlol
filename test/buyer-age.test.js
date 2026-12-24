@@ -118,7 +118,7 @@ test('عدد الأيام إعداد: بيغيّر التقسيم والتأخي
   assert.equal(b.s.settings.driverDay, 4);
   b.do('setSettings', { lateDays: 10 });
   assert.equal(age(b).late, true);
-  for (const lateDays of [0, -1, 1.5, '7']) assert.throws(() => b.do('setSettings', { lateDays }));
+  for (const lateDays of [0, -1, 1.5, '7', 366]) assert.throws(() => b.do('setSettings', { lateDays }));
 });
 
 test('٣٠٠ دفتر عشوائي: التقسيم زي حساب «الأقدم الأول» فاتورة فاتورة', () => {
@@ -139,4 +139,14 @@ test('٣٠٠ دفتر عشوائي: التقسيم زي حساب «الأقدم 
     assert.equal(a.late, older > 0);
     assert.equal(a.older.since === null, older === 0);
   }
+});
+
+test('أقدم فاتورة: اللي اتقفلت بالظبط ماتتحسبش، ورصيد البداية بيتقفل الأول', () => {
+  const b = book();
+  buy(b, '2026-12-01', 100);
+  buy(b, '2026-12-10', 50);
+  pay(b, 100);
+  assert.deepEqual([age(b).older.since, age(b).older.days], ['2026-12-10', 10]);
+  b.do('openCash', { entityId: 'm1', amount: EGP(100), date: '2026-12-05' });
+  assert.equal(age(b).older.since, '2026-12-01');
 });
