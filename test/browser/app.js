@@ -32,7 +32,7 @@ export async function app(ctx, url, { path: p = '/Abo-zaghlol/', errors = [] } =
   page.on('pageerror', e => errors.push('pageerror ' + (e.stack || e.message).slice(0, 400)));
   page.on('console', m => { if (m.type() === 'error') errors.push('console ' + m.text()); });
   await page.goto(url + p);
-  const a = { page, errors, ...tools(page) };
+  const a = tools(page); a.page = page; a.errors = errors;
   await a.up();
   return a;
 }

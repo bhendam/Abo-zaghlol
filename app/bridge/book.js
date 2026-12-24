@@ -87,6 +87,13 @@ export function makeBook(st, box) {
       tail = job.catch(() => {});
       return job;
     },
+    // خطوات بأسامي الحسابات نفسها، وأي سؤال بيرجع غلطة للي ناداها (شاشات العلف بتسأل بنفسها)
+    run(steps, { from, now = new Date() } = {}) {
+      return new Promise(ok => {
+        const recs = plan(book.ledger, steps, { today: localDay(now.getTime()), now: now.toISOString(), newId: uuid }, book.state), ledger = [...book.ledger, ...recs];
+        ok(book.commit({ recs, ledger, after: tipOf(book.ledger), state: recs.length ? derive(ledger) : book.state }, { from }));
+      });
+    },
     // وقت الفتح: حفظة كانت ماشية لما البرنامج اتقفل. بترجّع اللي اتكمّل واللي ماينفعش
     async recover() {
       let left = [];

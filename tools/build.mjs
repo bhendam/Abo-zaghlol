@@ -33,12 +33,19 @@ const script = js => (new vm.Script(`{${js}\n}`), `<script>{\n${js.replaceAll('<
 const ACT = [["return save(v)}", 'return APP.act(()=>save(v))}'], ['X2[a](v);draw()});', 'APP.act(()=>{X2[a](v);draw()})});'], ["{saveEd();draw()}return}", '{APP.act(()=>{saveEd();draw()})}return}']];
 const FORM = ["localStorage.setItem('samak2-form',", 'APP.keep('];
 
+// أسامي الأوراق لصفحة الإعدادات، من ملف التقارير نفسه
+function shapes() {
+  const js = P('shape.js'), a = js.indexOf('const RS={'), b = js.indexOf('\nconst shD=');
+  const RS = vm.runInNewContext(js.slice(a, b).replace('const RS=', 'RS=') + ';RS', { say() {} });
+  return Object.entries(RS).map(([k, r]) => [k, r.ic, r.t]);
+}
 function screens() {
   const js = {};
   for (const f of ['core', 'flow', 'parts', 'form', 'sale', 'ui', 'act', 'settings', 'lists', 'cost', 'stl', 'arc', 'more', 'filter', 'find', 'first', 'start']) js[f] = open(f === 'core' ? fixPad(S(f + '.js')) : S(f + '.js'));
   js.act = patch(js.act, ACT, 'act.js');
   js.lists = patch(js.lists, [["X2[e.key=='Enter'?'its':'ite']('');draw()", "APP.act(()=>{X2[e.key=='Enter'?'its':'ite']('');draw()})"]], 'lists.js');
-  js.ui = patch(js.ui, [FORM, ['تحريك لأعلى ${ago(s.date)}', 'آخر فاتورة ${ago(s.date)}']], 'ui.js');
+  js.ui = patch(js.ui, [FORM, ["[['kk','الحسابات'],['log','كل الحركة']]", TABS], ["N('kk','acc','التقارير')", "N('hand','acc','التقارير')"], ["if(tb=='log')tb='kk'", "if(tb=='log')tb='hand'"], ['تحريك لأعلى ${ago(s.date)}', 'آخر فاتورة ${ago(s.date)}']], 'ui.js');
+  js.ui = patch(js.ui, [['${modeB()}</div><div class="dsh">', '${modeB()}</div>${swF()}<div class="dsh">']], 'ui.js dash');
   js.lists = patch(js.lists, [['aria-label="صادر ${esc(x)}"', 'aria-label="تحريك لأسفل ${esc(x)}"']], 'lists.js');
   js.form = patch(js.form, [['التعديل في النسخة القادمة', 'تُعدّل من صفحة العلف']], 'form.js');
   js.first = patch(js.first, [['{id:uid(),kind:base,name:n};', '{id:uid(),kind:base,name:n,...(k==\'ice\'?{sp:ar(r.sp),fp:ar(r.fp)}:{})};']], 'first.js');
@@ -47,7 +54,7 @@ function screens() {
   js.start = patch(js.start.slice(0, cut), [["document.addEventListener('click',guard);", ''], ["addEventListener('popstate',()=>{arm=0;", 'APP.back=()=>{arm=0;'], ['else return;draw();guard()});', 'else return 0;draw();return 1};'], ["const guard=()=>{if(!arm)try{history.pushState({s:1},'');arm=1}catch{}}", 'let guard=()=>{}']], 'start.js');
   const css = ['base', 'set', 'dash', 'ops', 'calm', 'sale'].map(f => S(f + '.css')).join('\n') + R('app/frames/screens.css');
   const { first, start, ...rest } = js, order = ['core', 'flow', 'parts', 'form', 'sale', 'ui', 'act', 'settings', 'lists', 'cost', 'stl', 'arc', 'more', 'filter', 'find'].map(f => rest[f]);
-  return page(name, css, APP + script(['const APP={};', ...order, M('backup.js'), first, start, M('screens.js')].join('\n')));
+  return page(name, css, APP + script([`const APP={},SHAPES=${JSON.stringify(shapes())};`, ...order, M('backup.js'), first, start, M('screens.js')].join('\n')));
 }
 
 export function build() {
@@ -65,6 +72,7 @@ export function build() {
   const core = fixPad(S('core.js')), end = core.indexOf('const TYPE=');
   if (end < 0) throw new Error('core.js: بيانات التجربة مش في مكانها');
   W('app/sample-data.js', core.slice(0, end) + '\nexport { seed };\n');
+  W('app/sample-feed.js', `const HOST={};\n${F('util.js')}\n${F('seed.js')}\nexport { seedFeed };\n`);
   for (const f of fs.readdirSync(path.join(root, 'app/brand'))) W('icons/' + f, fs.readFileSync(path.join(root, 'app/brand', f)));
   const stamp = s => s.replaceAll('%VERSION%', version).replaceAll('%NAME%', name);
   W('index.html', stamp(R('app/shell/index.html')));
@@ -75,5 +83,45 @@ export function build() {
   W('sw.js', stamp(R('app/shell/sw.js')).replace('%BUILD%', hash.digest('hex').slice(0, 10)).replace("['%FILES%']", JSON.stringify(['./', ...files.filter(f => f !== 'index.html')])));
   return files.length + 1;
 }
-const MORE = {};
+// التقارير بنفس ترتيب reports/src/build.py، ومكان book.js (حسابات النموذج) الأرقام الحقيقية من figures.js
+function reports() {
+  const B = f => open(P('base/' + f + '.js')), js = {};
+  js.core = patch(open(fixPad(P('base/core.js'))), [['settle:r=>[[r.f,-r.comm-(r.adj||0)]]', 'settle:r=>[[r.f,-r.comm-(r.xd||0)-(r.adj||0)]]']], 'reports core');
+  js.flow = patch(B('flow'), [["let S={mode:'',tab:'home'", "let S={mode:'',tab:'hand'"], ["try{localStorage.setItem('samak2-dash',JSON.stringify({db,mode:S.mode}))}catch{}", '']], 'reports flow');
+  js.ui = patch(B('ui'), [
+    [':dash()}</main>${ft}', ":RP[P]?RP[P]():dash()}</main>${ft}${RF[P]?RF[P]():''}"],
+    ['${S.ed?`<div class="ov">${edPg()}</div>`:\'\'}`;', '${S.hs?`<div class="ov">${HP[S.hs]()}</div>`:\'\'}${S.ed?`<div class="ov">${edPg()}</div>`:\'\'}`;'],
+    ["[['kk','الحسابات'],['log','كل الحركة']]", TABS],
+    ["if(tb=='log')tb='kk'", "if(['log','kk','rp'].includes(tb))tb='hand'"],
+    ["${N('kk','acc','التقارير')}", "${B('fnd','',I('find')+'بحث')}${N('hand','acc','التقارير')}"],
+    ["try{localStorage.setItem('samak2-form',JSON.stringify({t:today(),op:S.op,og:S.og,lo:S.lo,F}))}catch{}", ''],
+    // الأرقام هنا من المحرك بالقروش
+    ['${m$(bal(e.id))}</span>`,\'rw\')', '${p$(bal(e.id))}</span>`,\'rw\')'], ['m$(pendA(e.id).a)', 'p$(pendA(e.id).a)'],
+    [doLine(P('base/ui.js')), doLine(S('ui.js'))],
+  ], 'reports ui');
+  js.settings = patch(B('settings'), [["['lk','sun',", "SGx(),['lk','sun',"], ['let stPg=()=>{', 'let stPg=()=>{return stPg4();']], 'reports settings');
+  js.stl = patch(B('stl'), [['sNet=s=>sGross(s)-s.comm', 'sNet=s=>sGross(s)-s.comm-(s.xd||0)']], 'reports stl');
+  js.hand = open(P('hand.js'));
+  js.filt = patch(open(P('filt.js')), [
+    ["const shareFile=async f=>{try{if(!navigator.canShare?.({files:[f]}))return'no';await navigator.share({files:[f]});return'ok'}catch(e){return e.name=='AbortError'?'off':'no'}};".replace('const ', 'let '), 'let shareFile=f=>parent.HOST.shareFile(f);'],
+    ['واتساب مش متاح من الصفحة دي. لما البرنامج يتفتح من موقعه على كروم، الزرار ده هيفتح واتساب والملف جواه.', 'المشاركة غير متاحة هنا. ابعت الملف من التنزيلات.'],
+  ], 'filt');
+  const start = B('start'), cut = start.indexOf('// زرار الرجوع بتاع الموبايل');
+  if (cut < 0) throw new Error('reports start.js: مكان الرجوع اتغيّر');
+  const css = ['base', 'set', 'dash', 'ops'].map(f => P('base/' + f + '.css')).join('') + P('rep.css') + R('app/frames/reports.css');
+  return page(name, css, APP + script([js.core, js.flow, B('parts'), B('form'), js.ui, B('act'), js.settings, B('lists'), B('cost'), js.stl,
+    'const p$=v=>m$(v/BK.unit),ps=v=>(v>0?\'+\':\'−\')+p$(Math.abs(v)),cF=c=>c&&(c.ct||c.c==\'bk\')?m$:p$,BK={unit:100};',
+    P('font.js'), P('pdf.js'), js.filt, js.hand, open(P('stm.js')), open(P('rpt.js')), open(P('shape.js')), open(P('wire.js')), start.slice(0, cut), 'let fabAt=()=>{};',
+    "for(const[k,w]of[['r','400 500'],['b','600 700']])document.fonts.add(new FontFace('IBM Plex Sans Arabic',b64(FNT[k].d),{weight:w}));", M('reports.js')].join('\n')));
+}
+// أزرار العمليات فوق الكشف بأسامي شاشات السمك، لأنها بتفتح هناك
+const doLine = t => t.match(/^const DO=(.*);$/m)[1];
+const TABS = "[['hand','التسليم'],['kk','الحسابات'],['rp','التقارير'],['log','الحركة']]";
+// العلف: ملفاته زي ما هي من غير دفتر النموذج وبياناته، والورق بأداة الـPDF بتاعة التقارير
+function feed() {
+  const js = ['util', 'engine-book', 'ui', 'forms', 'pages'].map(f => F(f + '.js')).join('\n') + '\n' + patch(F('papers.js'), [['switchHTML,makeBook,engineBook,seedFeed}', 'switchHTML,engineBook}']], 'papers');
+  const html = page(name, F('feed.css'), '<div id="feed"></div>' + script([P('font.js'), 'const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);', P('pdf.js'), "PC.feed=['#8f431b','#fbeadf'];", `const Feed=(()=>{\n${js}\n})();`, M('feed.js')].join('\n')));
+  return patch(html, [['<style>', '<style>:root{color-scheme:light dark}html,body{height:100%}body{margin:0}']], 'feed page');
+}
+const MORE = { 'reports.html': reports, 'feed.html': feed };
 if (process.argv[1] === import.meta.filename) console.log(`${build()} ملف في ${path.relative(root, out) || out}، نسخة ${version}`);

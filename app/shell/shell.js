@@ -148,7 +148,8 @@ function openSample(on) { const u = new URL(location.href); u.search = on ? '?sa
 
 const HOST = window.HOST = {
   version: VERSION, name: NAME, sample, key: KEY, project, stepsOf, commissionOf: money.commissionOf,
-  engine: { ...derive, ...feed, ...money }, figures, ask, show, backup, backupNow, restore, asides, openSample, guard: arm, shareFile, download, theme,
+  engine: { ...derive, ...feed, ...money }, figures, ask, show, backup, backupNow, restore, asides, openSample, api: n => views[n]?.api, guard: arm, shareFile, download, theme,
+  run: (steps, from) => book.run(steps, { from }),
   get book() { return book; }, get store() { return st; },
   info: () => ({ persisted, update: !!update, offline, asides: asideN }),
   update: () => { if (book.busy) return; update?.postMessage('update'); },
