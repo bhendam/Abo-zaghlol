@@ -115,6 +115,16 @@ test('بيانات الشركة واللوجو يفضلوا ويرجعوا مع 
   await c.close(); await c2.close();
 });
 
+test('معاد النسخة ظاهر من طبقة الحفظ', async () => {
+  const c = await browser.newContext(); const p = await open(c);
+  assert.equal(await p.evaluate(() => st.backupDue()), false);
+  await seed(p);
+  assert.equal(await p.evaluate(() => st.backupDue()), true);
+  await p.evaluate(async () => st.confirmBackup((await st.prepareBackup()).token, 'drive'));
+  assert.equal(await p.evaluate(() => st.backupDue()), false);
+  await c.close();
+});
+
 test('المعاينة ترجّع قبل وبعد ومابتحفظش', async () => {
   const c = await browser.newContext(); const p = await open(c);
   await seed(p);

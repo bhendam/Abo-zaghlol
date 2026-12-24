@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { months, monthSummary } from '../src/report.js';
 import { book, sale, settle, EGP } from './helpers.js';
 import { weekOf } from '../src/dates.js';
 import { derive } from '../src/derive.js';
@@ -92,7 +93,7 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     return ((t ^ (t >>> 14)) >>> 0) % n;
   };
   const pick = a => a[rnd(a.length)];
-  let confirms = 0, settled = 0;
+  let confirms = 0, settled = 0, forgiven = 0;
   for (let run = 0; run < 200; run++) {
     const b = book();
     b.do('setEntity', { entityId: 'f3', kind: 'farm', clientId: 'c1', name: 'مزرعة جيم' });
@@ -113,10 +114,13 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
         ['ice', { date, factoryId: 'i1', farmId, qty: 1 + rnd(99), supplierPrice: 1 + rnd(9999), farmPrice: 1 + rnd(9999) }],
         ['trip', { date, driverId: 'd1', farmId, supplierFare: 1 + rnd(9999), farmFare: 1 + rnd(9999) }],
         ['trip', { date, driverId: 'd1', supplierFare: 1 + rnd(9999) }],
-        ['expense', { date, farmId, amount, note: 'x' }],
+        ['expense', { date, farmId, amount, note: 'x' }], ['openCash', { date, entityId: pick(['m1', 'f1', 'd1', 'i1']), amount: amount - 4000000 }],
         ['box', { date, from: merchantId, to: 'WH', intact: rnd(9), damaged: 1 + rnd(5) }],
         ['audit', { date, loc: merchantId, intact: rnd(50) }],
         ['settle', { date, farmId, num: 4, den: 96 }], ['settle', { date, farmId, num: 5, den: 70 }],
+        ['companyExpense', { date, category: 'إيجار', amount }],
+        ['box', { date, from: '#PURCHASE', to: 'WH', intact: 1 + rnd(9), cost: 1 + rnd(9999) }],
+        ['forgive', { date, entityId: 'd1', amount: b.cash('d1'), note: 'x' }], ['forgive', { date, entityId: merchantId, amount: b.cash(merchantId), note: 'x' }],
         t && ['cancel', { id: t.id }], t && ['edit', { id: t.id, note: 'e' }],
         ...(closedSales.length ? Array(3).fill(['edit', { id: pick(closedSales).id, amount }]) : []),
         t && t.type === 'sale' && ['edit', { id: t.id, amount }],
@@ -138,12 +142,18 @@ test('عشوائي: ٢٠٠ دفتر، الفلوس والبكش يقفلوا و�
     const outside = s.live.reduce((t, r) => t + (r.type === 'settlement_confirm' ? r.closed : 0), 0);
     // اللي بيفضل بين الأطراف = العمولة وفروق السعرين ناقص الخصومات. محسوب هنا من الحركات، مش من المحرك
     const margin = s.live.reduce((t, r) => t + (r.type === 'ice' ? r.qty * (r.farmPrice - r.supplierPrice)
-      : r.type === 'trip' ? (r.farmFare || 0) - r.supplierFare : r.type === 'discount' ? -r.amount : 0), b.commission());
-    assert.equal(T.merchant - T.farm - T.driver - T.factory - margin, out + outside - sum('collection'), `دفتر ${run}`);
+      : r.type === 'trip' ? (r.farmFare || 0) - r.supplierFare : r.type === 'discount' ? -r.amount : r.type === 'forgive' ? (r.entityId === 'd1' ? r.amount : -r.amount) : 0), b.commission());
+    const opened = s.live.reduce((t, r) => t + (r.type === 'opening_cash' ? (r.entityId === 'm1' ? r.amount : -r.amount) : 0), 0);
+    assert.equal(T.merchant - T.farm - T.driver - T.factory - margin - opened, out + outside - sum('collection'), `دفتر ${run}`);
+    // صافي الشهور = زيادة اللي لينا عند الناس + الفلوس اللي دخلت ناقص اللي خرجت. من الأرصدة، مش من بنود الملخص
+    const paid = out + outside + sum('company_expense') + s.live.reduce((t, r) => t + (r.cost || 0), 0);
+    const wealth = T.merchant - T.farm - T.driver - T.factory - opened + sum('collection') - paid;
+    assert.equal(months(s).reduce((t, m) => t + monthSummary(s, m).net, 0), wealth, `ملخص دفتر ${run}`);
+    forgiven += s.live.filter(r => r.type === 'forgive').length;
     let boxes = 0;
     for (const v of s.boxes.values()) boxes += v.intact + v.damaged;
     assert.equal(boxes, 0, `بكش دفتر ${run}`);
     for (const st of s.settlements) assert.equal(st.commissionNow, st.expectedCommission, `عمولة دفتر ${run}`);
   }
-  assert.ok(confirms > 100 && settled > 200, `تصفيات ${settled}، تأكيدات بفرق ${confirms}`);
+  assert.ok(confirms > 100 && settled > 200 && forgiven > 100, `تصفيات ${settled}، تأكيدات بفرق ${confirms}`);
 });
