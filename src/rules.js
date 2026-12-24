@@ -23,7 +23,7 @@ const SHAPES = {
   ice: { factoryId: 'factory', farmId: 'farm', qty: 'pos', supplierPrice: 'pos', farmPrice: 'zero' },
   trip: { driverId: 'driver', routeId: 'route?', farmId: 'farm?', supplierFare: 'pos', farmFare: 'zero?', suggested: 'bool?' },
   trip_dismiss: { driverId: 'driver', farmId: 'farm' },
-  expense: { on: 'text', farmId: 'farm?', amount: 'pos' },
+  expense: { farmId: 'farm', amount: 'pos' },
   box: { from: 'text', to: 'text', intact: 'zero', damaged: 'zero', driverId: 'driver?', negligence: 'bool?', cost: 'pos?' },
   box_fix: { to: 'text', count: 'pos' },
   audit: { loc: 'loc', intact: 'zero', damaged: 'zero?' },
@@ -138,11 +138,7 @@ const EXTRA = {
     if (!!r.farmId !== (r.farmFare !== undefined)) fail('FIELD', 'سعر المزرعة محتاج مزرعة، والعكس');
     if (r.routeId && x.entities.get(r.routeId).business !== 'fish') fail('FIELD', 'المشوار ده خاص بالعلف');
   },
-  expense(x, r) {
-    if (r.on !== 'farm' && r.on !== 'office') fail('FIELD', 'المصروف على المزرعة ولا المكتب؟');
-    if ((r.on === 'farm') !== !!r.farmId) fail('FIELD', 'مصروف المزرعة محتاج مزرعة، ومصروف المكتب من غيرها');
-    needNote(r);
-  },
+  expense(x, r) { needNote(r); },
   box(x, r) {
     const { from, to } = r;
     if (from === to) fail('BOX', 'الطرفين نفس المكان');

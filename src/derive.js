@@ -2,25 +2,21 @@
 import { buildIndex, rootOf, WH } from './rules.js';
 import { commissionOf, commissionTarget } from './money.js';
 
-/* أثر كل حركة على الفلوس: [الحساب، المبلغ، بند دخل المكتب].
-   الموجب: على المبيع · للمزرعة · للسواق · للمصنع · ربح للمكتب. */
-const OFFICE = 'office';
+/* أثر كل حركة على الفلوس: [الحساب، المبلغ].
+   الموجب: على المبيع · للمزرعة · للسواق · للمصنع. المكتب مالوش حساب. */
 const MONEY = {
   sale: r => r.amount ? [[r.merchantId, r.amount], [r.farmId, r.amount]] : [],
   collection: r => [[r.merchantId, -r.amount]],
-  discount: r => [[r.merchantId, -r.amount], [OFFICE, -r.amount, r.kind === 'bad_debt' ? 'badDebts' : 'discounts']],
+  discount: r => [[r.merchantId, -r.amount]],
   farm_payment: r => [[r.farmId, -r.amount]],
   driver_advance: r => [[r.driverId, -r.amount]],
   driver_payment: r => [[r.driverId, -r.amount]],
   factory_payment: r => [[r.factoryId, -r.amount]],
-  ice: r => [[r.factoryId, r.qty * r.supplierPrice], [r.farmId, -r.qty * r.farmPrice], [OFFICE, r.qty * (r.farmPrice - r.supplierPrice), 'iceMargin']],
-  trip: r => r.farmId
-    ? [[r.driverId, r.supplierFare], [r.farmId, -r.farmFare], [OFFICE, r.farmFare - r.supplierFare, 'tripMargin']]
-    : [[r.driverId, r.supplierFare], [OFFICE, -r.supplierFare, 'officeTrips']],
-  expense: r => r.on === 'farm' ? [[r.farmId, -r.amount]] : [[OFFICE, -r.amount, 'expenses']],
-  box: r => r.cost ? [[OFFICE, -r.cost, 'boxPurchases']] : [],
-  settlement: r => [[r.farmId, -r.commission], [OFFICE, r.commission, 'commission']],
-  commission_adjust: r => [[r.farmId, -r.amount], [OFFICE, r.amount, 'commission']],
+  ice: r => [[r.factoryId, r.qty * r.supplierPrice], [r.farmId, -r.qty * r.farmPrice]],
+  trip: r => [[r.driverId, r.supplierFare], ...(r.farmId ? [[r.farmId, -r.farmFare]] : [])],
+  expense: r => [[r.farmId, -r.amount]],
+  settlement: r => [[r.farmId, -r.commission]],
+  commission_adjust: r => [[r.farmId, -r.amount]],
   opening_cash: r => [[r.entityId, r.amount]],
 };
 export const moneyEffects = r => MONEY[r.type]?.(r) || [];
@@ -40,17 +36,6 @@ function boxEffects(r) {
   }
 }
 
-const OFFICE_ITEMS = ['commission', 'iceMargin', 'tripMargin', 'officeTrips', 'expenses', 'boxPurchases', 'discounts', 'badDebts'];
-// الخساير تتعرض بالموجب في بندها، و net هو الصافي بعد خصمها
-const COSTS = new Set(['officeTrips', 'expenses', 'boxPurchases', 'discounts', 'badDebts']);
-function officeOf(live) {
-  const o = Object.fromEntries(OFFICE_ITEMS.map(k => [k, 0]));
-  let net = 0;
-  for (const r of live) for (const [acct, amt, item] of moneyEffects(r)) if (acct === OFFICE) { o[item] += COSTS.has(item) ? -amt : amt; net += amt; }
-  return { ...o, net };
-}
-export const officeBetween = (state, from, to) => officeOf(state.live.filter(r => r.date >= from && r.date <= to));
-
 export function derive(ledger, { asOf } = {}) {
   const idx = buildIndex(ledger);
   const live = [...idx.current.values()].filter(r => r.type !== 'entity' && r.type !== 'season' && r.type !== 'period_lock'
@@ -68,7 +53,7 @@ export function derive(ledger, { asOf } = {}) {
   for (const e of idx.entities.values()) if (e.kind === 'farm') cycles.set(e.entityId, { sales: [], drafts: [], total: 0 });
 
   for (const r of live) {
-    for (const [acct, amt] of moneyEffects(r)) if (acct !== OFFICE) add(cash, acct, amt);
+    for (const [acct, amt] of moneyEffects(r)) add(cash, acct, amt);
     for (const [loc, i, d] of boxEffects(r)) move(loc, i, d);
     if (r.type === 'box' && r.negligence) add(driverDamage, r.driverId, r.damaged);
     else if (r.type === 'driver_damage_clear') add(driverDamage, r.driverId, -r.count);
@@ -96,7 +81,7 @@ export function derive(ledger, { asOf } = {}) {
   const totals = { farm: 0, merchant: 0, driver: 0, factory: 0 };
   for (const [id, v] of cash) totals[idx.entities.get(id).kind] += v;
   const loss = boxes.get('#LOSS');
-  return { idx, live, cash, totals, boxes, lost: loss ? loss.intact + loss.damaged : 0, driverDamage, audits, cycles, settlements: [...settlements.values()], office: officeOf(live) };
+  return { idx, live, cash, totals, boxes, lost: loss ? loss.intact + loss.damaged : 0, driverDamage, audits, cycles, settlements: [...settlements.values()] };
 }
 
 // رصيد المزرعة بعد خصم عمولة الدورة المفتوحة: اللي ينفع يتدفع فعلاً
