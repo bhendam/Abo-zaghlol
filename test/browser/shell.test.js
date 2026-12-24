@@ -100,7 +100,7 @@ test('نسخة في ملف، وترجع على موبايل تاني، وتزو�
   const f1 = await file(a, 'bk1.txt'); await a.page.waitForTimeout(200); assert.equal(await a.page.evaluate(() => HOST.backup().since), 0);
   await merchant(a, 'تلاتة'); const f2 = await file(a, 'bk2.txt');
   const c2 = await ctx(), z = await app(c2, s.url);
-  const put = async f => { const [ch] = await Promise.all([z.page.waitForEvent('filechooser'), z.f.locator('[data-a=bkin]').first().click()]); await ch.setFiles(f); };
+  const put = async f => { const [ch] = await Promise.all([z.page.waitForEvent('filechooser'), z.f.locator('[data-a=bkrs],[data-a=bkin]').first().click()]); await ch.setFiles(f); };
   await put(f1); await z.dlg('y'); await z.dlg('ok'); assert.equal((await z.ledger()).length, 2); assert.equal(await z.f.locator('.stc').count() >= 0, true);
   await z.f.locator('nav [data-v=set]').click(); await z.act('sg', 'lk'); await put(f2); await z.dlg('y'); await z.dlg('ok'); assert.deepEqual((await z.ledger()).map(r => r.name), ['واحد', 'اتنين', 'تلاتة']);
   // دفتر تاني خالص: لازم يقول هيخرج إيه، والقديم يفضل محفوظ
@@ -128,4 +128,20 @@ test('البرنامج القديم والجديد على نفس العنوان:
   await a.page.close(); a = await app(c, s.url); assert.deepEqual((await a.ledger()).map(r => r.name), ['جديد']);
   await ready(a.page); await a.page.close(); await c.setOffline(true); a = await app(c, s.url); assert.equal((await a.ledger()).length, 1);
   await c.close();
+});
+
+test('أرصدة أول يوم بفواصل الآلاف: المكتوب هو المحفوظ، وظاهر كله في الخانة', { timeout: 60000 }, async () => {
+  const c = await b.newContext({ ...PHONE, viewport: { width: 360, height: 740 } }), a = await app(c, s.url);
+  await a.act('blk', 'merch');
+  const i = n => a.f.locator(`[data-b="0|${n}"]`);
+  await i('name').fill('مبيع التجربة'); await i('oa').pressSequentially('1204750'); await i('ob').pressSequentially('1250'); await i('or').pressSequentially('3500.5');
+  assert.equal(await i('oa').inputValue(), '1,204,750');
+  assert.ok(await i('oa').evaluate(e => e.scrollWidth <= e.clientWidth), 'المبلغ مقصوص');
+  await a.f.locator('header [data-a=back]').click(); await a.quiet();
+  const id = (await a.ledger()).find(r => r.name === 'مبيع التجربة').entityId;
+  assert.equal(await a.cash(id), 1204750); assert.equal(await a.boxes(id), 1250);
+  // تعديل نفس الرقم من نفس المكان
+  await a.act('blk', 'merch'); assert.equal(await i('oa').inputValue(), '1,204,750');
+  await i('oa').fill('9500'); await a.f.locator('header [data-a=back]').click(); await a.quiet(); assert.equal(await a.cash(id), 9500);
+  assert.deepEqual(a.errors, []); await c.close();
 });

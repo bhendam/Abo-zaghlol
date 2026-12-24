@@ -6,5 +6,5 @@ const fnRes=()=>{const q=S.fnd.q.trim(),A=[...of('merch'),...of('farm'),...of('d
  return(q||!R.length?'':'<h3 class="fh3">الأكثر تعاملًا</h3>')+R.map(fnRow).join('')+(L.length?`<h3 class="fh3">${R.length?"آخر حركاته":"العمليات"}</h3><section class="cd lst">${L.slice(0,6).map(r=>mvR(r)).join('')}${L.length>6?B('flog','',`كل العمليات (${m$(L.length)})`,'lk c'):''}</section>`:'')+(q&&!R.length&&!L.length?`<p class="mu">لا توجد نتائج.</p>${near(A,q).map(fnRow).join('')}`:'')};
 const fndPg=()=>`<div class="fl fnp"><div class="et"><label class="fi big">${I('find')}<input id="gq" data-foc="1" value="${esc(S.fnd.q)}" placeholder="اسم أو مبلغ أو عدد" aria-label="بحث باسم أو مبلغ أو عدد" autocomplete="off" enterkeyhint="search"></label>${B('fndx','',I('x'),'ib','aria-label="إغلاق البحث"')}</div><div class="bd" id="gres">${fnRes()}</div></div>`;
 Object.assign(X2,{fnd(){S.fnd={q:''};S.foc=1;S.more=0;toast=null},fndx(){S.fnd=0},flog(){const q=S.fnd.q;S.fnd=0;X2.tab('log');S.F={...F0(),q};S.flt=''}});
-document.addEventListener('input',e=>{if(e.target.id=='gq'){S.fnd.q=e.target.value;$('#gres').innerHTML=fnRes()}});
+document.addEventListener('input',e=>{if(e.target.id=='gq'){S.fnd.q=e.target.value;$('#gres').innerHTML=WB(fnRes())}});
 document.addEventListener('keydown',e=>{if(S.fnd&&e.key=='Escape'){S.fnd=0;draw()}});

@@ -62,7 +62,7 @@ X2.nwx=()=>{ui.nwx=1;db.nw=0;store()};
 empS=()=>`<div class="lbl">دفتر التجربة</div>${H.sample?B('smp','0','العودة للدفتر الحقيقي','ad'):B('smp','1','فتح دفتر التجربة','ad')}<p class="mu">بيانات متخيّلة في دفتر منفصل تمامًا.</p>`;
 X2.smp=v=>H.openSample(v=='1');
 // كارت البداية: أجرة السروح لازم تتكتب مرة، لأن الرحلة بتتقترح بيها
-{const c0=startC;startC=()=>{const h=c0();if(!h)return h;const r=of('route').find(r=>r.def),x=r.sf?`للسائق ${m$(r.sf)} · على العميل ${m$(r.ff)}`:'';return h.replace('<button type="button" class="itb"',()=>B('ed','route|'+r.id,`<i class="${x?'dn1':''}">${x?I('ok'):''}</i><span class="tx"><b>أجرة رحلة السروح</b>${x?`<small>${x}</small>`:''}</span>${I('fw')}`,'str')+B('bkin','',`<i></i><span class="tx"><b>استرجاع نسخة محفوظة</b></span>${I('fw')}`,'str')+'<button type="button" class="itb"')}}
+{const c0=startC;startC=()=>{const h=c0();if(!h)return h;const r=of('route').find(r=>r.def),x=r.sf?`للسائق ${m$(r.sf)} · على العميل ${m$(r.ff)}`:'';return h.replace('<button type="button" class="itb"',()=>B('ed','route|'+r.id,`<i class="${x?'dn1':''}">${x?I('ok'):''}</i><span class="tx"><b>أجرة رحلة السروح</b>${x?`<small>${x}</small>`:''}</span>${I('fw')}`,'str')+'<button type="button" class="itb"')}}
 {const t0=X2.tq;X2.tq=v=>{const[i,y]=v.split('|'),t=tripQ()[i];if(y=='y'&&!of('route').find(r=>r.def).sf)return X2.cday(t.f+'|'+t.date);t0(v)}}
 guard=()=>{};
 document.addEventListener('click',()=>H.guard(),true);
