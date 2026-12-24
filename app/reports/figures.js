@@ -3,15 +3,17 @@
 import { derive, moneyEffects, boxEffects, statement, accountStatement } from './engine/derive.js';
 import { rootOf } from './engine/rules.js';
 import { periodSummary } from './engine/report.js';
-import { deliveryChanges, sinceAgreement } from './engine/papers.js';
+import { deliveryChanges, sinceAgreement, stateAt } from './engine/papers.js';
 import { localDay } from './engine/dates.js';
 import { buyerAges } from './engine/buyers.js';
 import { alerts, pendingCosts, drafts } from './engine/alerts.js';
 import { settleSuggestion } from './engine/settle.js';
+import { isFeed } from './engine/ref.js';
 
 const KIND = { client: 'client', farm: 'farm', merchant: 'merch', driver: 'driver', factory: 'ice', route: 'route' };
 const LOC = { '#PURCHASE': '#BUY', '#RECYCLE': '#REC', '#REPLACE': '#REP', '#LOSS': '#LOST' };
 const loc = x => LOC[x] || x;
+const rateT = (n, d) => d === 100 ? n + '%' : `${n} على ${d}`;
 const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
 
 const party = e => ({
@@ -40,14 +42,19 @@ const SHOW = {
   driver_damage_clear: r => ({ type: 'dclr', d: r.driverId, n: r.count }),
   opening_cash: r => ({ type: 'open', p: r.entityId, amt: r.amount, rec: r.recent }),
   opening_box: r => ({ type: 'open', p: r.loc, boxes: r.intact, bad: r.damaged || 0 }),
-  settlement: r => ({ type: 'settle', f: r.farmId, comm: r.commission, base: r.total, net: r.total - r.commission - r.costTotal }),
+  settlement: r => ({ type: 'settle', f: r.farmId, num: r.num, den: r.den, comm: r.commission, base: r.total, net: r.total - r.commission - r.costTotal }),
   commission_adjust: r => ({ type: 'cadj', f: r.farmId, st: r.settlementId, amt: r.amount }),
   settlement_confirm: r => r.closed ? { type: 'cls', f: r.farmId, st: r.settlementId, amt: r.closed } : null,
+  // العلف اللي بيمس حساب سائق أو مزرعة. باقي العلف في شاشاته
+  feed_trip: r => ({ type: 'ftrip', d: r.driverId, r: r.routeId, sf: r.fare }),
+  feed_sale: r => r.freight ? { type: 'fcar', d: r.driverId, r: r.routeId, cl: r.clientId, sf: r.freight } : null,
+  feed_deduct: r => ({ type: 'fded', f: r.farmId, st: r.settlementId, amt: r.amount }),
 };
 const forgive = (r, E) => { const k = { merchant: 'm', farm: 'f', driver: 'd', factory: 'i' }[E.get(r.entityId).kind]; return k === 'm' ? { type: 'disc', m: r.entityId, amt: r.amount, why: 'سماح' } : { type: 'fgv', [k]: r.entityId, amt: r.amount }; };
 
 function shown(r, entities) {
-  const v = r.type === 'forgive' ? forgive(r, entities) : SHOW[r.type]?.(r);
+  // أي نوع جديد بيمس رصيد ومالوش اسم هنا يظهر «حركة أخرى»، فالكشف يفضل قافل على الرصيد
+  const v = r.type === 'forgive' ? forgive(r, entities) : SHOW[r.type] ? SHOW[r.type](r) : moneyEffects(r).length ? { type: 'etc', p: moneyEffects(r)[0][0], amt: Math.abs(moneyEffects(r)[0][1]) } : null;
   return v && { ...v, id: r.id, op: r.opId, date: r.date, at: Date.parse(r.createdAt), note: r.note, src: r, ...(r.replaces ? { rep: r.replaces } : {}) };
 }
 
@@ -82,7 +89,14 @@ export function figures(ledger, { today }) {
     let pre = 0, paid = 0;
     all.slice(0, e).forEach(r => { if (r.type === 'farm_payment' && r.date >= start && r.date > last) paid -= r.amount; else if (!mine.has(r.id)) pre += r.amount; });
     const adj = -sum(all.filter(r => r.type === 'settlement_confirm' && r.settlementId === s.id), r => r.amount), net = stOf(s).net;
-    return { net, pre, paid, adj, left: net + pre - paid - adj };
+    /* بعد التصفية: خصم العلف، واللي اتدفع أو اتساب. طول ما مافيش دورة بعدها الباقي = رصيد المزرعة.
+       لو دورة بعدها مفتوحة: الدفع بيقفل باقي التصفية دي الأول. ولو اتصفّت: الباقي اترحّل لورقتها، فمايتدفعش من ورقتين */
+    const z = all.findIndex((r, i) => i > e && r.type === 'settlement'), next = z < 0 ? null : all[z];
+    const post = all.slice(e + 1, next ? z : undefined).filter(r => !(next && r.date >= st.get(next.id).start && r.date > s.date)), sumOf = t => 0 - sum(post.filter(r => r.type === t), r => r.amount);
+    const fd = -sum(all.filter(r => r.type === 'feed_deduct' && r.settlementId === s.id), r => r.amount), due = net + pre - paid - adj - fd;
+    const newer = !next && (post.some(r => ['sale', 'ice', 'trip', 'expense', 'expense_cut'].includes(r.type) && !mine.has(r.id)) || !!state.cycles.get(s.f)?.open);
+    const pay = sumOf('farm_payment'), fg = sumOf('forgive'), got = newer ? Math.min(pay, Math.max(0, due)) : pay, gone = newer ? Math.max(0, Math.min(fg, due - got)) : fg, left = due - got - gone;
+    return { net, pre, paid, adj, fd, after: got, fg: gone, ...(next && left ? { to: next.date, moved: left, left: 0 } : { left }) };
   };
   const open = (f, types) => { const c = state.cycles.get(f); return c ? [...c.sales, ...c.costs].map(r => byId.get(r.id)).filter(r => r && (!types || types.includes(r.type))) : []; };
   const payN = f => { const p = pendingCosts(state, { farmId: f }); return { b: bal(f), c: settleSuggestion(state, { farmId: f }).commission, a: p.amount, q: 0 }; };
@@ -115,8 +129,10 @@ export function figures(ledger, { today }) {
   const day = r => localDay(r.src.createdAt);
   // تأكيد التلج زي ما هو مش تعديل
   const sameIce = (o, n) => o.type === 'ice' && n.type === 'ice' && !o.confirmed && n.confirmed;
+  // التعديل يتعدّ لو يومه كان اتسلّم قبلها، لأن الورقة اللي مع الناس هي اللي بقت قديمة
+  const pos = new Map(ledger.map((r, i) => [r.id, i])), sent = ({ e, o }) => (state.deliveries.get(o.date) || []).some(x => pos.get(x.id) < pos.get(e.id));
   const ed4 = (a, b) => L.filter(e => (e.rep || e.void) && seen.has(e.rep || e.void)).map(e => ({ e, o: seen.get(e.rep || e.void) }))
-    .filter(({ e, o }) => !(e.rep && sameIce(raw.get(e.rep), raw.get(e.id))) && day(e) >= a && day(e) <= b && o.date < a);
+    .filter(({ e, o }) => !(e.rep && sameIce(raw.get(e.rep), raw.get(e.id))) && day(e) >= a && day(e) <= b && o.date < a).filter(sent);
 
   // «اتفقنا» والتسليم: نقط في السجل، والأرقام القديمة المحرك بيحسبها منها
   const old = id => byId.get(id) || seen.get(id);
@@ -127,14 +143,18 @@ export function figures(ledger, { today }) {
   };
   const dels = d => (state.deliveries.get(d) || []).map(r => ({ n: r.n, at: Date.parse(r.createdAt), lk: r.shape?.lk, shape: r.shape || {}, rec: r }));
   const changes = rec => {
-    const c = deliveryChanges(ledger, rec);
+    const c = deliveryChanges(ledger, rec), feed = s => new Map(s.live.filter(r => isFeed(r) && r.date === rec.date && shown(r, idx.entities)).map(r => [rootOf(r), r]));
+    // المحرك بيقارن السمك بس، وقسم السائقين والتصفية فيهم علف
+    const was = feed(stateAt(ledger, rec.lastId)), now = feed(state), body = r => JSON.stringify([moneyEffects(r), r.routeId, r.clientId]);
+    for (const [root, r] of now) if (!was.has(root)) c.rows.push({ kind: 'added', root, now: r }); else if (body(was.get(root)) !== body(r)) c.rows.push({ kind: 'changed', root, was: was.get(root), now: r });
+    for (const [root, r] of was) if (!now.has(root)) { const n = state.live.find(x => rootOf(x) === root); c.rows.push({ kind: 'removed', root, was: r, now: n && shown(n, idx.entities) ? n : null }); }
     return { rows: c.rows.map(x => x.kind === 'settlement' ? { kind: x.kind, root: x.root, r: old(x.root), was: x.was.net, now: x.now.net } : { kind: x.kind, root: x.root, was: x.was && shown(x.was, idx.entities), now: x.now && shown(x.now, idx.entities) }), balances: c.balances };
   };
 
   const root = new Map(every.filter(r => r.root).map(r => [r.id, r.root]));
   const X = { live, E: names, cash: Object.fromEntries(state.cash), box: Object.fromEntries([...state.boxes].map(([k, v]) => [loc(k), v.intact])), bad: Object.fromEntries([...state.boxes].map(([k, v]) => [loc(k), v.damaged])),
     neg: Object.fromEntries(state.driverDamage), rt: r => root.get(r.id) || r.id, root, un: state.unsorted, aud: {}, cov: new Set(idx.covered.keys()) };
-  return { E, L, co: state.company, X, state, BK: { unit: 100, lateSet: state.settings.lateDays, fx, bfx, led, bled, bAt, onF, bal, bx, cashAt, sItems: coveredBy, sNet: s => stOf(s).net, stl: () => live.filter(r => r.type === 'settle' && stOf(r).pending), open, payN, wait, noPrice: () => drafts(state).map(r => byId.get(r.id)), late, oldO, moS, setB, ed4, agreed, since, dels, day: () => today }, changes };
+  return { E, L, co: state.company, X, state, BK: { unit: 100, lateSet: state.settings.lateDays, fx, bfx, led, bled, bAt, onF, bal, bx, cashAt, sItems: coveredBy, sNet: s => stOf(s).net, rate: s => stOf(s).commissionNow === stOf(s).expectedCommission ? rateT(s.num, s.den) : 'مُعدّلة', stl: () => live.filter(r => r.type === 'settle' && stOf(r).pending), open, payN, wait, noPrice: () => drafts(state).map(r => byId.get(r.id)), late, oldO, moS, setB, ed4, agreed, since, dels, day: () => today }, changes };
 }
 
 // الأرقام زي ما كانت بعد السجل ده بالظبط، مهما اتعدّل بعده

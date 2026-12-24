@@ -4,17 +4,17 @@
 const WC='#7a4b00';
 const fK=()=>S.sid&&isSub()?'st':S.tab,fS=(k=fK())=>(S.fl??={})[k]??={q:'',p:[],k:''},rfOn=(k=fK())=>{const F=fS(k);return!!(F.q.trim()||F.p.length||F.k)};
 // كل اسم له علاقة بالحركة: الجهتين والسواق والمزرعة والمصنع
-const pOf=r=>[...new Set([...ends(r),r.f,r.m,r.d,r.i].filter(isP))];
+const pOf=r=>[...new Set([...ends(r),r.f,r.m,r.d,r.i,r.cl].filter(isP))];
 const FT={merch:[['sale','فواتير',r=>r.type=='sale'],['pay','دفع وخصم',r=>['coll','disc'].includes(r.type)],['box','بكش عاد أو خرج',r=>r.type=='box'],['np','بدون سعر',r=>r.type=='sale'&&!r.amt]],
- farm:[['sale','بيع',r=>r.type=='sale'],['cost','ثلج ورحلات ومصاريف',r=>CT.includes(r.type)],['pay','تصفية ومدفوع',r=>['settle','payF'].includes(r.type)],['box','بكش',r=>r.type=='box'],['np','بدون سعر',r=>r.type=='sale'&&!r.amt]],
- driver:[['trip','رحلات',r=>r.type=='trip'],['adv','سلف',r=>r.type=='adv'],['pay','مدفوع',r=>r.type=='payD']],ice:[['ice','سحب',r=>r.type=='ice'],['pay','مدفوع',r=>r.type=='payI']],
- hand:[['sale','فواتير',r=>r.type=='sale'],['coll','تحصيل',r=>['coll','disc'].includes(r.type)],['pay','مدفوع',r=>['payF','payD','payI','adv','settle'].includes(r.type)],['cost','مصاريف',r=>[...CT,'cx'].includes(r.type)],['box','بكش',r=>['box','bfix','audit'].includes(r.type)]]};
+ farm:[['sale','بيع',r=>r.type=='sale'],['cost','ثلج ورحلات ومصاريف',r=>CT.includes(r.type)],['pay','تصفية ومدفوع',r=>['settle','payF','fded','cls','cadj'].includes(r.type)],['box','بكش',r=>r.type=='box'],['np','بدون سعر',r=>r.type=='sale'&&!r.amt]],
+ driver:[['trip','رحلات',r=>TR.includes(r.type)],['adv','سلف',r=>r.type=='adv'],['pay','مدفوع',r=>r.type=='payD']],ice:[['ice','سحب',r=>r.type=='ice'],['pay','مدفوع',r=>r.type=='payI']],
+ hand:[['sale','فواتير',r=>r.type=='sale'],['coll','تحصيل',r=>['coll','disc'].includes(r.type)],['pay','مدفوع',r=>['payF','payD','payI','adv','settle','fded'].includes(r.type)],['cost','مصاريف',r=>[...CT,'cx'].includes(r.type)],['box','بكش',r=>['box','bfix','audit'].includes(r.type)]]};
 const fT=k=>k=='hand'?FT.hand:k=='st'?FT[X.E[S.sid].kind]:[];
 // الأسامي من نفس النوع «أو»، ومن نوعين «و»: مزرعة ومبيع مع بعض يعني اللي بينهم
 const pFit=(p,ids)=>{const g={};p.forEach(i=>(g[X.E[i]?.kind]??=[]).push(i));return Object.values(g).every(a=>a.some(i=>ids.includes(i)))};
 const dig=q=>{q=nr0(q).replace(/[,.٬\s]/g,'');return/^\d+$/.test(q)?q:''},qRow=(q,txt,nums)=>{q=q.trim();if(!q)return true;const d=dig(q);return d?nums.some(n=>n&&String(Math.abs(n)).startsWith(d)):nrm(q).split(' ').filter(Boolean).every(w=>nrm(txt).includes(w))};
 const rNum=r=>[r.boxes,r.q,r.ok,r.bad,r.n,...[r.amt,r.comm,r.net,r.sf,r.ff,r.type=='ice'&&!r.wt?r.q*r.fp:0,r.type=='ice'&&S.sid&&X.E[S.sid]?.kind=='ice'?r.q*r.sp:0].map(v=>v/BK.unit)];
-const mFit=(r,k=fK())=>{const F=fS(k),t=F.k&&fT(k).find(x=>x[0]==F.k);return(!t||t[2](r))&&pFit(F.p,pOf(r))&&qRow(F.q,[lbl(r),...pOf(r).map(nm),r.cat,r.why,r.note,r.type=='trip'?nm(r.r):''].filter(Boolean).join(' '),rNum(r))};
+const mFit=(r,k=fK())=>{const F=fS(k),t=F.k&&fT(k).find(x=>x[0]==F.k);return(!t||t[2](r))&&pFit(F.p,pOf(r))&&qRow(F.q,[lbl(r),...pOf(r).map(nm),r.cat,r.why,r.note,TR.includes(r.type)&&r.r?nm(r.r):''].filter(Boolean).join(' '),rNum(r))};
 const fKinds=k=>k=='hand'?['farm','merch','driver','ice']:k=='st'?{merch:['farm','driver'],farm:['merch','driver','ice'],driver:['farm','merch'],ice:['driver','farm']}[X.E[S.sid].kind]:{late:['merch'],comm:['farm'],exp:['farm','driver','ice'],vol:['farm','merch','driver'],drv:['driver'],ice:['ice'],bx:['merch','farm','driver'],bal:['merch','farm','driver','ice']}[S.rk||'late'];
 const fSg=k=>{const F=fS(k),q=F.q.trim();if(!q||dig(q))return'';let E0=fKinds(k).flatMap(t=>fnd(of(t),q)),nr=0;if(!E0.length){nr=1;E0=near(fKinds(k).flatMap(of),q)}const L=E0.map(e=>e.id).filter(i=>!F.p.includes(i)&&i!=(k=='st'?S.sid:'')).slice(0,8);return L.length?`${nr?'<p class="mu nof">لا يوجد اسم مطابق. أسماء قريبة:</p>':''}<div class="ch fsg">${L.map(i=>B('fp',i,`<i class="dot g-${{farm:'fish',merch:'cash',driver:'drv',ice:'ice'}[X.E[i].kind]}"></i>${esc(nm(i))}`)).join('')}</div>`:''};
 const fBox=(k,ph='اسم أو مبلغ أو عدد')=>{const F=fS(k),T=fT(k);return`<div class="fbx"><label class="fi big">${I('find')}<input id="rq" value="${esc(F.q)}" placeholder="بحث: ${ph}" aria-label="بحث في التقرير" autocomplete="off" enterkeyhint="search"></label><div id="fsg">${fSg(k)}</div>${T.length?`<div class="ch fkn">${T.map(([v,t])=>B('fk',v,t,F.k==v?'on':'',`aria-pressed="${F.k==v}"`)).join('')}</div>`:''}<div id="fac">${fAc(k)}</div></div>`};

@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { feedBook } from './feed-helpers.js';
 import { EGP, sale } from './helpers.js';
+import { accountStatement } from '../src/derive.js';
 import { BookError } from '../src/errors.js';
 let dir, figures;
 before(async () => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'figs-')); execFileSync('node', [path.resolve(import.meta.dirname, '../tools/build.mjs'), dir]); ({ figures } = await import(path.join(dir, 'app/figures.js'))); });
@@ -40,7 +41,7 @@ test('كل كشف بيقفل على رصيد المحرك، ومعاه خصم ا
       for (const x of L) { assert.equal(x.am, at + x.m, `سيد ${seed} ${e.name}: حركة مش ظاهرة قبل ${x.r.type} ${x.r.date}`); at = x.am; }
       assert.equal(at, b.s.cash.get(e.id) || 0, `سيد ${seed} ${e.name}: آخر الكشف مش الرصيد`);
       // أي فترة: أول المدة + حركتها = الرصيد يومها في المحرك
-      for (const d of ['2026-12-08', '2026-12-15', '2026-12-22']) assert.equal(L.findLast(x => x.r.date <= d)?.am || 0, F.BK.cashAt(d)[e.id] || 0, `سيد ${seed} ${e.name} لحد ${d}`);
+      for (const d of ['2026-12-08', '2026-12-15', '2026-12-22']) assert.equal(L.findLast(x => x.r.date <= d)?.am || 0, accountStatement(b.s, e.id, { to: d }).closing, `سيد ${seed} ${e.name} لحد ${d}`);
     }
   }
   for (const k of ['settle+', 'feedTrip', 'feedSale', 'payFarm', 'collect']) assert.ok(seen[k], `${k} مااتجرّبتش: ${Object.keys(seen)}`);
