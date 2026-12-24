@@ -147,3 +147,32 @@ test('كشف الجهة: فلوس وبكش في سطر واحد لكل حركة�
   const wh = accountStatement(b.s, 'WH');
   assert.deepEqual([wh.rows.map(r => [r.boxes, r.damaged]), { ...wh.closingBoxes }], [[[3, 1]], b.box('WH')], 'المخزن سليم وتالف');
 });
+
+// كل تعديل على المسودة لوحده، وبعده السعر، وبعده الإلغاء. والتعديل مفتوح من سطر البكش في الكشف، مش من الفاتورة
+for (const [name, patch, boxes, money] of [
+  ['العدد', { boxes: 7 }, { f1: -7, m1: 7 }, { df1: 'P', dm1: 'P' }],
+  ['المبيع', { merchantId: 'm2' }, { f1: -10, m2: 10 }, { df1: 'P', dm2: 'P' }],
+  ['المزرعة', { farmId: 'f2' }, { f2: -10, m1: 10 }, { df2: 'P', dm1: 'P' }],
+  ['التاريخ', { date: '2026-12-18' }, { f1: -10, m1: 10 }, { df1: 'P', dm1: 'P' }],
+]) for (const side of ['m1', 'f1']) test(`المسودة وبكشها: ${name} من كشف ${side}، ثم السعر، ثم الحذف`, () => {
+  const b = book(), P = EGP(5000);
+  b.do('sale', draft());
+  const row = accountStatement(b.s, side).rows[0];
+  const x = b.do('edit', { id: row.id, ...patch });
+  is(b, boxes, 'مسودة: البكش اتنقل والفلوس صفر');
+  assert.deepEqual(drafts(b.s).map(r => r.id), [x.id], 'الفاتورة هي اللي اتعدّلت');
+  for (const [k, v] of Object.entries(patch)) assert.equal(drafts(b.s)[0][k], v);
+  const y = b.do('edit', { id: x.id, amount: P });
+  is(b, { ...boxes, ...Object.fromEntries(Object.keys(money).map(k => [k, P])) }, 'بعد السعر');
+  assert.equal(drafts(b.s).length, 0);
+  b.do('cancel', { id: y.id });
+  is(b, {}, 'بعد الحذف');
+});
+
+test('حذف مسودة من سطر البكش يشيل الفاتورة، والعكس مالوش حركة سايبة', () => {
+  const b = book();
+  b.do('sale', draft());
+  b.do('cancel', { id: accountStatement(b.s, 'f1').rows[0].id });
+  is(b, {});
+  assert.deepEqual([drafts(b.s).length, b.s.live.length, accountStatement(b.s, 'm1').rows.length], [0, 0, 0]);
+});

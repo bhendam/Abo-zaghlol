@@ -10,7 +10,7 @@ const kinds = l => l.items.map(i => i.kind);
 const know = (b, o) => get(b, o).know.items, todo = b => get(b).confirm.items;
 
 test('دفتر هادي: مافيش تنبيهات', () => {
-  assert.deepEqual(get(book()), { know: { count: 0, items: [] }, confirm: { count: 0, items: [] } });
+  assert.deepEqual(get(book()), { know: { count: 0, items: [] }, confirm: { count: 0, items: [] }, drafts: { count: 0, items: [] } });
 });
 
 test('السالب تنبيه للعلم: بكش أي مكان وفلوس المبيع بس، والحفظ عادي', () => {
@@ -69,16 +69,17 @@ test('المحتاج تأكيد: كل نوع بمكانه، ويختفي لما 
   assert.equal(todo(b).some(k => k.kind === 'day'), false);
   b.do('edit', { id: e.id, amount: EGP(6) });
   const list = todo(b);
-  assert.deepEqual(kinds({ items: list }), ['draft', 'trip', 'ice', 'day', 'unsorted']);
-  assert.deepEqual(list.map(k => k.id ?? k.farmId), [x.id, 'f1', i.id, 'f2', u.id]);
-  assert.equal(get(b).confirm.count, 5);
+  assert.deepEqual(kinds({ items: list }), ['trip', 'ice', 'day', 'unsorted']);
+  assert.deepEqual(list.map(k => k.id ?? k.farmId), ['f1', i.id, 'f2', u.id]);
+  assert.equal(get(b).confirm.count, 4);
+  assert.deepEqual(get(b).drafts, { count: 1, items: [{ kind: 'draft', id: x.id, date: T, farmId: 'f1', merchantId: 'm1', boxes: 5 }] }, 'المسودات في كارت لوحدها');
   assert.equal(get(b).know.items.some(k => ['draft', 'trip', 'ice'].includes(k.kind)), false);
   b.do('edit', { id: x.id, amount: EGP(1000) });
   b.do('confirmTrip', { driverId: 'd1', farmId: 'f1', supplierFare: EGP(100) });
   b.do('confirmIce', { id: i.id });
   b.do('confirmDay', { farmId: 'f2', date: T });
   b.do('sortBoxes', { id: u.id, damaged: 0 });
-  assert.equal(get(b).confirm.count, 0);
+  assert.deepEqual([get(b).confirm.count, get(b).drafts.count], [0, 0]);
 });
 
 test('تصفية اتعدّلت، ورحلة بيعتها اتغيّرت: محتاجين تأكيد', () => {
