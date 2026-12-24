@@ -21,8 +21,8 @@ export function book(today = '2026-12-20') {
     commission: () => b.s.settlements.reduce((t, st) => t + st.commissionNow, 0),
     box: id => (b.s.boxes.get(id) || { intact: 0, damaged: 0 }),
   };
-  b.do('setEntity', { entityId: 'f1', kind: 'farm', name: 'مزرعة ألف' });
-  b.do('setEntity', { entityId: 'f2', kind: 'farm', name: 'مزرعة باء' });
+  b.do('setEntity', { entityId: 'c1', kind: 'client', name: 'عميل ألف', farmId: 'f1', farmName: 'مزرعة ألف' });
+  b.do('setEntity', { entityId: 'c2', kind: 'client', name: 'عميل باء', farmId: 'f2', farmName: 'مزرعة باء' });
   b.do('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع ألف' });
   b.do('setEntity', { entityId: 'm2', kind: 'merchant', name: 'مبيع باء' });
   b.do('setEntity', { entityId: 'd1', kind: 'driver', name: 'سواق ألف' });
@@ -30,4 +30,4 @@ export function book(today = '2026-12-20') {
   return b;
 }
 export const sale = (o = {}) => ({ date: '2026-12-20', farmId: 'f1', merchantId: 'm1', boxes: 0, amount: EGP(100000), ...o });
-export const settle = (o = {}) => ({ date: '2026-12-20', farmId: 'f1', num: 4, den: 96, ...o });
+export const settle = (o = {}) => ({ date: '2026-12-20', clientId: 'c1', num: 4, den: 96, ...o });

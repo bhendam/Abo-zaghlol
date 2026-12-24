@@ -21,7 +21,7 @@ test('مرتجع ٧٠ سليم و١٠ تالف: الجهة تنقص ٨٠ سلي�
 test('التالف مايدخلش عهدة جهة، والسواق مالوش عهدة', () => {
   const b = book();
   assert.throws(() => b.do('box', { from: 'WH', to: 'm1', damaged: 5 }), /تالف/);
-  assert.throws(() => b.do('box', { from: 'm1', to: 'f1', damaged: 5 }), /تالف/);
+  assert.throws(() => b.do('box', { from: 'm1', to: 'c1', damaged: 5 }), /تالف/);
   assert.throws(() => b.do('box', { from: 'WH', to: 'd1', intact: 5 }), /عهدة/);
   assert.throws(() => b.do('audit', { loc: 'm1', intact: 5, damaged: 1 }), /تالف/);
 });
@@ -29,7 +29,7 @@ test('التالف مايدخلش عهدة جهة، والسواق مالوش ع
 test('شراء وتدوير واستبدال أطراف خارجية، وتمن الشراء بيان مابيحرّكش رصيد', () => {
   const b = book();
   b.do('box', { from: '#PURCHASE', to: 'WH', intact: 100, cost: EGP(3000) });
-  assert.deepEqual(b.s.totals, { farm: 0, merchant: 0, driver: 0, factory: 0 });
+  assert.deepEqual(b.s.totals, { client: 0, merchant: 0, driver: 0, factory: 0 });
   b.do('box', { from: 'WH', to: '#LOSS', intact: 2 });
   assert.equal(b.s.lost, 2);
   b.do('fixBoxes', { to: 'damaged', count: 8 });
@@ -89,24 +89,25 @@ test('عشوائي: ٤٠ دفتر، الفلوس والبكش يقفلوا وا�
   const pick = a => a[rnd(a.length)];
   for (let run = 0; run < 40; run++) {
     const b = book();
+    b.do('setEntity', { entityId: 'f3', kind: 'farm', clientId: 'c1', name: 'مزرعة جيم' });
     for (let i = 0; i < 60; i++) {
       const date = `2026-12-${String(1 + rnd(20)).padStart(2, '0')}`;
       const amount = 1 + rnd(9000000);
-      const farmId = pick(['f1', 'f2']), merchantId = pick(['m1', 'm2']);
+      const clientId = pick(['c1', 'c2']), farmId = clientId === 'c1' ? pick(['f1', 'f3']) : 'f2', merchantId = pick(['m1', 'm2']);
       const editable = b.s.live.filter(r => r.type !== 'entity' && r.type !== 'commission_adjust');
       const t = editable.length ? pick(editable) : null;
       const step = pick([
         ['sale', { date, farmId, merchantId, boxes: rnd(30) + 1, amount: rnd(6) ? amount : 0 }],
         ['sale', { date, farmId, merchantId, boxes: rnd(30), amount }],
-        ['collect', { date, merchantId, amount }], ['payFarm', { date, farmId, amount }],
+        ['collect', { date, merchantId, amount }], ['payClient', { date, clientId, amount }],
         ['discount', { date, merchantId, amount: 1 + rnd(9999), kind: pick(['discount', 'bad_debt']), note: 'x' }],
-        ['ice', { date, factoryId: 'i1', farmId, qty: 1 + rnd(99), supplierPrice: 1 + rnd(9999), farmPrice: 1 + rnd(9999) }],
-        ['trip', { date, driverId: 'd1', farmId, supplierFare: 1 + rnd(9999), farmFare: 1 + rnd(9999) }],
+        ['ice', { date, factoryId: 'i1', farmId, qty: 1 + rnd(99), supplierPrice: 1 + rnd(9999), clientPrice: 1 + rnd(9999) }],
+        ['trip', { date, driverId: 'd1', farmId, supplierFare: 1 + rnd(9999), clientFare: 1 + rnd(9999) }],
         ['trip', { date, driverId: 'd1', supplierFare: 1 + rnd(9999) }],
         ['expense', { date, farmId, amount, note: 'x' }],
         ['box', { date, from: merchantId, to: 'WH', intact: rnd(9), damaged: 1 + rnd(5) }],
         ['audit', { date, loc: merchantId, intact: rnd(50) }],
-        ['settle', { date, farmId, num: 4, den: 96 }], ['settle', { date, farmId, num: 5, den: 70 }],
+        ['settle', { date, clientId, num: 4, den: 96 }], ['settle', { date, clientId, num: 5, den: 70 }],
         t && ['cancel', { id: t.id }], t && ['edit', { id: t.id, note: 'e' }],
         t && t.type === 'sale' && ['edit', { id: t.id, amount }],
       ].filter(Boolean));
@@ -116,12 +117,12 @@ test('عشوائي: ٤٠ دفتر، الفلوس والبكش يقفلوا وا�
       }
     }
     const s = b.s, sum = k => s.live.filter(r => r.type === k).reduce((t, r) => t + r.amount, 0);
-    const out = sum('farm_payment') + sum('expense') + sum('driver_payment') + sum('driver_advance') + sum('factory_payment');
+    const out = sum('client_payment') + sum('expense') + sum('driver_payment') + sum('driver_advance') + sum('factory_payment');
     const T = s.totals;
     // اللي بيفضل بين الأطراف = العمولة وفروق السعرين ناقص الخصومات. محسوب هنا من الحركات، مش من المحرك
-    const margin = s.live.reduce((t, r) => t + (r.type === 'ice' ? r.qty * (r.farmPrice - r.supplierPrice)
-      : r.type === 'trip' ? (r.farmFare || 0) - r.supplierFare : r.type === 'discount' ? -r.amount : 0), b.commission());
-    assert.equal(T.merchant - T.farm - T.driver - T.factory - margin, out - sum('collection'), `دفتر ${run}`);
+    const margin = s.live.reduce((t, r) => t + (r.type === 'ice' ? r.qty * (r.clientPrice - r.supplierPrice)
+      : r.type === 'trip' ? (r.clientFare || 0) - r.supplierFare : r.type === 'discount' ? -r.amount : 0), b.commission());
+    assert.equal(T.merchant - T.client - T.driver - T.factory - margin, out - sum('collection'), `دفتر ${run}`);
     let boxes = 0;
     for (const v of s.boxes.values()) boxes += v.intact + v.damaged;
     assert.equal(boxes, 0, `بكش دفتر ${run}`);

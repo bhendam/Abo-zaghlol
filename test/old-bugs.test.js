@@ -16,7 +16,7 @@ test('جهة برصيد ماتتحذفش: تتأرشف وتفضل في الإج�
   assert.equal(b.s.idx.entities.get('m1').name, 'مبيع ألف', 'الأرشفة مامسحتش الاسم');
   b.do('collect', { merchantId: 'm1', amount: EGP(50000) });
   assert.throws(() => b.do('removeEntity', { entityId: 'm1' }), /بكش/);
-  b.do('box', { from: 'm1', to: 'f1', intact: 10 });
+  b.do('box', { from: 'm1', to: 'c1', intact: 10 });
   b.do('removeEntity', { entityId: 'm1' });
   assert.equal(b.s.idx.entities.get('m1').deleted, true);
   assert.throws(() => b.do('collect', { merchantId: 'm1', amount: 1 }), /محذوف/);
@@ -26,9 +26,9 @@ test('موسم جديد: الأرصدة تكمّل ومافيش مسح', () => {
   const b = book();
   b.do('sale', sale({ boxes: 10 }));
   b.do('settle', settle());
-  const before = [b.cash('m1'), b.cash('f1'), b.box('m1').intact];
+  const before = [b.cash('m1'), b.cash('c1'), b.box('m1').intact];
   b.do('newSeason', { name: 'موسم ٢٠٢٧', date: '2026-12-20' });
-  assert.deepEqual([b.cash('m1'), b.cash('f1'), b.box('m1').intact], before);
+  assert.deepEqual([b.cash('m1'), b.cash('c1'), b.box('m1').intact], before);
   assert.equal(Object.keys(ops).some(k => /wipe|clear(?!Damage)|reset/i.test(k)), false);
 });
 
@@ -51,7 +51,7 @@ test('تعديل بكش البيعة ثم مبلغها: ١٠ ← ١٢ مش ٢٢'
   assert.equal(b.box('m1').intact, 12);
   b.do('edit', { id: y.id, amount: EGP(6000) });
   assert.equal(b.box('m1').intact, 12);
-  assert.equal(b.box('f1').intact, -12);
+  assert.equal(b.box('c1').intact, -12);
   assert.throws(() => b.do('edit', { id: x.id, amount: 1 }), /اتعدّل|اتلغ/, 'النسخة القديمة ماتتعدّلش');
 });
 

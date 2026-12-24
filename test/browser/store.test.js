@@ -29,7 +29,7 @@ const open = async c => {
   return p;
 };
 const seed = p => p.evaluate(async () => {
-  await st.run('setEntity', { entityId: 'f1', kind: 'farm', name: 'مزرعة' });
+  await st.run('setEntity', { entityId: 'c1', kind: 'client', name: 'عميل', farmId: 'f1' });
   await st.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' });
   await st.run('sale', { date: '2026-12-20', farmId: 'f1', merchantId: 'm1', boxes: 0, amount: 100000 });
 });
@@ -74,7 +74,7 @@ test('فشل في نص العملية: ولا حركة منها تتكتب', asy
   await seed(p);
   const r = await p.evaluate(async () => {
     const id = st.ledger.at(-1).id;
-    await st.run('settle', { date: '2026-12-20', farmId: 'f1', num: 4, den: 96 });
+    await st.run('settle', { date: '2026-12-20', clientId: 'c1', num: 4, den: 96 });
     const n = st.ledger.length, add = IDBObjectStore.prototype.add; let k = 0;
     IDBObjectStore.prototype.add = function (...a) { if (this.name === 'ledger' && ++k === 2) throw new Error('عطل'); return add.apply(this, a); };
     const err = await st.run('edit', { id, amount: 9000000 }, { acceptCommissionDelta: 375000 - 5000 * Math.round(100000 * 4 / 96 / 5000) }).then(() => '', e => e.message);
@@ -96,7 +96,7 @@ test('النسخة ماتبقاش «تمّت» غير بعد التأكيد، و
   });
   assert.deepEqual([out.a, out.z, out.since], [false, true, 0]);
   const c2 = await browser.newContext(); const q = await open(c2);
-  assert.equal(await q.evaluate(t => st.importText(t), out.text), 3);
+  assert.equal(await q.evaluate(t => st.importText(t), out.text), 4);
   assert.equal(await bal(q), 100000);
   const bad = out.text.replace('"amount":100000', '"amount":999');
   assert.match(await q.evaluate(t => st.importText(t).then(() => 'اتقبل', e => e.message), bad), /السلسلة/);
