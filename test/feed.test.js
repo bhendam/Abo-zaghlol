@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { EGP, sale as fishSale, settle } from './helpers.js';
 import { feedBook, example, T } from './feed-helpers.js';
 import { OFFICE } from '../src/rules.js';
-import { feedNet, feedClient, feedSupplier, feedOrderTotals } from '../src/feed.js';
+import { feedNet, feedClient, feedSupplier, feedOrderTotals, feedTrips } from '../src/feed.js';
 import { monthSummary } from '../src/report.js';
 
 const code = c => e => e.code === c;
+const ride = (b, d) => b.do('confirmFeedTrip', { saleId: d.id, driverId: 'd1' });
 
 test('مثال المواصفة بالأرقام: من التوريد للصافي', () => {
   const { b, corn, batch, sell } = example();
@@ -16,8 +17,10 @@ test('مثال المواصفة بالأرقام: من التوريد للصاف
   assert.deepEqual([s.cost, s.perTon, s.left, s.incomplete], [EGP(140000), EGP(14000), T(10), false]);
   assert.deepEqual([b.line(corn.id).left, b.line(corn.id).leftAmount], [T(13), EGP(156000)]);
   const d = sell();
-  assert.deepEqual([d.price, d.freight, d.routeId], [EGP(15500), EGP(500), 'fr1']);
+  assert.deepEqual([d.price, ...d.trips], [EGP(15500), { driverId: 'd1', routeId: 'fr1', freight: EGP(500) }]);
   assert.equal(b.left(), EGP(39250));
+  assert.equal(b.cash('d1'), 0);
+  ride(b, d);
   assert.equal(b.cash('d1'), EGP(500));
   const n = feedNet(b.s, { from: '2026-12-01', to: '2026-12-31' });
   assert.deepEqual([n.sales, n.returns, n.distribution, n.supply, n.net, n.freight], [EGP(38750), 0, EGP(38750), EGP(296000), -EGP(257250), EGP(500)]);
@@ -26,7 +29,7 @@ test('مثال المواصفة بالأرقام: من التوريد للصاف
 });
 
 test('المرتجع: تمن العلف بينزل، والنقل وأجرة السواق مكانهم، والعلف رجع لمصدره', () => {
-  const { b, batch, sell } = example(), d = sell();
+  const { b, batch, sell } = example(), d = sell(); ride(b, d);
   const r = b.do('feedReturn', { saleId: d.id, kg: T(1), date: '2026-12-14' });
   assert.equal(b.left(), EGP(23750));
   assert.equal(b.cash('d1'), EGP(500));
@@ -46,13 +49,13 @@ test('المرتجع: تمن العلف بينزل، والنقل وأجرة ا�
   assert.throws(() => b.do('cancel', { id: d.id }), code('USED'));
 });
 
-test('إلغاء توزيعة بيشيل النقل وأجرة السواق، وتعديل النقل بيغيّر الاتنين', () => {
-  const { b, batch, sell } = example(), d = sell({ routeId: 'fr2' });
-  assert.equal(b.cash('d1'), EGP(900));
+test('إلغاء توزيعة بيشيل النقل من العميل ومن المستني، وتعديل النقل بيغيّر الاتنين', () => {
+  const { b, batch, sell } = example(), d = sell({ routeId: 'fr2' }), wait = () => feedTrips(b.s).reduce((t, x) => t + x.freight, 0);
+  assert.equal(wait(), EGP(900));
   const e = b.do('edit', { id: d.id, freight: EGP(600) });
-  assert.deepEqual([b.cash('d1'), b.left()], [EGP(600), EGP(39350)]);
+  assert.deepEqual([wait(), b.left()], [EGP(600), EGP(39350)]);
   b.do('cancel', { id: e.id });
-  assert.deepEqual([b.cash('d1'), b.left(), b.source(batch.id).left], [0, 0, T(10)]);
+  assert.deepEqual([wait(), b.left(), b.source(batch.id).left], [0, 0, T(10)]);
 });
 
 test('استلام من المصنع: من غير سواق ومن غير نقل، والاتنين مع بعض دايماً', () => {

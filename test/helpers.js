@@ -39,3 +39,5 @@ export function book(today = '2026-12-20', { cycles = true } = {}) {
 }
 export const sale = (o = {}) => ({ date: '2026-12-20', farmId: 'f1', merchantId: 'm1', boxes: 0, amount: EGP(100000), ...o });
 export const settle = (o = {}) => ({ date: '2026-12-20', farmId: 'f1', num: 4, den: 96, ...o });
+// تنبيهات العلم من غير مفاتيح التجاهل، لاختبار نصها
+export const bare = items => items.map(({ key, print, ...a }) => a);
