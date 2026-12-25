@@ -74,3 +74,33 @@ test('توزيع بسائق جديد من مكانه، وتشغيلة بأجرت
   await a.page.reload(); await a.up(); await a.page.waitForFunction(() => document.querySelector('iframe.on').src.includes('feed'));
   assert.deepEqual(a.errors, []); await a.c.close();
 });
+
+test('تقرير اليوم وتقرير التشغيلة: كل يوم وكل مصدر بيطابق السجل، ومعاهم مرتجع، والـPDF بينزل', { timeout: 90000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); };
+  const sold = (await a.ledger()).filter(r => r.type === 'feed_sale' && r.source === 'fdf22');
+  await a.run('feedReturn', { date: '2026-12-25', saleId: sold.at(-1).id, kg: 250 });
+  // حساب لوحده من السجل: الكمية × سعر البيع، والمرتجع بسعر توزيعته
+  const { days, src } = await a.page.evaluate(() => {
+    const L = HOST.book.state.live, amt = r => r.amount ?? Math.round((r.kg || 0) * (r.price || 0) / 1000), days = {}, src = {}, sale = new Map(L.filter(r => r.type === 'feed_sale').map(r => [r.id, r]));
+    const add = (o, k, f, v) => { (o[k] ??= { dis: 0, sup: 0, kg: 0, n: 0 })[f] += v; };
+    for (const r of L) {
+      if (r.type === 'feed_sale') { add(days, r.date, 'dis', amt(r)); add(src, r.source, 'dis', amt(r)); add(src, r.source, 'kg', r.kg); add(src, r.source, 'n', 1); }
+      if (r.type === 'feed_return') { const s = sale.get(r.saleId), v = Math.round(r.kg * s.price / 1000); add(days, r.date, 'dis', -v); add(src, s.source, 'dis', -v); add(src, s.source, 'kg', -r.kg); add(src, s.source, 'n', 1); }
+      if (r.type === 'feed_line') add(days, r.date, 'sup', amt(r));
+    }
+    return { days, src };
+  });
+  assert.ok(Object.keys(days).length > 5 && Object.keys(src).length > 1);
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'acc'); await W('ks', 'reps');
+  const big = () => a.feed.locator('.nt3 b').evaluateAll(L => L.map(e => +e.innerText.replace('−', '-').replace(/[^\d.-]/g, '')));
+  await W('rep', 'r|day');
+  for (const [d, x] of Object.entries(days)) { await a.feed.locator('input[data-r=rd]').fill(d); await a.page.waitForTimeout(30); assert.deepEqual(await big(), [x.dis / 100, x.sup / 100], d); }
+  await a.page.goBack(); await a.page.waitForTimeout(150); await W('rep', 'r|one');
+  for (const [id, x] of Object.entries(src)) {
+    await a.feed.locator('[data-w=rbo]').click(); await W('rb', id);
+    const [rev, kg] = await big(); assert.deepEqual([rev, kg], [x.dis / 100, x.kg / 1000], id);
+  }
+  await a.F('[data-w=pdf]:visible'); await a.feed.locator('canvas').first().waitFor();
+  const [f] = await Promise.all([a.page.waitForEvent('download'), a.F('[data-w=pds]:visible')]); assert.equal(fs.readFileSync(await f.path()).subarray(0, 5).toString(), '%PDF-');
+  assert.deepEqual(a.errors, []); await a.c.close();
+});

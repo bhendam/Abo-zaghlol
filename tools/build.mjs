@@ -91,6 +91,7 @@ function reports() {
   js.core = patch(open(fixPad(P('base/core.js'))), [['settle:r=>[[r.f,-r.comm-(r.adj||0)]]', 'settle:r=>[[r.f,-r.comm-(r.xd||0)-(r.adj||0)]]']], 'reports core');
   js.flow = patch(B('flow'), [["let S={mode:'',tab:'home'", "let S={mode:'',tab:'hand'"], ["try{localStorage.setItem('samak2-dash',JSON.stringify({db,mode:S.mode}))}catch{}", '']], 'reports flow');
   js.ui = patch(B('ui'), [
+    ['تحريك لأعلى: ${ago(s.date)}', 'آخر فاتورة ${ago(s.date)}'],
     [':dash()}</main>${ft}', ":RP[P]?RP[P]():dash()}</main>${ft}${RF[P]?RF[P]():''}"],
     ['${S.ed?`<div class="ov">${edPg()}</div>`:\'\'}`;', '${S.hs?`<div class="ov">${HP[S.hs]()}</div>`:\'\'}${S.ed?`<div class="ov">${edPg()}</div>`:\'\'}`;'],
     ["[['kk','الحسابات'],['log','كل الحركة']]", TABS],
