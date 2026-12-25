@@ -8,6 +8,7 @@ import { derive } from '../src/derive.js';
 import { appendChecked, checkIntegrity } from '../src/rules.js';
 import { BookError } from '../src/errors.js';
 import { plan } from '../src/run.js';
+import { farmCharge } from '../src/money.js';
 
 const seen = s => [[...s.cash].filter(x => x[1]).sort(), [...s.boxes].filter(([, v]) => v.intact || v.damaged).sort(), s.settlements, s.deliveries, s.agreements, s.shapes];
 
@@ -19,10 +20,11 @@ function randomBook(seed, steps, done) {
     const s = derive(b.ledger), farmId = pick(['f1', 'f2']), merchantId = pick(['m1', 'm2']), driverId = pick(['d1', undefined]);
     const date = `2026-12-${10 + upTo(11)}`, amount = EGP(1 + upTo(9000)), any = pick(s.live)?.id, settled = pick(s.settlements)?.id;
     const inSettled = pick([...s.idx.covered.keys()].map(k => s.idx.current.get(k)?.id).filter(Boolean));
+    const pending = pick(s.settlements.filter(x => x.pending))?.id, confirm = pick(s.settlements.flatMap(x => x.confirms).filter(c => c.closed || c.kept))?.id;
     const [op, input, more] = pick([
       ['sale', { date, farmId, merchantId, driverId, boxes: upTo(20), amount: pick([0, amount, amount]) }, { openCycle: true }],
       ['sale', { date, farmId, merchantId, amount }, { toSettled: settled }],
-      ['collect', { date, merchantId, amount }], ['payFarm', { date, farmId, amount }],
+      ['collect', { date, merchantId, amount }], ['payFarm', { date, farmId, amount }], ['collectFarm', { date, farmId, amount }], ['payFarm', { farmId, amount: Math.max(1, s.cash.get(farmId) || 1) }],
       ['discount', { date, merchantId, amount, kind: 'discount', note: 'سماح' }],
       ['expense', { date, farmId, category: 'عمال', amount }],
       ['ice', { date, farmId, factoryId: 'i1', qty: 1 + upTo(9), supplierPrice: 100 }], ['confirmIce', { id: any }],
@@ -32,7 +34,7 @@ function randomBook(seed, steps, done) {
       ['audit', { date, loc: 'WH', intact: upTo(50) }], ['openCash', { date, entityId: merchantId, amount }],
       ['settle', { farmId, costTotal: pick([undefined, amount]), commission: pick([undefined, amount]) }], ['settle', { farmId }],
       ['deliver', { date }], ['agree', { entityId: pick(['m1', 'f1', 'd1']), date }], ['setShape', { report: 'r.drv', shape: { off: [amount] } }],
-      ['reconfirm', { id: settled }], ['confirmDay', { farmId, date }],
+      ['reconfirm', { id: settled }], ['reconfirm', { id: pending }], ['reconfirm', { id: pending }], ...Array(3).fill(['changeClose', { id: confirm, keep: R() < 0.5 }]), ['confirmDay', { farmId, date }],
       ['edit', { id: any, amount }], ['edit', { id: any, date }], ['edit', { id: inSettled, amount }],
       ['cancel', { id: any }], ['cancel', { id: inSettled }], ['cancel', { id: settled }],
       ['undo', { opId: s.idx.lastOp }],
@@ -43,12 +45,20 @@ function randomBook(seed, steps, done) {
     try {
       try { recs = go(); } catch (e) {
         if (e.code !== 'CONFIRM') throw e;
-        Object.assign(opts, { acceptNetDelta: e.netDelta, acceptClose: e.close });
+        Object.assign(opts, { acceptNetDelta: e.netDelta, [R() < 0.5 ? 'keepOpen' : 'acceptClose']: e.close, acceptBalance: e.after });
         recs = go();
       }
     } catch (e) { if (!(e instanceof BookError)) throw e; continue; }
     b.ledger = appendChecked(b.ledger, recs);
     done[op] = (done[op] || 0) + 1;
+    if (recs[0].kept) done.kept = (done.kept || 0) + 1;
+    // رصيد المزرعة = كل اللي ليها وعليها، ناقص اللي «اتحاسبنا» عليه بس. الفرق اللي فاضل مابيتحسبش مرتين
+    const now = derive(b.ledger);
+    for (const f of ['f1', 'f2']) {
+      const mine = now.live.filter(r => (r.farmId || r.entityId) === f), sum = (...t) => mine.filter(r => t.includes(r.type)).reduce((n, r) => n + (r.amount || 0), 0), sts = now.settlements.filter(x => x.farmId === f);
+      const cost = mine.reduce((n, r) => n + (farmCharge(r) || 0), 0);
+      assert.equal(now.cash.get(f) || 0, sum('sale', 'farm_collection', 'opening_cash') - sum('farm_payment') - cost - sts.reduce((n, x) => n + x.commissionNow + x.confirms.reduce((k, c) => k + c.closed, 0), 0), `${op} رقم ${i}`);
+    }
     try { checkIntegrity(b.ledger); } catch (e) { assert.fail(`${op} رقم ${i}: ${e.message}`); }
   }
   return b.ledger;
@@ -61,5 +71,5 @@ test('كل سجل مقبول بيرجع من نسخته بنفس الأرصدة'
     const back = await planImport([], exportBook(await chain('', ledger)));
     assert.deepEqual(seen(derive(back)), seen(derive(ledger)), `دفتر ${k}`);
   }
-  for (const op of ['sale', 'ice', 'confirmIce', 'trip', 'sortBoxes', 'swapBoxes', 'audit', 'settle', 'reconfirm', 'confirmDay', 'edit', 'cancel', 'undo', 'deliver', 'agree', 'setShape', 'openCash', 'noIce']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
+  for (const op of ['sale', 'ice', 'confirmIce', 'trip', 'sortBoxes', 'swapBoxes', 'audit', 'settle', 'reconfirm', 'confirmDay', 'edit', 'cancel', 'undo', 'deliver', 'agree', 'setShape', 'openCash', 'noIce', 'collectFarm', 'changeClose', 'kept']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
 });
