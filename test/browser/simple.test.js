@@ -23,11 +23,12 @@ test('كل عملية: حفظ وتعديل وحذف وتراجع', { timeout: 24
       await a.f.locator('nav [data-v=ops]').click(); await a.tap(`.og5 [data-v=${g}]`); await a.page.waitForTimeout(460); await a.tap(`.opc [data-v="${o}"]`); await a.page.waitForTimeout(460); if (kd) await a.tap(`[data-a=kd][data-v="${kd}"]`);
       for (const side of ['fac', 'party', 'cat', 'rt']) for (const k of side === 'party' ? ['a', 'b'] : ['']) { const x = fx().locator(`[data-a=${side}]${k ? `[data-v^="${k}|"]` : ''}`); if (await x.count() && !await fx().locator(`[data-a=${side}]${k ? `[data-v^="${k}|"]` : ''}.on`).count()) { await x.nth(k === 'b' ? 1 : 0).click(); await a.quiet(); } }
       for (const [k, v] of Object.entries(vals)) await a.put(k, v);
+      const chip = async box => { await a.f.locator(`${box} [data-n]`).first().click(); return (await a.f.locator(`${box} .fx button`, { hasText: /^(الرصيد|كله) / }).allInnerTexts()).join(); }, c0 = await chip('main');
       const b0 = await sum(), n = (await a.ledger()).length; await a.save();
       const L = (await a.ledger()).slice(n), r = L.find(r => r.type === type); assert.ok(r, `${name}: ${L.map(x => x.type)} ${await a.toast()} ${(await fx().innerText()).slice(0, 300)}`); const b1 = await sum();
       // تعديل من نفس الشاشة
       const k = Object.keys(vals)[0], live = () => a.page.evaluate(id => { const x = HOST.book.state.live.find(r => (r.root || r.id) === id); return x?.id; }, r.id);
-      await a.f.evaluate(id => APP.open('edit', id, ''), r.id); await a.f.locator('.ov [data-n]').first().waitFor(); assert.equal(await a.val(k), String(vals[k]), name + ' القيمة في التعديل'); await a.put(k, vals[k] + 1); await a.save();
+      await a.f.evaluate(id => APP.open('edit', id, ''), r.id); await a.f.locator('.ov [data-n]').first().waitFor(); assert.equal(await a.val(k), String(vals[k]), name + ' القيمة في التعديل'); assert.equal(await chip('.ov'), c0, name + ' المقترح في التعديل'); await a.put(k, vals[k] + 1); await a.save();
       const id = await live(); assert.notEqual(id, r.id, name + ' التعديل ' + await a.toast());
       // الحذف بيسأل الأول، و«رجوع» مابيحذفش
       await a.f.evaluate(id => APP.open('edit', id, ''), id); await a.tap('.ov [data-a=dlq]'); await a.tap('.askw [data-a=dlx]'); assert.equal(await live(), id); await a.tap('.ov [data-a=dlq]'); await a.tap('.askw [data-a=void]');
