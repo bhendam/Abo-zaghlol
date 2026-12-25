@@ -46,7 +46,7 @@ test('السلامة لسه بتتفحص: رابط لحركة مش موجودة�
 test('ملف من إصدار أحدث: حدّث البرنامج', async () => {
   const f = JSON.parse(await file(book().ledger));
   await assert.rejects(planImport([], JSON.stringify({ ...f, format: 99 })), code('UPDATE'));
-  assert.equal(f.format, 2, 'فيه أنواع حركات مش في 0.1.3، فهي اللي تقول حدّث البرنامج');
+  assert.equal(f.format, 3, 'فيه أنواع حركات وحقول مش في 0.1.4، فهي اللي تقول حدّث البرنامج');
   assert.equal((await planImport([], JSON.stringify({ ...f, format: 1 }))).length, f.count);
   for (const format of [0, null, undefined, 'x', 1.5]) await assert.rejects(planImport([], JSON.stringify({ ...f, format })), code('FILE'));
 });
