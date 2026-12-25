@@ -1,0 +1,28 @@
+:root{color-scheme:light dark;--bg:light-dark(#f2f5f6,#0d1416);--cd:light-dark(#fff,#162023);--tx:light-dark(#12262b,#e8f0f1);--mu:light-dark(#4d6268,#a0b3b8);--ln:light-dark(#d5dfe1,#2b3a3f);--g:#0b5563;--no:light-dark(#b3261e,#ff8a80)}
+:root[data-m=light]{color-scheme:light}:root[data-m=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:400 16px/1.5 "IBM Plex Sans Arabic",system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+#views{flex:1;position:relative;min-height:0}
+#views iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}
+#views iframe.on{visibility:visible}
+#strip:empty{display:none}
+#strip div{display:flex;align-items:center;gap:10px;min-height:40px;padding:4px 12px;background:#ffc24d;color:#1d1600;font-size:14px;font-weight:600}
+#strip div.bad{background:#b3261e;color:#fff}
+#strip span{flex:1}
+#strip button{min-height:36px;padding:0 14px;border:1px solid currentColor;border-radius:8px;background:none;font-size:14px;font-weight:600}
+#splash{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:#0b5563;color:#fff;text-align:center}
+#splash img{width:96px;height:96px;border-radius:22px}#splash b{font-size:24px}#splash p{margin:0;max-width:34ch}#splash p:empty{display:none}
+#splash button{min-height:48px;padding:0 20px;border:1px solid #fff;border-radius:10px;background:none}
+#dlg:not([hidden]){position:fixed;inset:0;z-index:9;display:flex;align-items:flex-end;justify-content:center;background:rgb(0 0 0/.5)}
+#dlg section{width:100%;max-width:520px;max-height:88%;overflow:auto;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:16px 16px 0 0;background:var(--cd)}
+#dlg h2{margin:0 0 6px;font-size:18px}
+#dlg p{margin:0 0 8px;color:var(--mu);white-space:pre-line}
+#dlg ul{margin:0 0 10px;padding:0 18px 0 0;font-size:14px}
+#dlg .bs{display:grid;gap:8px;margin-top:12px}
+#dlg .bs button{min-height:50px;padding:6px 14px;border:1px solid var(--ln);border-radius:10px;background:none;font-weight:600}
+#dlg .bs button.go{border-color:var(--g);background:var(--g);color:#fff}
+#dlg .bs button.no{border-color:var(--no);color:var(--no)}
+#dlg .rw{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--ln);font-size:15px}#dlg .rw span{flex:1}
+#dlg .rw button{min-height:44px;padding:0 12px;border:1px solid var(--ln);border-radius:8px;background:none}

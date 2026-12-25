@@ -1,0 +1,4 @@
+
+/* إضافات التركيب */
+.bkf+.mu{margin-top:8px}
+.fsw{display:flex;gap:4px;padding:4px 12px 8px;background:var(--cd);border-bottom:1px solid var(--ln);position:sticky;top:0;z-index:3}.fsw button{flex:1;min-height:44px;border-radius:10px;text-align:center!important;color:var(--mu);font-weight:500}.fsw .on{background:var(--p)!important;color:var(--po)!important;font-weight:700}

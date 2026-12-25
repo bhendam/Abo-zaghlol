@@ -1,0 +1,44 @@
+// ---- العمليات: كل واحدة اتجاهها ثابت، وبتسأل عن خاناتها بس ----
+const OPS={
+ out:{t:'صادر بكش',v:'خرج',to:['farm','merch'],from:'WH',drv:1,ic:'out'},
+ in:{t:'وارد بكش',v:'رجع',from:['merch','farm'],to:'WH',bad:1,drv:1,ic:'in'},
+ sale:{t:'فاتورة بيع',v:'اتباع',from:['farm'],to:['merch'],ic:'fish'},
+ ice:{t:'ثلج',v:'ثلج',to:['farm'],from:'#ICE',ic:'ice'},
+ emp:{t:'فارغ لمبيع',v:'فارغ',from:['farm'],to:['merch'],drv:1,ic:'emp'},
+ mf:{t:'فارغ لمزرعة',v:'فارغ',from:['merch'],to:['farm'],drv:1,ic:'emp',x:'من مبيع لمزرعة'},
+ mm:{t:'بين مبيعين',v:'نقل',from:['merch'],to:['merch'],drv:1,ic:'emp',x:'من مبيع لمبيع'},
+ ff:{t:'بين مزرعتين',v:'نقل',from:['farm'],to:['farm'],drv:1,ic:'emp',x:'من مزرعة لمزرعة'},
+ buy:{t:'شراء بكش',v:'شراء',from:'#BUY',to:'WH',ic:'in',x:'جديد يدخل المخزن'},
+ rec:{t:'تدوير تالف',v:'تدوير',from:'WH',to:'#REC',only:1,ic:'out',x:'تالف يخرج من المخزن'}};
+OPS.coll={t:'تحصيل',v:'دفع',from:['merch'],to:'#CASH',m:1};OPS.pay={t:'دفع',v:'دفعت',from:'#CASH',to:['farm','driver','ice'],m:1};
+Object.assign(OPS,{mv:{t:'نقل بكش',v:'نقل',from:['merch','farm'],to:['merch','farm'],drv:1,ic:'mv'},audit:{t:'جرد المخزن',from:'WH',to:'#AUD',ic:'aud'},exp:{t:'مصاريف مزرعة',from:['farm'],to:'#CASH',m:1,cat:'cats',ic:'tag'},settle:{t:'تصفية مزرعة',from:['farm'],to:'#CASH',m:1,ic:'set2'},disc:{t:'خصم أو سماح',from:['merch'],to:'#CASH',m:1,ic:'pct'},trip:{t:'رحلة سائق',from:'#CASH',to:['driver'],m:1,ic:'truck'},cx:{t:'مصروف شركة',from:'#CASH',to:'#CX',m:1,cat:'ccats',ic:'bld'}});
+Object.assign(OPS.coll,{ic:'cash'});Object.assign(OPS.pay,{ic:'pay'});OPS.buy.ic='buy';
+// المجموعات: لكل نوع لون واحد في البرنامج كله
+OPS.px={t:'مسودات',from:'#P',to:'#P',m:1,ic:'fish'};
+const GR=[['bk','البكش',['out','in','emp','mv','buy','audit']],['fish','السمك والمزارع',['sale','exp','settle']],['cash','المبالغ',['coll','pay','disc']],['drv','السائقون',['trip']],['ice','الثلج',['ice']],['co','الشركة',['cx']]];
+const OX={sale:'التطليع: من مزرعة لمبيع أو أكتر',out:'من المخزن لمزرعة أو مبيع',in:'راجع من أي حد للمخزن',emp:'بكش فارغ من مزرعة لمبيع',mv:'من جهة لجهة من غير المخزن',buy:'جديد يدخل المخزن',audit:'العدد الفعلي في المخزن',exp:'عمال وغيره، بتتخصم في التصفية',settle:'العمولة وقفل الحساب',coll:'فلوس داخلة من مبيع',pay:'لعميل أو سواق أو مصنع',disc:'فرق صغير ينزل من حساب مبيع',trip:'أجرة رحلة، على مزرعة أو لأ',ice:'سحب من مصنع لمزرعة',cx:'إيجار ومرتبات وغيره'};
+const grp=o=>o=='px'?'fish':GR.find(g=>g[2].includes(o))?.[0]||'bk';
+const kd=id=>id=='WH'||id?.[0]=='#'?id:X.E[id]?.kind;
+const opOf=r=>r.type=='sale'?'sale':r.type=='ice'?'ice':r.type=='coll'?'coll':/^pay|^adv/.test(r.type)?'pay':['audit','exp','settle','disc','trip','cx'].includes(r.type)?r.type:r.type!='box'?'oth':r.from=='#BUY'?'buy':r.to=='#REC'?'rec':r.from=='WH'?'out':r.to=='WH'?'in':kd(r.from)=='farm'?(kd(r.to)=='farm'?'ff':'emp'):kd(r.to)=='farm'?'mf':'mm';
+const ends=r=>r.type=='sale'?[r.f,r.m]:r.type=='ice'?[r.i,r.f]:r.type=='box'?[r.from,r.to]:r.type=='coll'?[r.m,'#CASH']:/^pay|^adv/.test(r.type)?['#CASH',r.f||r.d||r.i]:['exp','settle'].includes(r.type)?[r.f,'#CASH']:r.type=='disc'?[r.m,'#CASH']:r.type=='trip'?['#CASH',r.d]:r.type=='cx'?['#CASH','#CX']:r.type=='open'?[r.p,r.p]:[r.loc||'WH',r.loc||'WH'];
+const cnt=r=>r.type=='sale'?r.boxes:r.type=='ice'?r.q:r.type=='bfix'?r.n:r.type=='audit'?r.ok:r.type=='open'?r.boxes:r.type=='trip'?r.sf:r.type=='settle'?r.comm:OPS[opOf(r)]?.m?r.amt:r.ok+r.bad;
+const moves=f=>X.live.filter(r=>(['box','ice','bfix','audit'].includes(r.type)||(r.type=='sale'&&r.boxes))&&(!f||f(r))).reverse();
+let S={mode:'',tab:'home',k:'merch',by:'cash',open:null,all:0,q:'',seg:'who',who:'merch',sel:null,flt:'',acc:'merch',d:null,more:0,op:'sale',og:'fish',lo:{},fm:{}},toast=null,tm,mark=0;
+const num=v=>{const n=parseFloat(v);return n>0?n:0};
+const side=(d,k)=>{const c=OPS[d.op][k=='a'?'from':'to'];return Array.isArray(c)?d[k]:c};
+const sName=(d,k)=>{const v=side(d,k);return v=='#ICE'?(d.i?nm(d.i):'المصنع'):v?nm(v):''};
+// أول خانة لسه فاضية من الأطراف
+// قبل وبعد لكل طرف، ومعاها أثر شيل القديمة لو ده تعديل
+function prev(d){const o={},add=(L,s)=>L.flatMap(boxEff).forEach(([l,a,b])=>{o[l]??=[0,0];o[l][0]+=s*a;o[l][1]+=s*b});add(recs(d),1);if(d.rep)add([X.live.find(r=>r.id==d.rep)],-1);
+ const ids=[side(d,'a'),side(d,'b'),...d.lines.map(l=>l.m),...Object.keys(o)];return[...new Set(ids)].filter(i=>i=='WH'||isP(i)&&X.E[i]).map(i=>{const v=o[i]||[0,0];return{id:i,b:bx(i),a:bx(i)+v[0],bb:X.bad.WH||0,ab:(X.bad.WH||0)+v[1]}})}
+const mprev=d=>{const p=d.a||d.b,ef=L=>sum(L.flatMap(r=>EFF[r.type]?.(r)||[]).filter(x=>x[0]==p),x=>x[1]);return{b:bal(p),a:bal(p)+ef(recs(d))-(d.rep?ef([X.live.find(r=>r.id==d.rep)]):0)}};
+function warn(d){if(d.op=='px')return'';const cw=covW(d);if(cw)return cw;const sw=simW(d);if(sw)return sw;if(d.op=='pay'&&kd(d.b)=='farm'&&!d.rep){const x=payN(d.b);return num(d.n)>x.net&&num(d.n)?`أكتر من الصافي بـ ${m$(num(d.n)-Math.max(0,x.net))}. راجع المبلغ.`:''}if(d.op=='ice'||!recs(d).length)return'';if(['cx','trip','exp','settle','audit'].includes(d.op))return'';if(OPS[d.op].m){const p=mprev(d);return p.a>=0||p.a>=p.b?'':['coll','disc'].includes(d.op)?p.b<=0?`${esc(nm(d.a))} مش عليه فلوس. راجع الاسم.`:`أكتر من اللي عليه بـ ${m$(-p.a)}. راجع المبلغ.`:`أكتر من اللي ليه بـ ${m$(-Math.min(p.a,p.a-Math.min(0,p.b)))}، وهتتحسب مقدّم عليه.`}const p=prev(d).find(x=>x.a<0&&x.a<x.b);return p?`${esc(nm(p.id))} ${p.id=='WH'?'فيه':'عنده'} ${m$(Math.max(0,p.b))} بس. راجع العدد.`:''}
+const priceW=d=>d.op=='px'?noPrice().map(r=>oddPrice(num(d.px[r.id]),r.boxes)).find(Boolean)||'':d.op=='sale'?(d.rep?oddPrice(num(d.pr),num(d.n)):d.lines.map(l=>oddPrice(num(l.pr),num(l.n))).find(Boolean)||''):'';
+function store(){db.L.forEach(r=>r.at??=Date.now());try{localStorage.setItem('samak2-dash',JSON.stringify({db,mode:S.mode}))}catch{}}
+function say(t,u=1,x=0){undoL=null;toast={t,u,x};clearTimeout(tm);tm=setTimeout(()=>{toast=null;$('#toast').innerHTML='';$('.tin')?.remove()},x?20000:u?6000:3000)}
+// الناقص: بيعات من غير سعر، ورحلات مقترحة من البيع أو التلج
+const tripQ=()=>{const s=new Map();X.live.forEach(r=>{if(r.type=='sale'&&r.d&&!has('trip',{date:r.date,f:r.f,d:r.d}))s.set(r.date+r.d+r.f,{date:r.date,f:r.f,d:r.d})});return[...s.values()]};
+const noPrice=()=>X.live.filter(r=>r.type=='sale'&&!r.amt);
+const todayN=o=>sum(X.live.filter(r=>r.date==today()&&opOf(r)==o),cnt);
+const quick=()=>db.quick;
+const setComm=d=>{if(d.rep){const s=X.live.find(r=>r.id==d.rep),g=sSales(s);d.n=String(g===s.base?s.comm:comm(g,db.num,db.den));d.fresh=1}else if(d.a){d.n=String(comm(sum(open(d.a,['sale']),r=>r.amt),db.num,db.den));d.fresh=1}};
