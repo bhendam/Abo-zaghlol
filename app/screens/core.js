@@ -27,7 +27,7 @@ function seed(){
  [['m1','صالة النورس'],['m2','حمدان السويفي'],['m3','صالة اللؤلؤة'],['m4','بدير المنسي'],['m5','رشوان الدالي'],['m6','صالة المرسى']].forEach(x=>e(x[0],'merch',x[1]));
  [['d1','فتحي'],['d2','رجب'],['d3','عوض'],['d4','سلامة']].forEach(x=>e(x[0],'driver',x[1]));
  e('i1','ice','مصنع القطب',{sp:50,fp:55});e('i2','ice','مصنع الندى',{sp:52,fp:55});
- e('r1','route','سروح',{sf:700,ff:800,def:1});e('r2','route','رحلة ورشة',{sf:300,ff:0});e('r3','route','نقل فارغ',{sf:450,ff:0});
+ e('r1','route','سروح',{sf:700,ff:800,def:1});e('r2','route','رحلة ورشة',{sf:300,ff:0});e('r3','route','نقل فارغ',{sf:450,ff:0});e('r4','route','توزيع قريب',{sf:350,ff:0,fk:'feed'});e('r5','route','توزيع بعيد',{sf:600,ff:0,fk:'feed'});
  add(-12,'box',{from:'#BUY',to:'WH',ok:2000,bad:0});
  [['f1',420],['f2',260],['f3',260],['f4',230],['f5',300],['f6',70]].forEach(([f,n])=>add(-10,'box',{from:'WH',to:f,ok:n,bad:0}));
  const load=(o,f,d,lines,ice,trip,lab)=>{const op='L'+(++k);lines.forEach(([m,b,a])=>add(o,'sale',{f,d,m,boxes:b,amt:a},op));
@@ -81,6 +81,8 @@ function calc(){
   if(r.type=='audit'){const w=r.loc=='WH',k={bOk:box[r.loc]||0,bBad:w?bad.WH:0};k.dOk=r.ok-k.bOk;k.dBad=w?r.bad-k.bBad:0;aud[r.id]=k;inc(box,r.loc,k.dOk);if(w)inc(bad,'WH',k.dBad)}
   if(r.cv&&SR.has(r.cv))cov.add(rt(r));if(r.type=='settle')r.ids.forEach(i=>cov.add(i))}
  X={un:sum(live,r=>r.w||0),live,cash,box,bad,cov,aud,neg,rt,root,E:Object.fromEntries(db.E.map(e=>[e.id,e]))};
+ // توزيع علف متخيّل، في التصميم بس
+ const T0=today();X.ftrips=db.nw?[]:[['ft1',0,'d1','c1','r4',350],['ft2',-1,'d3','c5','r5',600]].map(([id,k,d,cl,r,amt])=>({id,date:plus(T0,k),d,cl,r,amt})).filter(t=>X.E[t.cl]&&!live.some(x=>x.ft==t.id));
 }
 const bal=id=>X.cash[id]||0,bx=id=>X.box[id]||0;
 const of=k=>db.E.filter(e=>e.kind==k),farms=c=>db.E.filter(e=>e.kind=='farm'&&e.c==c);

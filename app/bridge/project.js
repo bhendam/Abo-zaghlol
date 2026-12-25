@@ -1,7 +1,7 @@
 // من سجل الحسابات لشكل البيانات اللي شاشات السمك بتقراه (db و X). قراءة بس: كل رصيد من state، ومافيش حساب جديد هنا.
 import { rootOf } from '../../src/ref.js';
 import { diffOf } from '../../src/rules.js';
-import { tripsOf } from '../../src/feed-rules.js';
+import { feedTrips } from '../../src/feed.js';
 import { moneyEffects, boxEffects, sameFigures } from '../../src/derive.js';
 import { tripSuggestions, iceMissing } from '../../src/trips.js';
 import { expenseDays } from '../../src/alerts.js';
@@ -58,6 +58,7 @@ const REC = {
   ice_dismiss: r => ({ type: 'no', what: 'ice', f: r.farmId }),
   trip: r => ({ type: 'trip', d: r.driverId, ...(r.farmId ? { f: r.farmId } : {}), r: r.routeId, sf: L(r.supplierFare), ff: r.farmId ? L(r.farmFare) : 0 }),
   feed_trip: r => ({ type: 'trip', wf: 1, d: r.driverId, r: r.routeId, sf: L(r.fare), ff: 0 }), // رحلة سائق للعلف: من غير مزرعة، وبره صافي السمك
+  feed_sale_trip: (r, idx) => ({ type: 'trip', wf: 1, ft: 1, d: r.driverId, cl: idx.recs.get(r.saleId)?.clientId, r: r.routeId, sf: L(r.freight), ff: 0 }), // رحلة توزيعة اتأكدت
   trip_dismiss: r => ({ type: 'no', what: 'trip', d: r.driverId, f: r.farmId }),
   expense: r => ({ type: 'exp', f: r.farmId, cat: r.category, amt: L(r.amount) }),
   company_expense: r => ({ type: 'cx', cat: r.category, amt: L(r.amount) }),
@@ -85,7 +86,7 @@ export function project(state, ledger, { today }) {
   const one = r => {
     if (INSIDE.has(r.type) || fixes.has(rootOf(r))) return null;
     const v = REC[r.type] ? REC[r.type](r, idx) : moneyEffects(r).length ? other(r, [FEED[r.type] || 'حركة', r.type === 'feed_sale' && idx.entities.get(r.clientId)?.name].filter(Boolean).join(' · ')) : null;
-    if (v && r.type === 'feed_sale' && tripsOf(r).length) v.tr = tripsOf(r).map(t => t.driverId); // رحلة لكل سائق فيها: «آخر رحلة» في الرئيسية بتعدّها
+    if (v && r.type === 'feed_sale') v.tr = [r.driverId]; // توزيعة قديمة أجرتها محسوبة من غير تأكيد: «آخر رحلة» في الرئيسية بتعدّها
     if (!v) return null;
     const o = { ...base(r), ...v };
     if (r.replaces) { o.rep = r.replaces; if (r.type === 'ice' && r.confirmed && !idx.recs.get(r.replaces)?.confirmed) o.cf = 1; }
@@ -153,6 +154,15 @@ export function project(state, ledger, { today }) {
   for (const o of live) { const id = fishCost.has(o.type) && idx.covered.get(X.rt(o)); if (id && X.items.has(id)) X.items.get(id).push(o); }
   X.ofItem = r => { const id = idx.covered.get(X.rt(r)); return id && st.get(id); };
   X.trips = tripSuggestions(state).map(t => ({ date: t.date, f: t.farmId, d: t.driverId }));
+  /* رحلات التوزيعات اللي محتاجة المستخدم. id بالسائق والأجرة مش برقم المكان، فالضغطة على سطر قديم ماتأكدش غيره
+     amt اللي هيتغيّر في رصيد السائق. chg اتأكدت والتوزيعة اتغيّرت بعدها، وoff مابقتش في التوزيعة */
+  const same = new Map(), nth = k => { const n = same.get(k) || 0; same.set(k, n + 1); return `${k}~${n}`; };
+  X.ftrips = feedTrips(state).flatMap(t => {
+    const o = { date: t.date, d: t.driverId, cl: t.clientId, r: t.routeId };
+    if (t.status === 'pending') return [{ ...o, id: nth([t.saleId, t.driverId, t.freight].join('~')), amt: L(t.freight), sale: t.saleId, fr: t.freight }];
+    if (t.status === 'changed') return [{ ...o, id: t.id, chg: 1, amt: L(t.freight - t.was.freight), was: { amt: L(t.was.freight), date: t.was.date }, now: L(t.freight) }];
+    return t.status === 'removed' ? [{ ...o, id: t.id, off: 1, amt: -L(t.freight), was: { amt: L(t.freight), date: t.date } }] : [];
+  });
   const driver = new Map(live.filter(r => r.type === 'sale' && r.d).map(r => [r.date + r.f, r.d]));
   X.ice = [...live.filter(r => r.wt).map(r => ({ date: r.date, f: r.f, d: r.d })), ...iceMissing(state).map(d => ({ date: d.date, f: d.farmId, d: driver.get(d.date + d.farmId) }))];
   X.days = new Map(expenseDays(state).map(d => [d.farmId + '|' + d.date, { status: d.status, at: d.confirmedAt ? Date.parse(d.confirmedAt) : 0, n: d.items.length }]));

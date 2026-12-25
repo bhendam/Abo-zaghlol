@@ -1,7 +1,8 @@
 // أرصدة العلف كلها: موردين وعملاء وبنود وتشغيلات ومخزن وطلبات وصافي. دوال نقية زي derive.js.
 import { rootOf, isFeed, isStart, startFirst } from './ref.js';
 import { shareOf } from './money.js';
-import { OFFICE, amountOf, clientDelta, clientOf, inAccount, isRest, sizeOf, returnAmount, returnPrice, freightOf, tripsOf } from './feed-rules.js';
+import { knowList } from './ignore.js';
+import { OFFICE, amountOf, clientDelta, clientOf, inAccount, isRest, sizeOf, returnAmount, returnPrice, freightOf, tripsOf, matchTrips, isTripMark } from './feed-rules.js';
 
 const within = ({ from = '', to = '9999' } = {}) => r => r.date >= from && r.date <= to;
 const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
@@ -221,14 +222,26 @@ export function feedAtSettlement(state, { settlementId, farmId, date }) {
   return { previous, fresh, total, deducted, left: total - deducted };
 }
 
+/* رحلات التوزيعات وحالة كل واحدة (matchTrips). id تأكيدها أو «مافيش رحلة» · was اللي اتأكد عليه لو اتغيّر بعده
+   رحلة مؤكدة توزيعتها اتلغت بتفضل باينة هنا وفي حساب السواق لحد ما fixFeedTrip يشيلها */
+export function feedTrips(state, { driverId, clientId, saleId, status, ...period } = {}) {
+  const sales = new Map(), of = root => { if (!sales.has(root)) sales.set(root, { marks: [] }); return sales.get(root); }, out = [];
+  for (const r of state.live) if (r.type === 'feed_sale') of(rootOf(r)).sale = r; else if (isTripMark(r)) of(r.saleId).marks.push(r);
+  for (const [root, { sale, marks }] of sales) for (const { mark, status, ...t } of matchTrips(sale, marks))
+    out.push({ status, id: mark?.id, saleId: root, date: sale?.date ?? mark.date, clientId: (sale || state.idx.recs.get(root)).clientId, ...t, ...(status === 'changed' && { was: { freight: mark.freight, date: mark.date } }) });
+  return out.filter(t => (!driverId || t.driverId === driverId) && (!clientId || t.clientId === clientId) && (!saleId || t.saleId === saleId) && (!status || t.status === status) && within(period)(t));
+}
+
 /* know للعلم · confirm محتاج من المستخدم فعل. مافيش فيهم حاجة بتمنع حفظ */
 export function feedAlerts(state) {
   const know = [], confirm = [], limit = state.settings.feedOverPct, { sources, lines } = state.feed;
   for (const s of sources.values()) if (s.over && s.over * 100 > limit * s.made) know.push({ kind: 'feed_over', id: s.id, over: s.over, overPct: s.overPct });
   for (const l of lines.values()) if (l.left < 0) know.push({ kind: 'feed_line_over', id: l.id, over: -l.left, unit: l.unit });
-  const hauled = new Set([...lines.values()].filter(l => l.supplierId === OFFICE).map(l => l.date));
-  for (const r of state.live) if (r.type === 'feed_trip' && !hauled.has(r.date)) know.push({ kind: 'feed_trip_line', id: r.id, date: r.date, driverId: r.driverId, amount: r.fare });
+  for (const { status, ...t } of feedTrips(state)) {
+    if (status === 'pending') confirm.push({ kind: 'feed_trip', ...t });
+    if (status === 'changed' || status === 'removed') confirm.push({ kind: 'feed_trip_changed', removed: status === 'removed', ...t });
+  }
   for (const l of lines.values()) if (l.unpriced) confirm.push({ kind: 'feed_unpriced', id: l.id, date: l.date, supplierId: l.supplierId, name: l.name, kg: l.kg, unit: l.unit, qty: l.qty });
   const list = items => ({ count: items.length, items });
-  return { know: list(know), confirm: list(confirm) };
+  return { know: knowList(state, know), confirm: list(confirm) };
 }

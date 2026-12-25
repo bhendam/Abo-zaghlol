@@ -359,3 +359,17 @@ test('أنواع الرحلات قايمة واحدة: رحلة سائق بنو�
   k.push({ ...strip(R()), rep: R().id, r: fish.id, sf: 700 }); assert.deepEqual([types(), k.cash('d1')], [['trip'], 700]);
   k.push({ type: 'void', void: R().id }); assert.deepEqual([types(), k.cash('d1')], [[], 0]);
 });
+
+test('رحلة توزيعة علف متأكدة: بيانها يتعدّل من هنا، وأجرتها من التوزيعة، وإلغاؤها بيرجّعها مستنية', () => {
+  const k = kit(), { state } = k, dr = 'd1';
+  k.engine([{ op: 'setEntity', input: { entityId: 'ft', kind: 'feed_type', name: 'نامي' } }, { op: 'setEntity', input: { entityId: 'fs', kind: 'feed_supplier', name: 'مصنع' } }]);
+  k.engine([{ op: 'feedLine', input: { supplierId: 'fs', feedTypeId: 'ft', kg: 5000000, price: 1000000, salePrice: 1200000 } }]);
+  const src = [...k.state.feed.sources.keys()][0], farm = [...k.state.idx.entities.values()].find(e => e.kind === 'farm');
+  k.engine([{ op: 'feedSale', input: { clientId: farm.clientId, source: src, kg: 1000000, trips: [{ driverId: dr, freight: 50000 }, { driverId: dr, freight: 50000 }] } }]);
+  const q = k.p.X.ftrips; assert.deepEqual([q.length, new Set(q.map(t => t.id)).size, q[0].amt, k.cash(dr)], [2, 2, 500, 0]);
+  k.engine([{ op: 'confirmFeedTrip', input: { saleId: q[0].sale, driverId: dr, freight: q[0].fr } }]);
+  const R = () => k.last('trip'); assert.deepEqual([k.cash(dr), k.p.X.ftrips.length, R().ft, R().cl, R().f], [500, 1, 1, farm.clientId, undefined]);
+  assert.throws(() => k.push({ ...strip(R()), rep: R().id, sf: 700 }), x => /عدّل التوزيعة/.test(x.message));
+  k.push({ ...strip(R()), rep: R().id, note: 'بعد الضهر' }); assert.deepEqual([R().note, k.cash(dr)], ['بعد الضهر', 500]);
+  k.push({ type: 'void', void: R().id }); assert.deepEqual([k.cash(dr), k.p.X.ftrips.length], [0, 2]);
+});

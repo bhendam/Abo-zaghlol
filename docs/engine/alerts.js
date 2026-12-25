@@ -5,6 +5,7 @@ import { tripSuggestions, tripWarnings, iceMissing } from './trips.js';
 import { listOf, boxEffects } from './derive.js';
 import { daysBetween } from './dates.js';
 import { buyerAges } from './buyers.js';
+import { knowList } from './ignore.js';
 
 /* المصنع ليه فلوس التلج من ساعة التسجيل، والمزرعة لسه ماتحمّلتش بيه.
    amount: اللي هينزل على المزرعة لو كله اتأكد، عشان رصيدها مايتقريش أكبر من الحقيقة قبل الدفع */
@@ -78,5 +79,5 @@ export function alerts(state, { today, backup, damaged }) {
 
   const list = items => ({ count: items.length, items });
   const unpriced = drafts(state).map(r => ({ kind: 'draft', id: r.id, date: r.date, farmId: r.farmId, merchantId: r.merchantId, boxes: r.boxes }));
-  return { know: list(know), confirm: list(confirm), drafts: list(unpriced) };
+  return { know: knowList(state, know), confirm: list(confirm), drafts: list(unpriced) };
 }

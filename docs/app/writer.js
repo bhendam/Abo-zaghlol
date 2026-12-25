@@ -103,6 +103,11 @@ function edit(r, old, source, state) {
     }
     return [cancel(id), settle({ ...r, xd: r.xd || 0 })];
   }
+  // رحلة توزيعة: أجرتها ويومها وسائقها من التوزيعة نفسها، وهنا البيان بس
+  if (old.ft) {
+    if (r.type !== 'trip' || r.f || r.d !== old.d || r.date !== old.date || c(r.sf) !== c(old.sf) || (r.r || '') !== (old.r || '')) fail('FIELD', 'رحلة توزيعة علف. عدّل التوزيعة من العلف، ثم أكّد الرحلة هنا');
+    return same(r.note || null, old.note || null) ? [] : [step('edit', { id, note: r.note || null })];
+  }
   // تعديل مبلغ سلفة قديمة بيفضل سلفة
   const now = encode(old.type === 'adv' && r.type === 'payD' && old.d === r.d ? { ...r, type: 'adv' } : r), was = encode(old);
   if (state.idx.recs.get(id)?.type !== now.type) return [cancel(id), ...create({ ...r, rep: undefined })];
