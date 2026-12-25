@@ -211,6 +211,13 @@ test('دفعة اتعدّلت بعد «اتحاسبنا»: نفس الفرق ب�
   }
 });
 
+test('«لسه في حسابه» وبعدها الدفعة اتعدّلت وبعدها «اتحاسبنا»: الاختيار الأخير بيقفل من غير سؤال تاني', () => {
+  const k = kit(), S = () => k.last('settle');
+  k.push({ type: 'sale', f: 'f1', m: 'm1', boxes: 70, amt: 96000 }); k.push({ type: 'settle', f: 'f1', ids: [], comm: 4000, base: 96000, net: 92000 }); k.push({ type: 'payF', f: 'f1', amt: 92000 });
+  k.push({ ...strip(S()), rep: S().id, comm: 3000, cl: 'keep' }); k.edit('payF', { amt: 50000 }); assert.equal(S().pnd, undefined);
+  k.push({ ...strip(S()), rep: S().id, ch: { id: S().cf[0].id, cl: 'out' } }); assert.deepEqual([S().pnd, S().cf.map(x => x.cl), k.cash('f1')], [undefined, ['out'], 42000]);
+});
+
 test('دفعة اتعدّلت وبيعة كمان: السؤال على الجديد الأول، والتصفية تفضل مستنية لحد إجابة القديم', () => {
   const k = kit(), S = () => k.last('settle'), save = x => k.push({ ...strip(S()), rep: S().id, ...x });
   k.push({ type: 'sale', f: 'f1', m: 'm1', boxes: 70, amt: 96000 }); k.push({ type: 'settle', f: 'f1', ids: [], comm: 4000, base: 96000, net: 92000 }); k.push({ type: 'payF', f: 'f1', amt: 92000 });

@@ -2,3 +2,5 @@
 /* إضافات التركيب */
 .bkf+.mu{margin-top:8px}
 .fsw{display:flex;gap:4px;padding:4px 12px 8px;background:var(--cd);border-bottom:1px solid var(--ln);position:sticky;top:0;z-index:3}.fsw button{flex:1;min-height:44px;border-radius:10px;text-align:center!important;color:var(--mu);font-weight:500}.fsw .on{background:var(--p)!important;color:var(--po)!important;font-weight:700}
+.upl{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:6px 14px;border:1.5px solid var(--p);border-radius:14px;font-size:16px;font-weight:600}
+.upl span{flex:1}.upl small{display:block;font-size:13px;font-weight:400}.upl button{min-height:48px;padding:0 20px;border-radius:12px;background:var(--p);color:var(--po);font-weight:600}

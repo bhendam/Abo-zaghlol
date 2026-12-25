@@ -11,7 +11,7 @@ import { formal } from './words.js';
 import * as figures from './figures.js';
 import { shareFile, download, pickFile } from './files.js';
 
-const VERSION = '0.1.5', NAME = 'الشادر';
+const VERSION = '0.1.6', NAME = 'الشادر';
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
 const sample = q.has('sample'), DB = sample ? 'daftar2-sample' : 'daftar2', KEY = (sample ? 'shader-sample-' : 'shader-');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -222,7 +222,7 @@ async function worker() {
   if (!('serviceWorker' in navigator)) return;
   const had = !!navigator.serviceWorker.controller;
   let going = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !going) { going = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if ((had || update) && !going) { going = true; location.reload(); } });
   navigator.serviceWorker.addEventListener('message', e => { if (e.data && 'offline' in e.data) offline = e.data.offline; });
   try {
     const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
