@@ -159,34 +159,38 @@ test('دفتر من نسخة قديمة وقف على مصاريف بالسال�
 // صافي ٩٢٠٠٠ اندفع، البيعة نزلت والصافي بقى ٨٢٨٠٠، واتحاسبنا على ٩٢٠٠
 const settledOut = () => { const b = start({ paid: 92000 }); ok(b, 'edit', { id: b.x.id, amount: EGP(86400) }); answer(b); b.out = -st(b).confirms[0].closed / 100; return b; };
 
-test('الدفعة اتعدّلت بعد «اتحاسبنا»: التصفية ترجع للتأكيد بالرقم الجديد', () => {
-  const b = settledOut();
-  assert.deepEqual([b.out, farm(b), net(b)], [9200, 0, 82800]);
-  b.do('edit', { id: b.p.id, amount: EGP(50000) });
-  assert.deepEqual(st(b).pending, { oldNet: EGP(82800), newNet: EGP(82800), diff: 0, outside: { was: -EGP(9200), now: 0 } });
-  assert.throws(() => b.do('reconfirm', { id: b.id }), e => e.code === 'CONFIRM' && e.close === 0 && e.before === EGP(42000) && e.after === EGP(32800));
-  answer(b);
-  assert.deepEqual([farm(b), st(b).pending], [32800, null]);
-  b.do('cancel', { id: b.id }); // مابقاش فيه حاجة اتحاسبت بره
-  assert.equal(farm(b), 86400 - 50000);
-});
-
-test('الدفعة نزلت شوية: السؤال على اللي اندفع زيادة فعلاً بس', () => {
-  for (const [how, left] of [['acceptClose', 0], ['keepOpen', -2200]]) {
-    const b = settledOut(); b.do('edit', { id: b.p.id, amount: EGP(85000) });
-    assert.deepEqual(st(b).pending.outside, { was: -EGP(9200), now: -EGP(2200) });
+test('الدفعة اتعدّلت أو اتلغت بعد «اتحاسبنا»: بيسأل على نفس الفرق، «برضه متحاسبين» أو «لسه في حسابه»', () => {
+  for (const paid of [50000, 85000, 0]) for (const how of ['acceptClose', 'keepOpen']) {
+    const b = settledOut(), n = -EGP(9200);
+    assert.deepEqual([b.out, farm(b), net(b)], [9200, 0, 82800]);
+    if (paid) b.do('edit', { id: b.p.id, amount: EGP(paid) }); else b.do('cancel', { id: b.p.id });
+    const before = farm(b);
+    assert.deepEqual(st(b).pending, { oldNet: EGP(82800), newNet: EGP(82800), diff: 0, outside: { was: n, now: n } });
+    assert.throws(() => b.do('settle', settle()), e => e.code === 'RECONFIRM' || e.code === 'SETTLE');
+    for (const o of [undefined, { acceptClose: 0 }, { keepOpen: 5 }]) assert.throws(() => b.do('reconfirm', { id: b.id }, o), e => e.code === 'CONFIRM' && e.close === n && e.outside.was === n && e.before === EGP(before) && e.after === EGP(before));
     answer(b, how);
-    assert.deepEqual([b.saw.close, farm(b), st(b).pending], [-EGP(2200), left, null]);
-    // تغيير الاختيار بعدها لسه شغّال
-    const c = st(b).confirms.at(-1);
-    b.do('changeClose', { id: c.id, keep: how === 'acceptClose' }, { acceptBalance: how === 'acceptClose' ? -EGP(2200) : 0 });
-    assert.equal(st(b).pending, null);
+    // متحاسبين: الرصيد مايتحرّكش · لسه في حسابه: الصافي ناقص المدفوع بالظبط
+    assert.deepEqual([farm(b), st(b).pending], [how === 'acceptClose' ? before : 82800 - paid, null]);
+    if (how === 'keepOpen') { b.do('cancel', { id: b.id }); assert.equal(farm(b), 86400 - paid); } // مابقاش فيه حاجة اتحاسبت بره
+    else assert.throws(() => b.do('cancel', { id: b.id }), code('SETTLE'));
   }
 });
 
-test('الدفعة اتلغت: محتاج تأكيد. ولو اتكتبت من جديد بنفس المبلغ مافيش سؤال', () => {
+test('مثال الشاشات: ١٠٠ اتحاسبنا عليها، والدفعة اتصلّحت بعدها: الـ١٠٠ ماترجعش لوحدها', () => {
+  const b = start({ total: 1000, commission: 0, paid: 1000 });
+  ok(b, 'edit', { id: b.x.id, amount: EGP(1100) }); answer(b);
+  b.do('edit', { id: b.p.id, amount: EGP(900) }); answer(b);
+  assert.deepEqual([b.saw.close / 100, farm(b)], [100, 100]);
+  // تصليح تاني للدفعة بيسأل تاني، والإجابة التانية ترجّعها
+  b.do('edit', { id: b.s.live.find(r => r.type === 'farm_payment').id, amount: EGP(800) });
+  answer(b, 'keepOpen');
+  assert.deepEqual([farm(b), st(b).pending], [300, null]);
+  b.do('edit', { id: b.s.live.find(r => r.type === 'farm_payment').id, amount: EGP(700) });
+  assert.equal(st(b).pending, null); // مافيش حاجة بره يتسأل عليها
+});
+
+test('الدفعة اتلغت واتكتبت من جديد بنفس المبلغ: مافيش سؤال', () => {
   const b = settledOut(); b.do('cancel', { id: b.p.id });
-  assert.equal(st(b).pending.outside.now, 0);
   b.do('payFarm', { farmId: 'f1', amount: EGP(92000), date: '2026-12-13' });
   assert.deepEqual([st(b).pending, farm(b)], [null, 0]);
 });
@@ -209,22 +213,47 @@ test('تحصيل اتكتب بعد «اتحاسبنا» واتعدّل: ماكا
   assert.deepEqual([st(b).pending, farm(b)], [null, 6000]);
 });
 
+test('الدفعة كانت اتصلّحت قبل «اتحاسبنا»: تحصيل بعدها مابيسألش', () => {
+  const b = start({ paid: 90000 }); b.do('edit', { id: b.p.id, amount: EGP(92000) });
+  ok(b, 'edit', { id: b.x.id, amount: EGP(86400) }); answer(b);
+  b.do('collectFarm', { farmId: 'f1', amount: EGP(5000), date: '2026-12-14' });
+  assert.deepEqual([st(b).pending, farm(b)], [null, 5000]);
+});
+
+test('الدفعة زادت، فـ«اتحاسبنا» لسه معقولة: تصليح البيعة بعدها مابيفتحش السؤال القديم', () => {
+  const b = settledOut(); b.do('edit', { id: b.p.id, amount: EGP(92500) });
+  assert.equal(st(b).pending, null);
+  ok(b, 'edit', { id: b.s.live.find(r => r.type === 'sale').id, amount: EGP(91600) });
+  assert.equal(st(b).pending.outside, undefined);
+});
+
 test('«اتحاسبنا» وبعدها «لسه في حسابه»: اللي لسه في حسابه مابيتسألش عليه تاني لما الدفعة تتعدّل', () => {
   const b = settledOut(); ok(b, 'edit', { id: b.s.live.find(r => r.type === 'sale').id, amount: EGP(76800) }); answer(b, 'keepOpen');
   b.do('edit', { id: b.p.id, amount: EGP(85000) });
   assert.deepEqual([st(b).pending, farm(b)], [null, -2200]);
 });
 
-test('الدفعة اتعدّلت والبيعة كمان قبل التأكيد: سؤال واحد بالرقم الصح', () => {
-  const b = settledOut(); b.do('edit', { id: b.p.id, amount: EGP(85000) });
-  ok(b, 'edit', { id: b.s.live.find(r => r.type === 'sale').id, amount: EGP(76800) }); // الصافي ٧٣٦٠٠
-  answer(b);
-  assert.deepEqual([b.saw.close, farm(b)], [-EGP(85000 - 73600), 0]);
+test('الدفعة اتعدّلت والبيعة كمان قبل التأكيد: السؤال على الجديد بس، والقديم مابيتحرّكش لوحده', () => {
+  const n = -EGP(9200), both = paid => { const b = settledOut(); b.do('edit', { id: b.p.id, amount: EGP(paid) }); ok(b, 'edit', { id: b.s.live.find(r => r.type === 'sale').id, amount: EGP(76800) }); return b; }; // الصافي ٧٣٦٠٠
+  // اندفع ٨٥٠٠٠، يعني زيادة ١١٤٠٠: القديم ٩٢٠٠ والجديد ٢٢٠٠، فالقديم بقى معقول ومافيش سؤال تاني
+  for (const [how, left] of [['acceptClose', 0], ['keepOpen', -2200]]) {
+    const b = both(85000);
+    assert.throws(() => b.do('reconfirm', { id: b.id }), e => e.close === -EGP(2200) && !e.outside);
+    answer(b, how);
+    assert.deepEqual([st(b).pending, farm(b)], [null, left]);
+  }
+  // اندفع ٥٠٠٠٠، أقل من الصافي: الجديد مافيهوش حاجة اندفعت، والقديم لسه محتاج إجابة
+  const b = both(50000);
+  assert.deepEqual([st(b).pending.diff, st(b).pending.outside], [n, { was: n, now: n }]);
+  b.do('reconfirm', { id: b.id });
+  assert.deepEqual([farm(b), st(b).pending.diff, st(b).pending.outside], [32800, 0, { was: n, now: n }]);
+  answer(b, 'keepOpen');
+  assert.deepEqual([b.saw.close, farm(b), st(b).pending], [n, 23600, null]);
 });
 
 test('دفعة لمزرعة اتنقلت لمزرعة تانية بعد «اتحاسبنا»', () => {
   const b = settledOut(); b.do('edit', { id: b.p.id, farmId: 'f2' });
-  answer(b);
+  answer(b, 'keepOpen');
   assert.deepEqual([farm(b), b.cash('f2') / 100], [82800, -92000]);
 });
 
@@ -232,29 +261,28 @@ test('تصفية أحدث بعدها: رقم الأحدث بيمشي مع الر
   const b = settledOut();
   b.do('sale', sale({ date: '2026-12-20', amount: EGP(48000) }), { openCycle: true });
   const s2 = b.do('settle', settle({ date: '2026-12-21' }));
-  b.do('edit', { id: b.p.id, amount: EGP(50000) }); answer(b);
+  b.do('edit', { id: b.p.id, amount: EGP(50000) }); answer(b, 'keepOpen');
   assert.deepEqual([farm(b), statement(b.s, 'f1').find(r => r.id === s2.id).after / 100], [32800 + 46000, 32800 + 46000]);
 });
 
-test('عشوائي: تعديل الدفعة بعد «اتحاسبنا» بيوصل لنفس رصيد دفتر كانت الدفعة فيه صح من الأول', () => {
+test('عشوائي: تعديل الدفعة بعد «اتحاسبنا»: «برضه متحاسبين» مابيحرّكش الرصيد، و«لسه في حسابه» يرجّعه للصافي ناقص المدفوع', () => {
   let seed = 7, seen = 0;
-  const upTo = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n, amt = () => 1000 * (1 + upTo(120));
+  const upTo = n => (seed = (seed * 1103515245 + 12345) % 2147483648, Math.floor(seed / 2147483648 * n)), amt = () => 1000 * (60 + upTo(40));
   for (let i = 0; i < 300; i++) {
-    const [total, wrong, right, sold, second] = [amt(), amt(), amt(), amt(), amt()], two = upTo(2), drop = !upTo(4);
-    const run = (paid, fixTo) => {
-      const b = start({ total, paid });
-      const change = n => { const id = b.s.live.find(r => r.type === 'sale').id; if (n !== b.s.idx.recs.get(id).amount / 100) ok(b, 'edit', { id, amount: EGP(n) }); };
-      change(sold); if (st(b).pending) answer(b);
-      b.said = st(b).confirms.some(c => c.closed);
-      if (fixTo) { if (drop) { b.do('cancel', { id: b.p.id }); b.do('payFarm', { farmId: 'f1', amount: EGP(fixTo), date: '2026-12-12' }); } else b.do('edit', { id: b.p.id, amount: EGP(fixTo) }); if (st(b).pending) { seen++; if (!two) answer(b); } }
-      if (two) { change(second); if (st(b).pending) answer(b); }
-      assert.equal(st(b).pending, null);
-      return b;
-    };
-    const a = run(wrong, right), b = run(right);
-    // اللي ماتقالش فيها «اتحاسبنا» الدفعة فيها بتغيّر الرصيد وبس. والتأكيدين ممكن يتقفلوا في سؤال واحد، فبنقارن لما البيعة تتصلّح مرة
-    if (!two && a.said) assert.equal(farm(a), farm(b), JSON.stringify({ i, total, wrong, right, sold }));
-    assert.equal(farm(a), net(a) - right - st(a).confirms.reduce((t, c) => t + c.closed, 0) / 100);
+    const b = start({ total: amt(), paid: amt() }), change = () => { const r = b.s.live.find(x => x.type === 'sale'), n = amt(); if (EGP(n) !== r.amount) ok(b, 'edit', { id: r.id, amount: EGP(n) }); };
+    const paid = () => -b.s.live.reduce((t, r) => r.type === 'farm_payment' ? t - r.amount : t, 0) / 100, out = () => st(b).confirms.reduce((t, c) => t + c.closed, 0) / 100;
+    for (let k = 0; k < 4; k++) {
+      if (upTo(2)) { change(); if (st(b).pending && !st(b).pending.outside) answer(b); }
+      b.do('edit', { id: b.s.live.find(r => r.type === 'farm_payment').id, amount: EGP(amt()) });
+      if (upTo(2)) change();
+      for (let q = 0; st(b).pending; q++) {
+        assert.ok(q < 2, 'سؤالين بالكتير');
+        const p = st(b).pending, was = farm(b), how = upTo(2) ? 'acceptClose' : 'keepOpen';
+        answer(b, how);
+        if (!p.diff && p.outside) { seen++; assert.equal(farm(b), how === 'acceptClose' ? was : was + p.outside.was / 100); }
+      }
+      assert.equal(farm(b), net(b) - paid() - out(), JSON.stringify({ i, k }));
+    }
   }
   assert.ok(seen > 50, seen);
 });

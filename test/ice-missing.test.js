@@ -34,3 +34,18 @@ test('للعلم بس: التصفية بتقول الأيام ومابتقفش',
   assert.equal(list(b).length, 3, 'بعد التصفية كمان، لأن التلج المنسي لسه بيتكتب عليها');
   assert.deepEqual(settleSuggestion(b.s, { farmId: 'f1' }).iceMissing, []);
 });
+
+test('مزرعة مابتاخدش ثلج: مابتطلعش في القايمة ولا في التصفية، وترجع لما العلامة تتشال في نفس حفظة الثلج', () => {
+  const b = book(); b.do('sale', sale({ date: E })); b.do('sale', sale({ farmId: 'f2' }));
+  b.do('setEntity', { entityId: 'f1', noIce: true });
+  assert.deepEqual(list(b), [['f2', D]]);
+  assert.deepEqual(settleSuggestion(b.s, { farmId: 'f1' }).iceMissing, []);
+  b.do('setEntity', { entityId: 'f1', name: 'اسم جديد' });
+  assert.equal(b.s.idx.entities.get('f1').noIce, true, 'تعديل الاسم مابيشيلش العلامة');
+  for (const off of [false, null]) {
+    b.do('setEntity', { entityId: 'f1', noIce: true });
+    b.do('setEntity', { entityId: 'f1', noIce: off });
+    assert.deepEqual(list(b), [['f1', E], ['f2', D]]);
+  }
+  assert.throws(() => b.do('setEntity', { entityId: 'm1', noIce: true }), e => e.code === 'FIELD');
+});

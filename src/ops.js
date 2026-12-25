@@ -2,7 +2,7 @@
 import { fail } from './errors.js';
 import { rootOf, defaultFarmIn, editTarget, voidTarget, checkNext, inCycleOf, termsOf, diffOf, WH } from './rules.js';
 import { commissionOf, commissionTarget, farmCharge, ROUND_TO } from './money.js';
-import { accountStatement, outsideNow } from './derive.js';
+import { accountStatement, outsideNow, sameFigures } from './derive.js';
 import { isFeed } from './ref.js';
 import { tripSuggestions } from './trips.js';
 import { pendingCosts, expenseDays, unsortedBoxes } from './alerts.js';
@@ -180,7 +180,7 @@ export function setCompany(state, input, ctx) {
 
 export const setSettings = simple('settings');
 
-const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'price', 'farmPrice', 'business', 'fare', 'farmFare', 'isDefault', 'maker', 'num', 'den', 'archived', 'deleted'];
+const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'price', 'farmPrice', 'business', 'fare', 'farmFare', 'isDefault', 'maker', 'noIce', 'num', 'den', 'archived', 'deleted'];
 // ومعاها رصيد البداية لو اتكتب. رصيد العميل الجديد بينزل على مزرعته الافتراضية
 export function setEntity(state, { openingCash, openingRecent, openingBoxes, ...input }, ctx) {
   const recs = entityRecs(state, input, ctx), make = maker(ctx), id = (recs[0].kind === 'client' && recs[1] ? recs[1] : recs[0]).entityId;
@@ -329,18 +329,17 @@ export function reconfirm(state, { id, note }, ctx, { acceptClose, keepOpen } = 
   if (!st.pending) fail('TARGET', 'التصفية دي مش محتاجة تأكيد');
   // دفتر قديم وقف على مصاريف بالسالب: التنازل ينزل لحد الصفر مع التأكيد نفسه
   const make = maker(ctx), up = Math.min(0, st.costsNow), repair = lowerCut(state, id, st.costsNow, make), costTotal = st.costsNow - up;
-  const { was, now, moved } = outsideNow(state.idx, state.live, st, up);
+  const fields = { settlementId: id, farmId: st.farmId, total: st.totalNow, commission: st.commissionNow, costTotal, note }, before = state.cash.get(st.farmId) || 0;
+  const { now, again } = outsideNow(state.idx, state.live, st, up), { outside, ...pending } = st.pending;
   if (acceptClose !== undefined && keepOpen !== undefined) fail('FIELD', 'اختار واحد: اتحاسبنا، أو لسه في حسابه');
-  if ((now || moved) && acceptClose !== now && keepOpen !== now) {
-    const before = state.cash.get(st.farmId) || 0, p = { ...st.pending, newNet: st.pending.newNet + up, diff: st.pending.diff + up };
-    // before وafter: رصيد المزرعة لو «اتحاسبنا». لو «لسه في حسابه» يبقى after + close
-    fail('CONFIRM', now ? 'الفرق ده اتحاسبتوا عليه بره البرنامج، ولا لسه في حسابه؟' : 'الدفعة اتغيّرت بعد «اتحاسبنا»، فالفرق هيرجع لرصيد المزرعة', { close: now, ...p, before, after: before + up + was - now });
+  // دفعة اتعدّلت بعد «اتحاسبنا» والأرقام زي ما هي: اتحاسبنا برضه = مافيش حاجة بتتحرّك · لسه في حسابه = الفرق كله بيرجع
+  if (sameFigures(fields, state.idx.confirms.get(id)?.at(-1) || state.idx.recs.get(id))) {
+    if (acceptClose !== again && keepOpen !== again) fail('CONFIRM', 'الدفعة اتغيّرت بعد ما اتحاسبتوا. الفرق ده متحاسبين عليه برضه، ولا لسه في حسابه؟', { close: again, ...st.pending, before, after: before });
+    return [make('settlement_confirm', { ...fields, closed: keepOpen === undefined ? 0 : -again })];
   }
-  const confirm = fields => make('settlement_confirm', { settlementId: id, farmId: st.farmId, total: st.totalNow, commission: st.commissionNow, costTotal, note, ...fields });
-  // اللي كان متقفل بره بيرجع الأول، وبعده الاختيار الجديد لوحده، فيفضل ينفع يتغيّر
-  const back = moved && was ? [confirm({ closed: -was })] : [];
-  if (!now && back.length) return [...repair, ...back];
-  return [...repair, ...back, confirm(keepOpen !== undefined && now ? { closed: 0, kept: now } : { closed: now })];
+  // before وafter: رصيد المزرعة لو «اتحاسبنا». لو «لسه في حسابه» يبقى after + close
+  if (now && acceptClose !== now && keepOpen !== now) fail('CONFIRM', 'الفرق ده اتحاسبتوا عليه بره البرنامج، ولا لسه في حسابه؟', { close: now, ...pending, newNet: pending.newNet + up, diff: pending.diff + up, before, after: before + up - now });
+  return [...repair, make('settlement_confirm', { ...fields, ...(now && keepOpen === now ? { closed: 0, kept: now } : { closed: now }) })];
 }
 // تغيير الاختيار بعدين. id رقم التأكيد. الرصيد بيتحرّك بالفرق، فالمستخدم يشوفه قبل وبعد ويوافق
 export function changeClose(state, { id, keep, note }, ctx, { acceptBalance } = {}) {
