@@ -24,7 +24,7 @@ const ENC = {
   adv: r => ['advance', 'driver_advance', { driverId: r.d, amount: c(r.amt) }],
   payI: r => ['payFactory', 'factory_payment', { factoryId: r.i, amount: c(r.amt) }],
   ice: r => ['ice', 'ice', { factoryId: r.i, farmId: r.f, driverId: r.d, qty: r.q, supplierPrice: c(r.sp) || undefined, farmPrice: c(r.fp) }],
-  trip: r => ['trip', 'trip', { driverId: r.d, farmId: r.f || undefined, routeId: r.r && r.r !== NO_ROUTE ? r.r : undefined, supplierFare: c(r.sf), farmFare: r.f ? c(r.ff) : undefined }],
+  trip: r => r.wf ? r.f ? fail('FIELD', 'رحلة العلف لا ترتبط بمزرعة. اختر نوع رحلة سمك، أو احذف المزرعة') : ['feedTrip', 'feed_trip', { driverId: r.d, routeId: r.r || undefined, fare: c(r.sf) }] : ['trip', 'trip', { driverId: r.d, farmId: r.f || undefined, routeId: r.r && r.r !== NO_ROUTE ? r.r : undefined, supplierFare: c(r.sf), farmFare: r.f ? c(r.ff) : undefined }],
   exp: r => ['expense', 'expense', { farmId: r.f, category: r.cat, amount: c(r.amt) }],
   cx: r => ['companyExpense', 'company_expense', { category: r.cat, amount: c(r.amt) }],
   bfix: r => ['fixBoxes', 'box_fix', { to: r.to === 'ok' ? 'intact' : 'damaged', count: r.n }],
@@ -112,8 +112,9 @@ function edit(r, old, source, state) {
 }
 
 function records(db, base, source, state) {
-  const byId = new Map(base.L.map(r => [r.id, r])), out = [];
-  for (const r of db.L.slice(base.L.length)) {
+  const byId = new Map(base.L.map(r => [r.id, r])), feedRoutes = new Set(db.E.filter(e => e.kind === 'route' && e.fk === 'feed').map(e => e.id)), out = [];
+  for (const x of db.L.slice(base.L.length)) {
+    const r = x.type === 'trip' ? { ...x, wf: feedRoutes.has(x.r) ? 1 : undefined } : x; // نوع الرحلة هو اللي يقول سمك ولا علف
     const target = r.void || r.rep, old = target && byId.get(target);
     if (target && !old) fail('TARGET', 'الحركة عُدّلت أو أُلغيت من قبل');
     if (r.void) out.push(...(old.type === 'open' ? source.get(old.id).map(x => cancel(x.id)) : [cancel(r.void)]));
@@ -132,7 +133,7 @@ const fields = e => ({
   kind: ENGINE_KIND[e.kind], name: e.name, archived: e.off ? true : undefined,
   ...(e.kind === 'farm' ? { clientId: e.c, isDefault: e.def ? true : undefined, noIce: e.ni ? true : undefined } : {}),
   ...(e.kind === 'ice' ? { price: c(e.sp), farmPrice: c(e.fp) } : {}),
-  ...(e.kind === 'route' ? { business: e.fk || 'fish', fare: c(e.sf), farmFare: c(e.ff), isDefault: e.def ? true : undefined } : {}),
+  ...(e.kind === 'route' ? { business: e.fk || 'fish', fare: c(e.sf), farmFare: e.fk === 'feed' ? undefined : c(e.ff), isDefault: e.def ? true : undefined } : {}),
 });
 function entities(db, base, newId) {
   const was = new Map(base.E.map(e => [e.id, e])), out = [], late = [], done = new Set();

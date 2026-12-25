@@ -13,7 +13,7 @@ export const NO_ROUTE = '#R'; // رحلة السروح قبل ما صاحب ال
 export const NOTE_CUT = ' — '; // سبب الخصم، وبعده البيان لو اتكتب
 const L = v => (v || 0) / 100;
 const loc = x => LOC[x] || x;
-const FEED = { feed_sale: 'نقل علف', feed_trip: 'رحلة مكونات علف', feed_deduct: 'خصم علف من التصفية' };
+const FEED = { feed_sale: 'نقل علف', feed_deduct: 'خصم علف من التصفية' };
 
 /* اختيارات الفرق على تصفية مدفوعة، بالترتيب.
    دفعة اتعدّلت بعد «اتحاسبنا» والرد «لسه في حسابه»: السجل فيه تأكيد بعكس المقفول بالظبط. للشاشة ده نفس المبلغ واختياره اتغيّر، مش فرق جديد عكسه.
@@ -39,7 +39,7 @@ function trailing(list, v) {
 export const screenEntity = e => ({
   id: e.entityId, kind: KIND[e.kind], name: e.name, ...(e.archived ? { off: 1 } : {}),
   ...(e.kind === 'farm' ? { c: e.clientId, ...(e.noIce ? { ni: 1 } : {}) } : {}),
-  ...(e.kind === 'farm' || e.kind === 'route' ? { def: e.isDefault ? 1 : 0 } : {}),
+  ...(e.kind === 'farm' || e.kind === 'route' ? { def: e.isDefault && e.business !== 'feed' ? 1 : 0 } : {}), // الافتراضي هنا للسروح. افتراضي العلف في شاشته
   ...(e.kind === 'factory' ? { sp: L(e.price), fp: L(e.farmPrice ?? e.price) } : {}),
   ...(e.kind === 'route' ? { sf: L(e.fare), ff: L(e.farmFare ?? e.fare), fk: e.business } : {}),
 });
@@ -56,6 +56,7 @@ const REC = {
   ice: r => ({ type: 'ice', i: r.factoryId, f: r.farmId, d: r.driverId, q: r.qty, sp: L(r.supplierPrice), fp: L(r.farmPrice), ...(r.confirmed ? { ic2: 1 } : { wt: 1 }) }),
   ice_dismiss: r => ({ type: 'no', what: 'ice', f: r.farmId }),
   trip: r => ({ type: 'trip', d: r.driverId, ...(r.farmId ? { f: r.farmId } : {}), r: r.routeId, sf: L(r.supplierFare), ff: r.farmId ? L(r.farmFare) : 0 }),
+  feed_trip: r => ({ type: 'trip', wf: 1, d: r.driverId, r: r.routeId, sf: L(r.fare), ff: 0 }), // رحلة سائق للعلف: من غير مزرعة، وبره صافي السمك
   trip_dismiss: r => ({ type: 'no', what: 'trip', d: r.driverId, f: r.farmId }),
   expense: r => ({ type: 'exp', f: r.farmId, cat: r.category, amt: L(r.amount) }),
   company_expense: r => ({ type: 'cx', cat: r.category, amt: L(r.amount) }),
@@ -82,7 +83,7 @@ export function project(state, ledger, { today }) {
   const base = r => ({ id: r.id, op: opOf(r), date: r.date, at: Date.parse(r.createdAt), ...(r.note ? { note: r.note } : {}) });
   const one = r => {
     if (INSIDE.has(r.type) || fixes.has(rootOf(r))) return null;
-    const v = REC[r.type] ? REC[r.type](r, idx) : moneyEffects(r).length ? other(r, FEED[r.type] || 'حركة') : null;
+    const v = REC[r.type] ? REC[r.type](r, idx) : moneyEffects(r).length ? other(r, [FEED[r.type] || 'حركة', r.type === 'feed_sale' && idx.entities.get(r.clientId)?.name].filter(Boolean).join(' · ')) : null;
     if (!v) return null;
     const o = { ...base(r), ...v };
     if (r.replaces) { o.rep = r.replaces; if (r.type === 'ice' && r.confirmed && !idx.recs.get(r.replaces)?.confirmed) o.cf = 1; }
@@ -131,7 +132,7 @@ export function project(state, ledger, { today }) {
     num: s.num, den: s.den, quick: [...s.boxCounts], iceq: [...s.iceCounts], cats: [...s.farmItems], ccats: [...s.companyItems], why: [...s.discountReasons],
     plus: s.plus.length ? [...s.plus] : [...PLUS], co: { ...state.company }, wk: { driver: s.driverDay, ice: s.iceDay }, late: s.lateDays, bk: { warn: s.backupWarn, auto: s.backupAuto },
   });
-  db.E = db.E.filter(e => e.kind !== 'feed' && e.fk !== 'feed'); // ناس العلف ورحلاته ليهم قوايمهم في شاشات العلف
+  db.E = db.E.filter(e => e.kind !== 'feed'); // ناس العلف ليهم قوايمهم في شاشات العلف. أنواع الرحلات قايمة واحدة، وfk بيقول سمك ولا علف
   if (!db.E.some(e => e.kind === 'route' && e.def && e.fk === 'fish')) db.E.push({ id: NO_ROUTE, kind: 'route', name: 'سروح', def: 1, sf: 0, ff: 0, fk: 'fish' });
 
   const box = {}, bad = { WH: 0 }, X = { live, box, bad, un: state.unsorted, cash: {}, neg: {}, aud: {} };

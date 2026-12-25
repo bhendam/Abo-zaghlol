@@ -345,3 +345,17 @@ test('البرنامج اتقفل في نص الحفظ: بتكمل مرة واح
     assert.deepEqual([st2.ledger.length, r.done, died.get('f'), died.has('wal')], [1, wrote ? 0 : 1, 'بعد', false]);
   }
 });
+
+test('أنواع الرحلات قايمة واحدة: رحلة سائق بنوع علف على السائق وبره السمك، وتعديلها وتحويلها وإلغاؤها', () => {
+  const k = kit(), R = () => k.last('trip'), types = () => k.state.live.filter(r => /trip$/.test(r.type)).map(r => r.type);
+  k.engine([{ op: 'setEntity', input: { entityId: 'rf', kind: 'route', name: 'علف بعيد', business: 'feed', fare: 50000, isDefault: true } }]);
+  const e = k.p.X.E.rf; assert.deepEqual([e.fk, e.def, e.sf], ['feed', 0, 500], 'افتراضي العلف مايبقاش افتراضي السروح');
+  k.push({ type: 'trip', d: 'd1', r: 'rf', sf: 500, ff: 0 }); assert.deepEqual([types(), k.cash('d1'), R().wf, R().f], [['feed_trip'], 500, 1, undefined]);
+  assert.throws(() => k.push({ type: 'trip', d: 'd1', f: 'f1', r: 'rf', sf: 500, ff: 500 }), x => /لا ترتبط بمزرعة/.test(x.message));
+  k.push({ ...strip(R()), rep: R().id, sf: 600 }); assert.equal(k.cash('d1'), 600);
+  k.do(db => { Object.assign(db.E.find(x => x.id === 'rf'), { name: 'علف قريب', sf: 450 }); });
+  const en = k.state.idx.entities.get('rf'); assert.deepEqual([en.name, en.fare, en.isDefault, en.business, k.cash('d1')], ['علف قريب', 45000, true, 'feed', 600]);
+  const fish = k.p.db.E.find(x => x.kind === 'route' && x.fk === 'fish');
+  k.push({ ...strip(R()), rep: R().id, r: fish.id, sf: 700 }); assert.deepEqual([types(), k.cash('d1')], [['trip'], 700]);
+  k.push({ type: 'void', void: R().id }); assert.deepEqual([types(), k.cash('d1')], [[], 0]);
+});
