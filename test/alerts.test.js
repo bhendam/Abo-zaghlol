@@ -1,16 +1,16 @@
 // قايمتين منفصلتين بالعدد: حاجات تعرفها، وحاجات محتاجة منك تأكيد. ومافيش واحدة فيهم بتمنع حفظ.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { book, sale, settle, EGP } from './helpers.js';
+import { book, sale, settle, EGP, bare } from './helpers.js';
 import { alerts } from '../src/alerts.js';
 
 const T = '2026-12-20';
 const get = (b, o = {}) => alerts(b.s, { today: T, ...o });
 const kinds = l => l.items.map(i => i.kind);
-const know = (b, o) => get(b, o).know.items, todo = b => get(b).confirm.items;
+const know = (b, o) => bare(get(b, o).know.items), todo = b => get(b).confirm.items;
 
 test('دفتر هادي: مافيش تنبيهات', () => {
-  assert.deepEqual(get(book()), { know: { count: 0, items: [] }, confirm: { count: 0, items: [] }, drafts: { count: 0, items: [] } });
+  assert.deepEqual(get(book()), { know: { count: 0, items: [], ignored: [] }, confirm: { count: 0, items: [] }, drafts: { count: 0, items: [] } });
 });
 
 test('السالب تنبيه للعلم: بكش أي مكان وفلوس المبيع بس، والحفظ عادي', () => {

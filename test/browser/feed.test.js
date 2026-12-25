@@ -62,8 +62,8 @@ test('توزيع بسائق جديد من مكانه، وتشغيلة بأجرت
   assert.equal(await a.feed.locator('[data-w=drv].on').innerText(), 'سائق التجربة');
   while (await a.feed.locator('.pad:visible,[data-w=key]:visible').count()) await W('key', 'next').catch(() => {});
   const n = (await a.ledger()).length; await a.page.waitForTimeout(400); await W('save'); await a.page.waitForTimeout(100); await a.quiet();
-  let L = await a.ledger(); const d = L.slice(n).find(r => r.type === 'feed_dist' || r.driverId);
-  assert.ok(d, JSON.stringify(L.slice(n)).slice(0, 300)); assert.equal(L.find(r => r.entityId === d.driverId).name, 'سائق التجربة');
+  let L = await a.ledger(); const d = L.slice(n).find(r => r.type === 'feed_sale');
+  assert.ok(d, JSON.stringify(L.slice(n)).slice(0, 300)); assert.equal(L.find(r => r.entityId === d.trips[0].driverId).name, 'سائق التجربة');
   await W('grp', 'bat'); await W('op', 'batch'); await W('type', 'fdt1'); await W('maker', 'fds4'); await W('part', 'fdf38'); await a.type('3');
   while (await a.feed.locator('[data-w=key][data-v=next]:visible').count()) await W('key', 'next');
   await W('act', 'fee'); await a.type('700'); await W('key', 'next');

@@ -18,7 +18,9 @@ export const FEED_SHAPES = {
   feed_line: { billId: 'text?', supplierId: 'supplier?', name: 'text?', kg: 'pos?', unit: 'text?', qty: 'pos?', price: 'pos?', amount: 'pos?', feedTypeId: 'feed_type?', salePrice: 'pos?' },
   feed_payment: { supplierId: 'feed_supplier', amount: 'pos' },
   feed_batch: { makerId: 'feed_supplier?', feedTypeId: 'feed_type', kg: 'pos?', salePrice: 'pos?', parts: 'parts', extras: 'extras?' }, // extras بنود حرة: تكلفة التشغيلة بس، بره التوريد والصافي وأرصدة الموردين
-  feed_sale: { clientId: 'client', source: 'text', kg: 'pos', price: 'pos', driverId: 'driver?', routeId: 'route?', freight: 'pos?', trips: 'trips?' }, // سواق واحد، أو trips لكذا سواق. الاتنين مابيتجمعوش
+  feed_sale: { clientId: 'client', source: 'text', kg: 'pos', price: 'pos', driverId: 'driver?', routeId: 'route?', freight: 'pos?', trips: 'trips?' }, // الجديد trips وأجرته بتستنى التأكيد. driverId توزيعة قديمة أجرتها محسوبة من غيره
+  feed_sale_trip: { saleId: 'text', driverId: 'driver', routeId: 'route?', freight: 'pos' }, // رحلة توزيعة اتأكدت: دي اللي بتزوّد السواق
+  feed_sale_trip_dismiss: { saleId: 'text', driverId: 'driver', freight: 'pos' }, // «مافيش رحلة»
   feed_return: { saleId: 'text', kg: 'pos', price: 'zero?' }, // من غير سعر = سعر توزيعته
   feed_clear: { source: 'text', kg: 'pos' },
   feed_order: { clientId: 'client', feedTypeId: 'feed_type', kg: 'pos' },
@@ -40,6 +42,20 @@ export const isExtras = v => (Array.isArray(v) && v.length <= 100 && v.every(e =
 export const isTrips = v => (Array.isArray(v) && v.length > 0 && v.length <= 20 && v.every(t => t && typeof t.driverId === 'string' && Object.keys(t).every(k => ['driverId', 'routeId', 'freight', 'kg'].includes(k))
   && Number.isSafeInteger(t.freight) && t.freight > 0 && (t.kg === undefined || (Number.isSafeInteger(t.kg) && t.kg > 0)))) || 'كل رحلة محتاجة سواق وسعر نقل';
 export const tripsOf = r => r.trips || (r.driverId ? [{ driverId: r.driverId, ...(r.routeId && { routeId: r.routeId }), freight: r.freight }] : []);
+export const isTrip = r => r.type === 'feed_sale_trip', isTripMark = r => isTrip(r) || r.type === 'feed_sale_trip_dismiss';
+/* حالة كل رحلة في توزيعة. sale الحركة العايشة أو undefined لو اتلغت · marks تأكيداتها و«مافيش رحلة» بترتيبهم
+   pending مستنية · confirmed · dismissed مافيش رحلة · changed اتأكدت والتوزيعة أجرتها أو يومها اتغيّر · removed اتأكدت ومابقتش في التوزيعة · counted توزيعة قديمة */
+export function matchTrips(sale, marks) {
+  const left = [...marks], trips = sale ? tripsOf(sale) : [];
+  if (sale?.driverId) return trips.map(t => ({ ...t, kg: sale.kg, status: 'counted' }));
+  const out = trips.map(t => ({ ...t, kg: t.kg ?? (trips.length === 1 ? sale.kg : undefined) }));
+  const pass = (status, fits) => { for (const t of out) if (!t.status) { const i = left.findIndex(m => m.driverId === t.driverId && fits(m, t)); if (i >= 0) Object.assign(t, { status, mark: left.splice(i, 1)[0] }); } };
+  pass('confirmed', (m, t) => isTrip(m) && m.freight === t.freight && m.date === sale.date);
+  pass('changed', isTrip);
+  pass('dismissed', (m, t) => m.freight === t.freight);
+  pass('dismissed', () => true);
+  return [...out.map(t => ({ ...t, status: t.status || 'pending' })), ...left.filter(isTrip).map(m => ({ driverId: m.driverId, routeId: m.routeId, freight: m.freight, status: 'removed', mark: m }))];
+}
 export const freightOf = r => tripsOf(r).reduce((t, x) => t + x.freight, 0);
 
 // بند أو جزء منه بيتقاس بإيه، وقد إيه. جزء من غير مقاس = الباقي كله
@@ -99,6 +115,15 @@ const isSource = r => !!r && ((r.type === 'feed_batch' && !!r.kg) || (r.type ===
 export function needSource(x, r) { if (!isSource(x.current.get(r.source))) fail('SOURCE', 'اختار تشغيلة مكتوب طلع منها كام، أو علف جاهز'); }
 const feedRoute = (x, r) => { if (r.routeId && x.entities.get(r.routeId).business !== 'feed') fail('FIELD', 'المشوار ده مش بتاع العلف'); };
 
+// تأكيد رحلة أو «مافيش رحلة»: لازم توزيعتها فيها رحلة مستنية بنفس السواق والأجرة واليوم. تعديل البيان بس مسموح دايماً
+function tripMark(x, r) {
+  const old = r.replaces && x.recs.get(r.replaces);
+  if (old && ['saleId', 'driverId', 'routeId', 'freight', 'date'].every(k => old[k] === r[k])) return;
+  const s = x.current.get(r.saleId), marks = all(x, m => isTripMark(m) && m.saleId === r.saleId && m.id !== r.replaces);
+  if ((old && (old.saleId !== r.saleId || old.driverId !== r.driverId)) || s?.type !== 'feed_sale' || s.date !== r.date || !matchTrips(s, marks).some(t => t.status === 'pending' && t.driverId === r.driverId && t.freight === r.freight)) fail('NO_SUGGESTION', NO_TRIP);
+}
+export const NO_TRIP = 'الرحلة دي اتأكدت أو اتلغت أو اتغيّرت في التوزيعة';
+
 // مافيش حركة تدخل دورة مقفولة ولا تخرج منها. تعديل اللي جواها سؤاله في feed-ops.js
 function sameCycle(x, r) {
   const client = clientOf(x, r), closes = closesOf(x, client), at = cycleAt(closes, keyOf(x, r)), old = r.replaces && x.recs.get(r.replaces);
@@ -155,6 +180,8 @@ export const FEED_EXTRA = {
     }
     sameCycle(x, r);
   },
+  feed_sale_trip: tripMark,
+  feed_sale_trip_dismiss: tripMark,
   feed_return(x, r) {
     const s = find(x, r.saleId, 'feed_sale', 'التوزيعة'), other = returnsOf(x, r.saleId).filter(b => b.id !== r.replaces);
     const max = s.kg - other.reduce((t, b) => t + b.kg, 0);

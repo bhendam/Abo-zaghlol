@@ -37,7 +37,13 @@
 - `sources` المخزن الافتراضي، الأقدم الأول `{ id, recId, kind: batch|ready, feedTypeId, makerId, supplierId, made, sold, returned, cleared, left, over, overPct, cost (بالبنود الحرة), extras: [{ …, total }], extraCost, perTon, leftCost, salePrice, incomplete, revenue, result, status: making|available|done }`
 - `orders` المفتوح بس `{ id, recId, date, clientId, feedTypeId, kg, delivered, left }`
 
-**رحلات التوزيعة:** `tripsOf(rec)` و`freightOf(rec)` من `feed-rules.js` بيقروا القديم بسواق واحد والجديد بنفس الشكل. ماتقراش `rec.freight` ولا `rec.driverId` على طول. سطور `feedClient` فيها `trips` و`freight` المجموع. وفي `weekStatement` و`partiesReport` سطر التوزيعة فيه `trips` بتاعة السواق ده بس، و`count` بيعدّ الرحلات، و`kg` بيبقى `undefined` لو وزنه مااتكتبش ومعاه غيره.
+**رحلات التوزيعة** (الأجرة بتستنى التأكيد، والعميل بيتحسب عليه النقل على طول):
+- `tripsOf(rec)` و`freightOf(rec)` من `feed-rules.js`: نفس الشكل للقديم والجديد. الجديد دايماً `trips`، حتى لو سواق واحد، فماتقراش `rec.freight` ولا `rec.driverId`. سطور `feedClient` فيها `trips` و`freight` المجموع.
+- `feedTrips(state, { driverId, clientId, saleId, status, from, to })` ← `[{ status, id, saleId, date, clientId, driverId, routeId, freight, kg, was؟ }]`. `status`: `pending` مستنية · `confirmed` · `dismissed` مافيش رحلة · `changed` اتأكدت والتوزيعة أجرتها أو يومها اتغيّر، و`was: { freight, date }` اللي اتأكد عليه · `removed` اتأكدت ومابقتش في التوزيعة أو التوزيعة اتلغت · `counted` توزيعة قديمة محسوبة من غير تأكيد. `id` حركة التأكيد أو «مافيش رحلة»، و`cancel` عليها بيرجّعها مستنية.
+- `confirmFeedTrip({ saleId, driverId, freight؟ })` · `dismissFeedTrip` بنفس المدخل. `freight` بيختار أنهي نقلة لو السواق ليه اتنين، ومابيغيّرش الأجرة. مش مستنية = `NO_SUGGESTION`.
+- `fixFeedTrip({ id })` لـ`changed` و`removed`: الرحلة تبقى زي التوزيعة، أو تتلغي.
+- `feedAlerts().confirm`: `feed_trip` المستنية، و`feed_trip_changed` ومعاها `removed` و`was`.
+- في كشف السواق نوع السطر `feed_sale_trip`، و`weekStatement` بيرجّع معاه `clientId` و`kg`. القديم لسه `feed_sale`.
 
 `feed.js`:
 - `feedNet(state, { from, to })` ← `{ sales, returns, distribution, supply, office, net, freight, stock: { feed, materials, making, incomplete } }`. **`stock` يتعرض جنب الصافي في نفس المكان**: من غيره شهر الشراء بيبان خسارة
@@ -47,6 +53,6 @@
 - `feedSupplier(state, id, { from, to })` كشف المورد أو `OFFICE`. رصيد البداية أول سطر في الكشف الكامل ومن غير تاريخ، ومع `from` بيبقى جوه `opening` من غير سطر. ماترتّبش السطور بالتاريخ من جديد
 - `feedClient(state, clientId, { from, to })` ← `{ rows, totals, cycles, left }`. `taken` هو «أخد» بعد كل سطر. سطور الخصم والدفع والقفل مبلغها في `info` ومابيتجمعش
 - `feedAtSettlement(state, { farmId, date } أو { settlementId })` ← `{ previous, fresh, total, deducted, left }`. نفسها في `settleSuggestion().feed`
-- `feedAlerts(state)` ← `know` (`feed_over` `feed_line_over` `feed_trip_line`) و`confirm` (`feed_unpriced`)
+- `feedAlerts(state)` ← `know` (`feed_over` `feed_line_over`) و`confirm` (`feed_trip` `feed_trip_changed` `feed_unpriced`). **التجاهل**، هنا وفي `alerts()`: كل تنبيه ليه تجاهل معاه `key` و`print`، ابعتهم زي ما هم لـ`ignoreAlert({ key, print })`. المتجاهَل بيتنقل من `items` و`count` لـ`know.ignored`، و`showAlert({ key })` بيرجّعه
 
 المعاينة قبل الحفظ: `preview().feed` ← `{ clients, suppliers, sources }`. `npm run feed` بيطبع مثال المواصفة خطوة بخطوة.

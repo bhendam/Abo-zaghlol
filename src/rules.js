@@ -52,18 +52,19 @@ const SHAPES = {
   day_delivery: { lastId: 'text', shape: 'shape?' }, // اتسلّم اليوم ده. lastId آخر حركة في السجل وقتها
   agreement: { entityId: 'any', lastId: 'text', amount: 'int', boxes: 'int' }, // اتفقنا مع الجهة على رصيدها لحد date
   report_shape: { report: 'text', shape: 'shape' },
+  alert_ignore: { key: 'text', print: 'text?' }, // print حالة التنبيه وقتها. من غيره = إظهاره تاني
   period_lock: { until: 'any' },
   season: { name: 'text' },
   ...FEED_SHAPES,
   void: { voidOf: 'text' },
   undo: { undoOf: 'text' },
 };
-const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'commission_adjust', 'settlement_reason', 'late_cost', 'feed_close', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'void', 'undo'];
-const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'report_shape', 'period_lock', 'season', 'void', 'undo'];
-const LOCK_FREE = ['entity', 'company', 'settings', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'undo'];
+const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'commission_adjust', 'settlement_reason', 'late_cost', 'feed_close', 'day_delivery', 'agreement', 'report_shape', 'alert_ignore', 'period_lock', 'season', 'void', 'undo'];
+const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'report_shape', 'alert_ignore', 'period_lock', 'season', 'void', 'undo'];
+const LOCK_FREE = ['entity', 'company', 'settings', 'day_delivery', 'agreement', 'report_shape', 'alert_ignore', 'period_lock', 'season', 'undo'];
 
 /* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
-export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), terms: new Map(), diffs: new Map(), paidFixes: [], at: new Map(), company: {}, settings: {}, shapes: new Map(), lastId: null, lockedUntil: '', undone: new Set(), lastOp: null });
+export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), terms: new Map(), diffs: new Map(), paidFixes: [], at: new Map(), company: {}, settings: {}, shapes: new Map(), ignored: new Map(), lastId: null, lockedUntil: '', undone: new Set(), lastOp: null });
 
 const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'];
 // بداية الإعدادات. النسبة الفاضية معناها ٤ على ٩٦، و plus الفاضية معناها ترتيب الشاشة
@@ -105,7 +106,8 @@ export function indexAdd(x, r) {
   x.lastId = r.id;
   if (r.type === 'entity') x.entities.set(r.entityId, r);
   else if (r.type === 'company') latest(x.company, COMPANY, r);
-  else if (r.type === 'report_shape') x.shapes.set(r.report, r.shape);
+  else if (r.type === 'alert_ignore') { if (r.print) x.ignored.set(r.key, r.print); else x.ignored.delete(r.key);
+  } else if (r.type === 'report_shape') x.shapes.set(r.report, r.shape);
   else if (r.type === 'settings') { latest(x.settings, SETTINGS, r);
   } else if (r.type === 'period_lock') x.lockedUntil = r.until;
   else if (r.type === 'void') {
