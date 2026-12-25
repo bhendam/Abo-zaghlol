@@ -100,6 +100,16 @@ test('تحديث فوق دفتر موجود: زرار التحديث، والد�
   await c.close(); await s2.close();
 });
 
+test('تحديث في أول جلسة بعد التركيب، من غير ما الصفحة تتحمّل تاني: الزرار بيفتح النسخة الجديدة', { timeout: 90000 }, async () => {
+  const d2 = tmp(); bin.push(d2); fs.cpSync(dir, d2, { recursive: true });
+  const s2 = await serve({ '/Abo-zaghlol/': d2 }), c = await ctx(), a = await app(c, s2.url); await ready(a.page); await merchant(a, 'أول جلسة');
+  for (const f of ['sw.js', 'app/shell.js']) fs.writeFileSync(path.join(d2, f), fs.readFileSync(path.join(d2, f), 'utf8').replaceAll(JSON.parse(fs.readFileSync('app/app.json')).version, '9.9.9'));
+  await a.page.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update())); await a.page.waitForFunction(() => HOST.info().update);
+  await a.f.locator('nav [data-v=home]').click(); await a.f.locator('.upl [data-a=upd]').click();
+  await a.page.waitForFunction(() => window.HOST?.version === '9.9.9', null, { timeout: 20000 }); await a.up(); assert.deepEqual((await a.ledger()).map(r => r.name), ['أول جلسة']);
+  await c.close(); await s2.close();
+});
+
 test('نسخة في ملف، وترجع على موبايل تاني، وتزوّد الناقص، وتستبدل', { timeout: 90000 }, async () => {
   const c = await ctx(), a = await app(c, s.url); await merchant(a, 'واحد'); await merchant(a, 'اتنين');
   const file = async (a, name) => { await a.f.locator('nav [data-v=set]').click(); if (!await a.f.locator('.bkf').count()) await a.act('sg', 'lk'); await a.f.locator('[data-a=bknow]').click(); const [d] = await Promise.all([a.page.waitForEvent('download'), a.dlg('save')]); const p = path.join(dir, '..', name); await d.saveAs(p); bin.push(p); await a.dlg('y'); return p; };

@@ -222,7 +222,7 @@ async function worker() {
   if (!('serviceWorker' in navigator)) return;
   const had = !!navigator.serviceWorker.controller;
   let going = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !going) { going = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if ((had || update) && !going) { going = true; location.reload(); } });
   navigator.serviceWorker.addEventListener('message', e => { if (e.data && 'offline' in e.data) offline = e.data.offline; });
   try {
     const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
