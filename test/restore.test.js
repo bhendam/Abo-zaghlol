@@ -46,7 +46,7 @@ test('السلامة لسه بتتفحص: رابط لحركة مش موجودة�
 test('ملف من إصدار أحدث: حدّث البرنامج', async () => {
   const f = JSON.parse(await file(book().ledger));
   await assert.rejects(planImport([], JSON.stringify({ ...f, format: 99 })), code('UPDATE'));
-  assert.equal(f.format, 3, 'فيه أنواع حركات وحقول مش في 0.1.4، فهي اللي تقول حدّث البرنامج');
+  assert.equal(f.format, 4, 'فيه حقول مش في 0.1.5، فهي اللي تقول حدّث البرنامج');
   assert.equal((await planImport([], JSON.stringify({ ...f, format: 1 }))).length, f.count);
   for (const format of [0, null, undefined, 'x', 1.5]) await assert.rejects(planImport([], JSON.stringify({ ...f, format })), code('FILE'));
 });
@@ -61,9 +61,10 @@ test('نوع حركة أو حقل مجهول في ملف سلسلته سليمة
 test('ملف ثابت من كل إصدار لسه بيرجع بنفس الأرصدة', async () => {
   const dir = new URL('./fixtures/', import.meta.url);
   for (const n of fs.readdirSync(dir)) {
-    const { file: f, cash } = JSON.parse(fs.readFileSync(new URL(n, dir)));
+    const { file: f, cash, feed } = JSON.parse(fs.readFileSync(new URL(n, dir)));
     const s = derive(await planImport([], JSON.stringify(f)));
     assert.deepEqual(Object.fromEntries(s.cash), cash, n);
+    if (feed) assert.deepEqual(Object.fromEntries(s.feed.suppliers), feed, n);
   }
   assert.ok(fs.readdirSync(dir).length);
 });

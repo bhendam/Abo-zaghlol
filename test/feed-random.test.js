@@ -19,23 +19,27 @@ function randomFeed(seed, steps, done) {
   const b = feedBook();
   // عميل بمزرعتين وعنده علف، عشان الخصم والقفل يتجربوا كتير وبتواريخ متلخبطة
   b.do('setEntity', { entityId: 'f9', kind: 'farm', clientId: 'c1', name: 'مزرعة تانية' });
+  b.do('setEntity', { entityId: 'd2', kind: 'driver', name: 'سواق تاني' });
   const start = b.do('feedLine', { date: '2026-12-10', supplierId: 'v1', feedTypeId: 't1', kg: 9000, price: 100000, salePrice: 110000 });
   b.do('feedSale', { date: '2026-12-10', clientId: 'c1', source: start.id, kg: 200 });
   for (let i = 0; i < steps; i++) {
     const s = derive(b.ledger), f = s.feed, roots = t => [...s.idx.current].filter(([, r]) => r.type === t).map(([k]) => k);
     const date = `2026-12-${10 + upTo(11)}`, amount = 1 + upTo(900000), kg = 1 + upTo(5000), clientId = pick(['c1', 'c2']), feedTypeId = pick(['t1', 't2']), any = pick(s.live.filter(r => r.type.includes('feed')))?.id;
     const line = pick([...f.lines.keys()]), source = pick([...f.sources.keys()]), saleId = pick(roots('feed_sale')), settlementId = pick(s.settlements)?.id;
-    const part = () => { const l = pick([...f.lines.keys()]); return pick([{ line: l }, { line: l, kg: 1 + upTo(2000) }, { line: l, amount: 1 + upTo(5000) }]); };
+    const part = () => { const l = pick([...f.lines.keys()]); return pick([{ line: l }, { line: l, kg: 1 + upTo(2000) }, { line: l, amount: 1 + upTo(5000) }, { line: l, qty: 1 + upTo(4000) }, ...(f.lines.get(l)?.qty ? Array(4).fill({ line: l, qty: 1 + upTo(4000) }) : [])]); };
+    const trips = () => Array.from({ length: 1 + upTo(3) }, () => ({ driverId: pick(['d1', 'd2']), freight: pick([undefined, 1 + upTo(90000)]), kg: pick([undefined, kg]) }));
     const [op, input] = pick([
       ['feedBill', { date, supplierId: pick(['v1', 'v2', 'OFFICE']) }],
       ['feedLine', { date, supplierId: pick(['v1', 'v2', 'OFFICE']), name: 'بند', kg, price: pick([amount, amount, undefined]) }],
+      ...Array(2).fill(['feedLine', { date, supplierId: pick(['v1', 'OFFICE']), name: 'بند', unit: pick(['kilo', 'piece']), qty: kg, price: pick([amount, amount, undefined]) }]), ['edit', { id: any, qty: kg }], ['edit', { id: any, unit: pick(['kilo', 'piece']) }],
       ['feedLine', { date, billId: pick([...f.bills.keys()]), name: 'خدمة', amount }],
       ['feedLine', { date, supplierId: 'v1', feedTypeId, kg, amount, salePrice: amount }],
-      ['feedBatch', { date, feedTypeId, makerId: pick(['v2', undefined]), kg: pick([kg, kg, undefined]), salePrice: amount, parts: [part(), part()] }], ['feedBatch', { date, feedTypeId, kg, salePrice: amount, parts: [part()] }],
+      ['feedBatch', { date, feedTypeId, makerId: pick(['v2', undefined]), kg: pick([kg, kg, undefined]), salePrice: amount, parts: [part(), part()], extras: pick([undefined, [{ name: 'نقل', amount }, { name: 'تصنيع', kg, price: amount }]]) }], ['feedBatch', { date, feedTypeId, kg, salePrice: amount, parts: [part()] }],
       ['feedSale', { date, clientId, source, kg, price: pick([undefined, amount]), driverId: pick([undefined, 'd1']) }], ['feedSale', { date, clientId, source, kg: 1 + upTo(500), price: amount }],
       ['feedReturn', { date, saleId, kg: 1 + upTo(300) }], ['feedClear', { date, source }], ['feedOrder', { date, clientId, feedTypeId, kg }],
       ['feedCollect', { date, clientId, amount }], ['payFeedSupplier', { date, supplierId: 'v1', amount }], ['feedTrip', { date, driverId: 'd1' }],
       ['closeFeedCycle', { date: pick([date, '2026-12-20']), clientId }], ...Array(3).fill(['sale', fishSale({ date, farmId: pick(['f1', 'f9']) })]), ...Array(3).fill(['settle', { farmId: pick(['f1', 'f9']), date: pick([undefined, date]), feedDeduct: pick([undefined, 1 + upTo(9000)]) }]), ['feedDeduct', { settlementId, amount: 1 + upTo(90000000) }], ['feedDeduct', { settlementId, amount: 1 + upTo(9000) }], ['edit', { id: pick(s.live.filter(r => r.type === 'feed_deduct'))?.id, amount: 1 + upTo(20000) }],
+      ['feedSale', { date, clientId, source, kg, price: amount, trips: trips() }], ['edit', { id: pick(s.live.filter(r => r.type === 'feed_sale'))?.id, trips: pick([trips(), trips(), []]), note: 'س' }],
       ['edit', { id: any, amount, note: 'س' }], ['edit', { id: any, kg, note: 'س' }], ['edit', { id: any, date, note: 'س' }], ['edit', { id: any, clientId, note: 'س' }], ['edit', { id: any, price: amount, note: 'س' }],
       ['cancel', { id: any, note: 'س' }], ['cancel', { id: pick([...f.bills.values()])?.recId }], ['cancel', { id: pick(f.orders)?.recId }], ['cancel', { id: settlementId }], ['undo', { opId: s.idx.lastOp }],
     ]);
@@ -52,6 +56,7 @@ function randomFeed(seed, steps, done) {
     } catch (e) { if (!(e instanceof BookError)) throw e; continue; }
     b.ledger = appendChecked(b.ledger, recs);
     done[op] = (done[op] || 0) + 1;
+    if (op === 'feedBatch' && recs[0].parts.some(p => p.qty)) done.byUnit = (done.byUnit || 0) + 1;
     // خصم أو قفل عمره ما ينزّل علف عميل تحت الصفر، وإلغاء تصفية بيرجّع خصمها للعلف بالظبط
     const after = derive(b.ledger), raised = op === 'edit' && s.idx.recs.get(input.id).type === 'feed_deduct' && recs[0].amount > s.idx.recs.get(input.id).amount;
     if (raised) done.raised = (done.raised || 0) + 1;
@@ -64,11 +69,11 @@ function randomFeed(seed, steps, done) {
 
 // حساب تاني: بيلف على الحركات العايشة واحدة واحدة، من غير أي دالة من feed.js
 function byHand(s) {
-  const cur = [...s.idx.current.values()], of = t => cur.filter(r => r.type === t), money = r => { const price = r.price ?? (r.saleId && s.idx.current.get(r.saleId).price); return price === undefined ? r.amount || 0 : Math.round(price * r.kg / 1000); };
+  const cur = [...s.idx.current.values()], of = t => cur.filter(r => r.type === t), money = r => { const price = r.price ?? (r.saleId && s.idx.current.get(r.saleId).price); return price === undefined ? r.amount || 0 : r.unit === 'piece' ? price * r.qty : Math.round(price * (r.unit ? r.qty : r.kg) / 1000); };
   const supplierOf = l => l.billId ? s.idx.current.get(l.billId).supplierId : l.supplierId, sum = a => a.reduce((t, n) => t + n, 0);
   const owed = id => sum(of('feed_line').filter(l => supplierOf(l) === id).map(money)) + sum(of('opening_feed').filter(r => r.supplierId === id).map(r => r.amount)) - sum(of('feed_payment').filter(r => r.supplierId === id).map(r => r.amount));
   const sold = src => sum(of('feed_sale').filter(r => r.source === src).map(r => r.kg - sum(of('feed_return').filter(b => (b.saleId) === (r.root || r.id)).map(b => b.kg)))) + sum(of('feed_clear').filter(r => r.source === src).map(r => r.kg));
-  return { owed, sold, net: sum(of('feed_sale').map(money)) - sum(of('feed_return').map(money)) - sum(of('feed_line').map(money)), driver: sum(of('feed_sale').map(r => r.freight || 0)) + sum(of('feed_trip').map(r => r.fare)) };
+  return { owed, sold, net: sum(of('feed_sale').map(money)) - sum(of('feed_return').map(money)) - sum(of('feed_line').map(money)), driver: id => sum(of('feed_sale').map(r => r.trips ? sum(r.trips.filter(t => t.driverId === id).map(t => t.freight)) : r.driverId === id ? r.freight : 0)) + sum(of('feed_trip').filter(r => r.driverId === id).map(r => r.fare)) };
 }
 
 test('كل سجل علف مقبول بيرجع بنفس الأرصدة، وبيساوي الحساب التاني', async () => {
@@ -78,10 +83,11 @@ test('كل سجل علف مقبول بيرجع بنفس الأرصدة، وبي�
     assert.deepEqual(seen(derive(await planImport([], exportBook(await chain('', ledger))))), seen(s), at);
     for (const id of ['v1', 'v2']) { assert.equal(s.feed.suppliers.get(id) || 0, h.owed(id), at); assert.equal(feedSupplier(s, id).closing, h.owed(id), at); }
     assert.equal(feedNet(s).net, h.net, at);
-    assert.equal(s.cash.get('d1') || 0, h.driver, at);
+    for (const id of ['d1', 'd2']) assert.equal(s.cash.get(id) || 0, h.driver(id), at);
+    done.trips = (done.trips || 0) + s.live.filter(r => r.trips?.length > 1).length;
     for (const x of s.feed.sources.values()) assert.equal(x.left, x.made - h.sold(x.id), at);
     // مافيش قرش يضيع: كل بند = اللي دخل التشغيلات + الفاضل منه. والزيادة عن البند بتبان بالسالب
-    const goods = [...s.feed.lines.values()].filter(l => !l.feedTypeId), spread = [...s.feed.sources.values()].filter(x => x.kind === 'batch').reduce((t, x) => t + x.cost, 0);
+    const goods = [...s.feed.lines.values()].filter(l => !l.feedTypeId), spread = [...s.feed.sources.values()].filter(x => x.kind === 'batch').reduce((t, x) => t + x.cost - x.extraCost, 0);
     if (goods.every(l => l.left >= 0)) assert.equal(spread + goods.reduce((t, l) => t + l.leftAmount, 0), goods.reduce((t, l) => t + l.amount, 0), at);
     for (const id of ['c1', 'c2']) {
       const c = feedClient(s, id);
@@ -94,5 +100,5 @@ test('كل سجل علف مقبول بيرجع بنفس الأرصدة، وبي�
     assert.equal(a.net + z.net, feedNet(s).net, at);
     feedAlerts(s);
   }
-  for (const op of ['feedBill', 'feedLine', 'feedBatch', 'feedSale', 'feedReturn', 'feedClear', 'feedOrder', 'feedCollect', 'payFeedSupplier', 'feedTrip', 'closeFeedCycle', 'feedDeduct', 'settle', 'edit', 'cancel', 'undo', 'closed', 'raised']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
+  for (const op of ['feedBill', 'feedLine', 'feedBatch', 'feedSale', 'feedReturn', 'feedClear', 'feedOrder', 'feedCollect', 'payFeedSupplier', 'feedTrip', 'closeFeedCycle', 'feedDeduct', 'settle', 'edit', 'cancel', 'undo', 'closed', 'raised', 'byUnit', 'trips']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
 });
