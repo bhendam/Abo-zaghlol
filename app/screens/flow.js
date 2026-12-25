@@ -46,13 +46,13 @@ const dupW=d=>{if(!['coll','pay'].includes(d.op)||d.rep||!num(d.n))return'';cons
 function warn(d){if(d.op=='px')return'';const cw=covW(d);if(cw)return cw;const sw=simW(d);if(sw)return sw;const dp=dupW(d);if(dp)return dp;if(d.op=='pay'&&kd(d.b)=='farm'&&!d.rep){const x=payN(d.b);return num(d.n)>x.net&&num(d.n)?`أكبر من الرصيد بـ ${m$(num(d.n)-Math.max(0,x.net))}. راجع المبلغ.`:''}return''}
 // مبلغ بعيد عن المعتاد: السطر اللي بيتكتب فيه الأول وباسم المبيع، وبعد ما يسيب الخانة أو يقف ثانية. مابيمنعش حاجة
 let KT=0,KTm;
-const prL=d=>d?.op=='px'?noPrice().map(r=>['p:'+r.id,num(d.px[r.id]),r.boxes,r.m]):d?.op=='sale'?d.rep?[['pr',num(d.pr),num(d.n),d.b]]:d.lines.map((l,i)=>['lp'+i,num(l.pr),num(l.n),l.m]):[];
-const oddL=d=>{const h=k=>k==d.act||k[0]=='l'&&d.act[0]=='l'&&k.slice(2)==d.act.slice(2)||k=='pr'&&d.act=='n',t=Date.now()-KT<950,L=prL(d).filter(x=>!(t&&h(x[0]))&&oddPrice(x[1],x[2]));return L.sort((a,b)=>h(b[0])-h(a[0]))};
+const prL=d=>d?.op=='px'?noPrice().map(r=>['p:'+r.id,num(d.px[r.id]),r.boxes,r.m]):d?.op=='sale'&&d.b?[['pr',num(d.pr),num(d.n),d.b]]:[];
+const oddL=d=>{const h=k=>k==d.act||k=='pr'&&d.act=='n',t=Date.now()-KT<950,L=prL(d).filter(x=>!(t&&h(x[0]))&&oddPrice(x[1],x[2]));return L.sort((a,b)=>h(b[0])-h(a[0]))};
 const priceF=d=>{const x=oddL(d)[0],v=x&&x[1]>=1e3&&fixPrice(x[1],x[2]);return v?B('pfx',x[0]+'|'+v,`تعديل إلى ${m$(v)}`,'pfx'):''};
 const priceW=d=>{const x=oddL(d)[0];return x?`${esc(nm(x[3]))}: ${oddPrice(x[1],x[2])}`:''};
-const ftW=d=>{const w=d.pick||d.nc?'':warn(d)||priceW(d);return w?`<p class="wn" role="alert">${w}${warn(d)?'':priceF(d)}</p>`:''};
-const oddM=()=>{document.querySelectorAll('.fd.odd').forEach(e=>e.classList.remove('odd'));if(S.d)oddL(S.d).forEach(x=>$(`.fd[data-v="${x[0]}"]`)?.classList.add('odd'))};
-const oddU=()=>{const d=S.d,f=d&&!S.ed&&!S.fnd&&(d.inl?$('#body>.ft'):$('.fl>.ft'));if(!f||!['px','sale'].includes(d.op))return;const h=ftW(d),o=f.querySelector('.wn');if(h?!o||!h.includes(o.textContent):o){o?.remove();if(h){f.insertAdjacentHTML('afterbegin',WB(h));$('.fd.on')?.scrollIntoView({block:'nearest'})}}oddM()};
+const ftW=d=>{const w=warn(d)||priceW(d);return w?`<p class="wn" role="alert">${w}${warn(d)?'':priceF(d)}</p>`:''};
+const oddM=()=>{document.querySelectorAll('.fd.odd').forEach(e=>e.classList.remove('odd'));if(S.d)oddL(S.d).forEach(x=>$(`.fd[data-n="${x[0]}"]`)?.classList.add('odd'))};
+const oddU=()=>{const d=S.d,f=d&&!S.ed&&!S.fnd&&(d.inl?$('#body>.ft'):$('.fl>.ft'));if(!f||!['px','sale'].includes(d.op))return;const h=ftW(d),o=f.querySelector('.wn');if(h?!o||!h.includes(o.textContent):o){o?.remove();if(h){f.insertAdjacentHTML('afterbegin',WB(h));}}oddM()};
 const oddT=()=>{KT=Date.now();clearTimeout(KTm);KTm=setTimeout(oddU,1000)};
 // اللي اتحفظ وهو بعيد: سطر في التنبيهات لحد ما يتقال «صحيح» أو يتعدّل
 const ODK='samak2-odd';let oddC;const oddS=f=>{if(!oddC)try{oddC=JSON.parse(localStorage.getItem(ODK))||{}}catch{oddC={}}if(f){f(oddC);try{localStorage.setItem(ODK,JSON.stringify(oddC))}catch{}}return oddC};
@@ -61,7 +61,7 @@ const oddR=()=>oddQ().map(r=>`<div class="wt2"><span class="tx"><b>${esc(nm(r.m)
 // بكش المبيع اللي لسه من غير مبلغ
 const npB=m=>sum(X.live.filter(r=>r.type=='sale'&&!r.amt&&r.m==m),r=>r.boxes);
 function store(){db.L.forEach(r=>r.at??=Date.now());try{localStorage.setItem('samak2-dash',JSON.stringify({db,mode:S.mode}))}catch{}}
-function say(t,u=1,x=0){undoL=null;toast={t,u,x};clearTimeout(tm);tm=setTimeout(()=>{toast=null;$('#toast').innerHTML='';$('.tin')?.remove();if(S.tab=='home')fabAt()},x?20000:u?6000:3000)}
+function say(t,u=1,x=0){undoL=null;toast={t,u,x};clearTimeout(tm);tm=setTimeout(()=>{toast=null;$('#toast').innerHTML='';$('.tin')?.remove();if(S.tab=='home')fabAt()},x?20000:u?9000:3000)}
 // الناقص: بيعات من غير سعر، ورحلات مقترحة من البيع أو التلج
 const tripQ=()=>{const s=new Map();X.live.forEach(r=>{if(r.type=='sale'&&r.d&&!has('trip',{date:r.date,f:r.f,d:r.d}))s.set(r.date+r.d+r.f,{date:r.date,f:r.f,d:r.d})});return[...s.values()]};
 const noPrice=()=>X.live.filter(r=>r.type=='sale'&&!r.amt);

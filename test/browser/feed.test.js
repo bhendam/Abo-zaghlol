@@ -6,7 +6,7 @@ import { PHONE, app, buildTo, launch, serve, tmp } from './app.js';
 let s, b, dir;
 before(async () => { dir = buildTo(tmp()); s = await serve({ '/Abo-zaghlol/': dir }); b = await launch(); });
 after(async () => { await b.close(); await s.close(); fs.rmSync(dir, { recursive: true }); });
-const open = async p => { const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }); const a = await app(c, s.url, { path: p }); a.c = c; a.F = (sel, n = 0) => a.feed.locator(sel).nth(n).click({ timeout: 5000 }); a.T = (t, n = 0) => a.feed.locator('[data-w]:visible', { hasText: t }).nth(n).click({ timeout: 5000 }); a.type = async v => { for (const k of String(v)) await a.F(`[data-w=key][data-v="${k}"]`); }; return a; };
+const open = async p => { const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }); const a = await app(c, s.url, { path: p }); a.c = c; a.F = (sel, n = 0) => a.feed.locator(sel).nth(n).click({ timeout: 5000 }); a.T = (t, n = 0) => a.feed.locator('[data-w]:visible', { hasText: t }).nth(n).click({ timeout: 5000 }); a.type = async (k, v) => { await a.F(`[data-n="${k}"]:visible`); await a.page.keyboard.press('Control+A'); await a.page.keyboard.type(String(v)); await a.quiet(); }; return a; };
 
 test('دفعة لمورد من شاشة العلف: تتسجّل وتتلغي بالتراجع، والرجوع للسمك', async () => {
   const a = await open('/Abo-zaghlol/?sample');
@@ -14,7 +14,7 @@ test('دفعة لمورد من شاشة العلف: تتسجّل وتتلغي ب
   const n = (await a.ledger()).length, left = await a.page.evaluate(() => HOST.engine.feedSupplier(HOST.book.state, 'fds2').closing);
   assert.ok(left > 0);
   const bal = () => a.page.evaluate(() => HOST.engine.feedSupplier(HOST.book.state, 'fds2').closing);
-  await a.F('nav button', 1); await a.T('الحسابات'); await a.T(/دفع لمورد|دفعة لمورد|دفع مورد/); await a.T(/السنبلة/); await a.type('100'); await a.F('[data-w=save]'); await a.quiet();
+  await a.F('nav button', 1); await a.T('الحسابات'); await a.T(/دفع لمورد|دفعة لمورد|دفع مورد/); await a.T(/السنبلة/); await a.type('amt', 100); await a.F('[data-w=save]'); await a.quiet();
   assert.equal(await bal(), left - 10000); assert.equal((await a.ledger()).length, n + 1);
   await a.T('تراجع'); await a.quiet(); assert.equal(await bal(), left);
   await a.F('nav button', 1); assert.equal(await a.feed.evaluate(() => document.querySelector('nav .on')?.innerText), 'العمليات');
@@ -26,10 +26,12 @@ test('دفعة لمورد من شاشة العلف: تتسجّل وتتلغي ب
 test('خصم علف في تصفية السمك من الشاشة، وتعديل خصمه', async () => {
   const a = await open('/Abo-zaghlol/?sample'), f = () => a.page.evaluate(() => { const s = HOST.book.state.live.findLast(r => r.type === 'feed_deduct'); return s?.amount || 0; });
   await a.f.locator('nav button', { hasText: 'العمليات' }).click(); await a.tap('.opc [data-v=settle]');
-  await a.f.locator('#ppl').getByRole('button', { name: /زهران/ }).click();
+  await a.f.locator('main .fx').getByRole('button', { name: /زهران/ }).click();
   assert.equal(await a.f.locator('.stt tr', { hasText: /^علف (من السابق|جديد)\s*0$/ }).count(), 0, 'سطر علف بصفر');
-  await a.tap('.fd[data-v=fe]'); await a.keys('5'); await a.tap('.pad [data-v="000"]'); await a.save();
+  const left = () => a.f.locator('.stt .lft b').innerText().then(t => +t.replace(/,/g, '')), l0 = await left();
+  await a.put('fe', 5000); assert.equal(await a.val('fe'), '5000'); assert.equal(await left(), l0 - 5000); await a.save();
   assert.equal(await f(), 500000);
+  const id = await a.page.evaluate(() => HOST.book.state.live.findLast(r => r.type === 'settlement').id); await a.f.evaluate(id => APP.open('edit', id, ''), id); await a.put('fe', 3000); await a.save(); assert.equal(await f(), 300000);
   assert.deepEqual(a.errors, []); await a.c.close();
 });
 
@@ -57,17 +59,14 @@ test('الألوان المختارة بتوصل للسمك والتقارير �
 test('توزيع بسائق جديد من مكانه، وتشغيلة بأجرتها في حفظة واحدة، والبرنامج يفتح على آخر قسم', { timeout: 60000 }, async () => {
   const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); await a.quiet(); };
   await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'ops');
-  await W('grp', 'dis'); await W('op', 'dist'); await W('pick', 'cl|c1'); await W('src'); await a.type('1'); await W('key', 'next');
+  await W('grp', 'dis'); await W('op', 'dist'); await W('pick', 'cl|c1'); await W('src'); await a.type('lines.0.kg', 1);
   await W('nw', 'drv'); await a.feed.locator('#nwn').fill('سائق التجربة'); await W('nwok');
   assert.equal(await a.feed.locator('[data-w=drv].on').innerText(), 'سائق التجربة');
-  while (await a.feed.locator('.pad:visible,[data-w=key]:visible').count()) await W('key', 'next').catch(() => {});
   const n = (await a.ledger()).length; await a.page.waitForTimeout(400); await W('save'); await a.page.waitForTimeout(100); await a.quiet();
   let L = await a.ledger(); const d = L.slice(n).find(r => r.type === 'feed_sale');
   assert.ok(d, JSON.stringify(L.slice(n)).slice(0, 300)); assert.equal(L.find(r => r.entityId === d.trips[0].driverId).name, 'سائق التجربة');
-  await W('grp', 'bat'); await W('op', 'batch'); await W('type', 'fdt1'); await W('maker', 'fds4'); await W('part', 'fdf38'); await a.type('3');
-  while (await a.feed.locator('[data-w=key][data-v=next]:visible').count()) await W('key', 'next');
-  await W('xadd', 'أجرة تصنيع'); await W('xm', '0'); await a.type('700'); await W('key', 'next'); await W('xfac', '0');
-  while (await a.feed.locator('[data-w=key][data-v=next]:visible').count()) await W('key', 'next');
+  await W('grp', 'bat'); await W('op', 'batch'); await W('type', 'fdt1'); await W('maker', 'fds4'); await W('part', 'fdf38'); await a.type('parts.0.v', 3);
+  await W('xadd', 'أجرة تصنيع'); await W('xm', '0'); await a.type('xs.0.amt', 700); await W('xfac', '0');
   const m = (await a.ledger()).length, bal = () => a.page.evaluate(() => HOST.engine.feedSupplier(HOST.book.state, 'fds4').closing), b0 = await bal();
   await a.page.waitForTimeout(400); await W('save'); await a.page.waitForTimeout(100); await a.quiet();
   L = (await a.ledger()).slice(m); assert.equal(new Set(L.map(r => r.opId)).size, 1, 'عملية واحدة'); assert.equal(await bal(), b0 + 70000);
@@ -154,5 +153,31 @@ test('تجاهل تنبيه: يختفي ويفضل مختفي بعد الفتح�
   await a.tap('[data-a=igo]'); await a.tap('[data-a=igu]'); assert.equal(await n(), all);
   assert.equal(await a.f.locator('[data-g=bkp] [data-a=ig]').count(), 0);
   assert.equal(await a.page.evaluate(() => localStorage.getItem('samak2-ig')), null, 'مفتاح من غير اسم البرنامج');
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
+
+test('عمليات العلف بالشكل البسيط: تعديل وحذف بسؤال وتراجع من القايمة، والرجوع بيقفل السؤال الأول', { timeout: 60000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample'), W = async (w, v, n = 0) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`, n); await a.quiet(); };
+  const sum = () => a.page.evaluate(() => JSON.stringify([...HOST.book.state.feed.clients].map(([k, v]) => [k, v]).sort()) + JSON.stringify([...HOST.book.state.cash].filter(x => x[1]).sort()));
+  const save = async () => { await a.page.waitForTimeout(450); await a.F(await a.feed.locator('.ov [data-w=save]').count() ? '.ov [data-w=save]' : '[data-w=save]:visible'); await a.page.waitForTimeout(100); await a.quiet(); };
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'ops');
+  for (const [g, o, prep, key, v, type] of [
+    ['dis', 'dist', async () => { await W('pick', 'cl|c1'); await W('src'); }, 'lines.0.kg', 1, 'feed_sale'],
+    ['sup', 'one', async () => { await W('pick', 'sup|OFFICE'); await W('kd', 's'); await W('item'); }, 'lines.0.amt', 120, 'feed_line'],
+  ]) {
+    await W('tab', 'ops'); await W('grp', g); await W('op', o); await prep(); await a.type(key, v);
+    const b0 = await sum(), n = (await a.ledger()).length; await save();
+    const r = (await a.ledger()).slice(n).find(r => r.type === type); assert.ok(r, o + ' ' + await a.feed.locator('main').innerText());
+    const live = () => a.page.evaluate(id => HOST.book.state.live.find(r => (r.root || r.id) === id), r.id), val = x => type === 'feed_sale' ? x.kg / 1000 : x.amount / 100;
+    assert.equal(val(await live()) % 1000, v, o); const b1 = await sum();
+    await a.feed.locator('.rx [data-w=edit]:visible').first().click(); const box = a.feed.locator('.ov [data-n]:visible').first(); await box.waitFor();
+    if (o === 'dist') { await box.click(); const q = a.feed.locator('.ov button', { hasText: 'كل المتبقي' }); await q.click(); assert.ok(+(await box.inputValue()) >= v, 'كل المتبقي وهو بيعدّل بيشمل كميته'); }
+    const k = await box.getAttribute('data-n'); await a.feed.locator(`.ov [data-n="${k}"]`).click(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.type(String(v + 1)); await save();
+    assert.equal(val(await live()) % 1000, v + 1, o + ' التعديل'); if (o === 'dist') assert.notEqual(await sum(), b1);
+    await a.feed.locator('.rx [data-w=dlq]:visible').first().click(); await a.feed.locator('[role=alertdialog]').waitFor(); await a.page.goBack(); await a.page.waitForTimeout(250);
+    assert.equal(await a.feed.locator('[role=alertdialog]').count(), 0); assert.ok(await live(), 'الرجوع ماحذفش'); assert.ok(await a.page.evaluate(() => document.querySelector('iframe.on').src.includes('feed')));
+    await a.feed.locator('.rx [data-w=dlq]:visible').first().click(); await W('askok'); assert.equal(await live(), undefined); assert.equal(await sum(), b0, o + ' بعد الحذف');
+    await W('undo'); assert.ok(await live(), 'التراجع');
+  }
   assert.deepEqual(a.errors, []); await a.c.close();
 });

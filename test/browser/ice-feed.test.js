@@ -26,12 +26,11 @@ test('مزرعة لا تأخذ ثلج: من بعد «لا يوجد»، والس�
   await a.f.evaluate(() => APP.run('nic', 'f1')); await a.quiet(); assert.equal(await a.ni(), true); assert.match(await a.toast(), /لن يُطلب تأكيد ثلج/);
   await a.f.evaluate(d => APP.run('cday', 'f1|' + d), a.day); assert.equal(await a.f.locator('.tr0 .ckb[data-a=ics]').count(), 0);
   // ثلج من عملية الثلج نفسها
-  await a.f.evaluate(() => { APP.run('tab', 'ops'); }); if (await a.f.locator('.pad .kn').count()) await a.tap('.pad .kn');
+  await a.f.evaluate(() => { APP.run('tab', 'ops'); });
   await a.tap('.og5 [data-v=dr]').catch(() => {}); 
   if (!await a.f.locator('.opc [data-v=ice]').count()) for (const v of await a.f.locator('.og5 [data-v]').evaluateAll(l => l.map(x => x.dataset.v))) { await a.tap(`.og5 [data-v=${v}]`); if (await a.f.locator('.opc [data-v=ice]').count()) break; }
   await a.tap('.opc [data-v=ice]'); if (await a.f.locator('[data-a=fac]').count()) await a.tap('[data-a=fac]'); await a.tap('[data-a=party][data-v$="f1"]');
-  if (!await a.f.locator('.pad [data-a=key]').count()) await a.tap('.fd[data-v=n]');
-  const n = (await a.ledger()).length; await a.keys('40'); await a.save();
+  const n = (await a.ledger()).length; await a.put('n', 40); await a.save();
   const L = (await a.ledger()).slice(n); assert.equal(await a.ni(), false); assert.ok(L.some(r => r.type === 'ice') && L.some(r => r.type === 'entity')); assert.equal(new Set(L.map(r => r.opId)).size, 1);
   await end(a);
 });

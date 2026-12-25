@@ -4,7 +4,8 @@ const sItems=s=>X.live.filter(r=>S4.includes(r.type)&&(s.ids.includes(X.rt(r))||
 const sSales=s=>sum(sItems(s).filter(r=>r.type=='sale'),r=>r.amt),sGross=s=>sum(sItems(s),r=>onF(r,s.f)),sNet=s=>sGross(s)-s.comm-(s.xd||0);
 // مجموع المصاريف مقترح، ولو اتكتب غيره الفرق يفضل بند باين لوحده في التصفية
 const setE=d=>-sum(d.rep?sItems(X.live.find(r=>r.id==d.rep)).filter(r=>r.type!='sale'):open(d.a,S4).filter(r=>r.type!='sale'),r=>onF(r,d.a));
-const setD=d=>d.xs?num(d.xs)-setE(d):(d.rep&&X.live.find(r=>r.id==d.rep).xd)||0;
+// xs فاضية = اتمسحت، فيرجع المسجّل من غير فرق. وundefined = ماتلمستش، فيفضل القديم
+const setD=d=>d.xs?num(d.xs)-setE(d):d.xs===''?0:(d.rep&&X.live.find(r=>r.id==d.rep).xd)||0;
 const setW=d=>d.xw||(d.rep&&X.live.find(r=>r.id==d.rep).xr)||'فرق مصاريف';
 // اتصفّت ولسه فلوسها عندك
 // تصفية اتعدّلت ولسه ماتأكدتش: الرصيد بعمولتها الجديدة، زي ما التنبيه بيقول
@@ -30,7 +31,7 @@ const kpR=(d,x)=>{const cl=d.kp?'keep':'out',c=kpL(x),L=x.s.cf||[],cf=x.add?[...
 const kpZ=(d,kp)=>{const x=sFix(d);return bal(x.s.f)-(x.n-x.s.comm)-(setD(d)-(x.s.xd||0))-(kpA(d,kp)-(x.s.adj||0))};
 const kpB=(d,v)=>{const x=sFix(d),c=!x.add&&kpL(x),z=kp=>{const b=kpZ(d,kp);return`<small>${b?`الرصيد ${b<0?'عليه':'له'} ${m$(Math.abs(b))}`:'الرصيد 0'}</small>`},b=(k,t)=>B('save',k,t+z(k=='k'),'go'+(c&&(c.cl=='keep')!=(k=='k')?' alt':''),c?`aria-pressed="${(c.cl=='keep')==(k=='k')}"`:'');return`<p class="kpt">الفرق <b class="n">${m$(Math.abs(v))}</b> ${v>0?'له':'عليه'}</p><div class="kp2">${b('s','اتحاسبنا')}${b('k','لسه في حسابه')}</div>`};
 const poT=s=>s.out.was===s.out.now?`<div class="df">تغيّرت دفعة بعد تسوية <b class="n">${m$(Math.abs(s.out.was))}</b> ${s.out.was>0?'له':'عليه'} خارج الحساب. هل ما زال مبلغ التسوية صحيحًا؟</div>`:`<div class="df">تغيّرت دفعة بعد التسوية. المبلغ الذي تمت تسويته كان <b class="n">${m$(Math.abs(s.out.was))}</b> ويصبح <b class="n">${m$(Math.abs(s.out.now))}</b>.</div>`;
-function sRec(d){const x=sFix(d),I=sItems(x.s);return I.some(r=>r.type=='sale')&&!I.some(r=>r.type=='sale'&&!r.amt)?[{type:'settle',f:x.s.f,ids:x.s.ids,comm:x.n,xd:setD(d),xr:setW(d),net:x.net,base:sSales(x.s),...kpR(d,x)}]:[]}
+function sRec(d){const x=sFix(d),I=sItems(x.s);return I.some(r=>r.type=='sale')&&!I.some(r=>r.type=='sale'&&!r.amt)?[{type:'settle',f:x.s.f,ids:x.s.ids,comm:x.n,...(num(d.pc)?{pc:num(d.pc)}:{}),xd:setD(d),xr:setW(d),net:x.net,base:sSales(x.s),...kpR(d,x)}]:[]}
 // آخر الحساب: اللي كان قبل الدورة، واللي اتدفع من أولها، والباقي = الرصيد بعد التصفية بالظبط
 const setZ=d=>{const O=open(d.a,S4),in0=sum(O,r=>onF(r,d.a)),net=in0-num(d.n)-setD(d),left=bal(d.a)-num(d.n)-setD(d),c=cyD(d.a),paid=sum(X.live.filter(r=>pfA(r)&&r.f==d.a&&r.date>=c),pfA);return{net,left,paid,old:left-net+paid}};
 const leftT=v=>v<0?`باقي عليه ${m$(-v)}`:v?`باقي له ${m$(v)}`:'لا يوجد باقٍ';
@@ -39,7 +40,7 @@ const setX=d=>{const rs=d.rep&&X.live.find(r=>r.id==d.rep),O=rs?sItems(rs):open(
  if(!S1.length)return'<p class="mu">لا توجد فواتير مفتوحة لهذه المزرعة.</p>';
  let top='';if(rs){const x=sFix(d),a=Math.abs(x.add),b=Math.abs(x.df-x.add);top=x.df?`<div class="df">الصافي كان <b class="n">${m$(rs.net)}</b> وبقى <b class="n">${m$(x.net)}</b><br>${b?`${a?'منه ':''}<b class="n">${m$(b)}</b> ${x.df>0?'أُضيف إلى':'خُصم من'} رصيده المتبقي.`:''}</div>`:rs.out?poT(rs):'<p class="mu">مطابقة، دون فرق.</p>'}
  const days=[...new Set(O.map(r=>r.date))].sort();
- const cell=(k,v)=>`<button type="button" class="fd ${d.act==k?'on':''}" data-a="act" data-v="${k}" aria-label="${{n:'العمولة',xs:'المصاريف',pc:'النسبة'}[k]} ${v}"><b class="n">${v}</b></button>`,XE=setE(d)+setD(d);
+ const cell=(k,v)=>nI(d,k,{n:'العمولة',xs:'المصاريف',pc:'النسبة'}[k],v,'','',1),XE=setE(d)+setD(d);
  return`${rs?top:pf(d.a)}<table class="stt"><tr><td>البيع</td><td><b class="n">${m$(g)}</b></td></tr><tr><td>العمولة ${cell('pc',d.act!='pc'&&!d.pc&&num(d.n)==comm(setG(d),...rtF(d.a))&&rtF(d.a)[1]!=100?'\u200f'+rtF(d.a).join(' على ')+'\u200f':setP(d)+'%')}</td><td>${cell('n',m$(num(d.n)))}</td></tr><tr><td>المصاريف</td><td>${cell('xs',m$(XE))}</td></tr>${setD(d)?`<tr class="xw0"><td colspan="2"><input class="tx1" data-d="xw" value="${esc(setW(d))}" aria-label="سبب الفرق" autocomplete="off"><b class="n">${m$(-setD(d))}</b></td></tr>`:''}<tr class="tt"><td>صافي التصفية</td><td><b class="n">${m$(sum(R,x=>x[1]))}</b></td></tr>${rs?'':(z=>`${z.old?`<tr><td>${z.old>0?'له':'عليه'} من قبل الدورة</td><td><b class="n">${m$(z.old)}</b></td></tr>`:''}${z.paid?`<tr><td>مدفوع سابقًا</td><td><b class="n">${m$(-z.paid)}</b></td></tr>`:''}<tr class="tt lft"><td>${z.left<0?'باقي عليه':'باقي له'}</td><td><b class="n">${m$(Math.abs(z.left))}</b></td></tr>`)(setZ(d))}</table>${!rs&&bx(d.a)>0?`<p class="mu">عنده <b class="n">${m$(bx(d.a))}</b> بكش.</p>`:''}<div class="hd0 ft0">${rwF('how','','طريقة الحساب','',d.how)}${d.how?`<div class="fx0">${setH(d)}</div>`:''}${rwF('ins','','تفاصيل الدورة',`<i>${nW(S1.length,'فاتورة','فاتورتين','فواتير')}</i>`,d.ins)}</div>${!d.ins?'':days.map(x=>`${S1.filter(r=>r.date==x).map(r=>B('edit',r.id,`<span class="tx"><b>${esc(nm(r.m))} · ${r.boxes} بكش</b><small>${dm(x)}</small></span><span class="n">${m$(r.amt)}</span><em>تعديل</em>`,'rw')).join('')}${B('cday',d.a+'|'+x,`<span class="tx"><b>مصاريف ${dm(x)}</b></span><span class="n">${m$(-sum(O.filter(r=>r.date==x&&r.type!='sale'),r=>onF(r,d.a)))}</span><em>فتح</em>`,'rw')}`).join('')}`};
 const setP=d=>d.pc||(setG(d)?(num(d.n)==comm(setG(d),...rtF(d.a))?(x=>x[0]/x[1]*100)(rtF(d.a)):num(d.n)/setG(d)*100).toFixed(2):'0');
 // ---- المبلغ اللي لسه ماتأكدش على المزرعة ----
