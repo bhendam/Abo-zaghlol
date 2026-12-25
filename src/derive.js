@@ -177,11 +177,15 @@ export function outsideNow(idx, live, st, extra = 0) {
   const fixes = last ? idx.paidFixes.filter(p => p.farmId === st.farmId && p.at > order(last)) : [];
   const from = confirms.findIndex(c => c.closed && fixes.some(p => idx.order.get(p.root) < order(c)));
   if (!st.pending && from < 0) return { ...plain, now: 0 };
-  const stages = []; // [الباقي بعد كل تصفية وبعد المدفوعات اللي وراها]
+  const stages = [], seen = []; // [الباقي بعد كل تصفية وبعد المدفوعات اللي وراها]، ورقم كل تصفية
   for (const r of statement({ live }, st.farmId)) {
-    if (r.id === st.id || (stages.length && r.type === 'settlement')) stages.push(r.after);
+    if (r.id === st.id || (stages.length && r.type === 'settlement')) { stages.push(r.after); seen.push(r.id); }
     else if (stages.length && r.settlementId) stages[stages.length - 1] = r.after;
     else if (stages.length && (r.type === 'farm_payment' || r.type === 'farm_collection')) stages[stages.length - 1] += r.amount;
+    else { // بيعة أو مصروف اتكتبوا على التصفية بعدها بنفس تاريخها، فسطرهم تحتها في الكشف
+      const i = seen.indexOf(idx.covered.get(rootOf(idx.recs.get(r.id))));
+      if (i >= 0) for (let k = i; k < stages.length; k++) stages[k] += r.amount;
+    }
   }
   const part = (d, shift) => outsidePart(d, stages.map(s => s + shift));
   if (from >= 0) {

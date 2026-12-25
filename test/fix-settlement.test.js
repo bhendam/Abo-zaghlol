@@ -258,3 +258,33 @@ test('عشوائي: تعديل الدفعة بعد «اتحاسبنا» بيوص
   }
   assert.ok(seen > 50, seen);
 });
+
+test('المصاريف لوحدها على تصفية مدفوعة: السؤال يظهر بالرقم الصح، زيادة أو نقصان، والدفع في نفس اليوم أو بعده', () => {
+  for (const date of ['2026-12-11', '2026-12-12']) for (const [costs, close] of [[700, -200], [400, 100]]) for (const how of ['acceptClose', 'keepOpen']) {
+    const b = start({ costs: [500] }); b.do('payFarm', { farmId: 'f1', amount: EGP(91500), date });
+    fix(b, { costTotal: EGP(costs) });
+    assert.throws(() => b.do('reconfirm', { id: b.id }), e => e.code === 'CONFIRM' && e.close === EGP(close));
+    answer(b, how);
+    assert.deepEqual([farm(b), st(b).pending], [how === 'keepOpen' ? close : 0, null]);
+  }
+});
+
+test('مصروف أو بيعة اتكتبوا متأخر بتاريخ التصفية نفسه: نفس السؤال، حتى لو بعدها تصفية في نفس اليوم', () => {
+  for (const two of [false, true]) for (const late of ['expense', 'sale']) {
+    const b = book('2026-12-28'), date = '2026-12-10';
+    b.do('sale', sale({ date, amount: EGP(96000) })); b.do('settle', settle({ date })); b.id = b.s.settlements[0].id;
+    b.do('payFarm', { farmId: 'f1', amount: EGP(92000), date });
+    if (two) { b.do('sale', sale({ date, amount: EGP(48000) }), { openCycle: true }); b.do('settle', settle({ date })); b.do('payFarm', { farmId: 'f1', amount: EGP(46000), date }); }
+    if (late === 'expense') { if (two) continue; ok(b, 'expense', { date, farmId: 'f1', category: 'عمال', amount: EGP(300) }); }
+    else { const i = sale({ date, amount: EGP(24000) }), n = EGP(23000); b.do('sale', i, { toSettled: b.id, acceptNetDelta: n }); }
+    answer(b);
+    assert.deepEqual([b.saw?.close, farm(b)], [late === 'sale' ? EGP(23000) : -EGP(300), 0], `${late} ${two}`);
+  }
+  // مصاريف التصفية الأولى بعد تصفية تانية في نفس اليوم، والتانية مدفوعة كمان
+  const b = book('2026-12-28'), date = '2026-12-10';
+  b.do('sale', sale({ date, amount: EGP(96000) })); b.do('settle', settle({ date })); b.id = b.s.settlements[0].id;
+  b.do('payFarm', { farmId: 'f1', amount: EGP(92000), date });
+  b.do('sale', sale({ date, amount: EGP(48000) }), { openCycle: true }); b.do('settle', settle({ date }));
+  fix(b, { costTotal: EGP(200) }); answer(b);
+  assert.deepEqual([b.saw.close, farm(b)], [-EGP(200), 46000]);
+});
