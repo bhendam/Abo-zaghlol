@@ -5,7 +5,9 @@ const dt=s=>{const[y,m,d]=s.split('-');return new Date(+y,m-1,+d)};
 const plus=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return mk(d)};
 const today=()=>mk(new Date());
 const DN=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-const dn=s=>DN[dt(s).getDay()],dm=s=>{const[,m,d]=s.split('-');return`${d}/${m}`};
+// تاريخ أقدم من 60 يوم في سنة تانية: السنة تبان. أول يناير مايزحمش القوايم بسنة امبارح
+let yrM='';const yrX=()=>{const t=today();if(yrM[0]!=t)yrM=[t,(x=>x<t.slice(0,4)+'-01-01'?x:t.slice(0,4)+'-01-01')(plus(t,-60))];return yrM[1]};
+const dn=s=>DN[dt(s).getDay()],dm=s=>{const[,m,d]=s.split('-');return`${d}/${m}${s<yrX()?'/'+s.slice(0,4):''}`};
 const friday=s=>plus(s,-((dt(s).getDay()+2)%7));
 const nf=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const m$=v=>nf.format(v),N=v=>`<span class="n">${v<0?'−'+nf.format(-v):nf.format(v)}</span>`;
@@ -62,9 +64,9 @@ function seed(){
 
 // ---- الحساب: كل الأرصدة من السجل ----
 let db,X;
-const EFF={open:r=>r.p=='WH'?[]:[[r.p,r.amt]],sale:r=>r.amt?[[r.m,r.amt],[r.f,r.amt]]:[],coll:r=>[[r.m,-r.amt]],disc:r=>[[r.m,-r.amt]],payF:r=>[[r.f,-r.amt]],adv:r=>[[r.d,-r.amt]],payD:r=>[[r.d,-r.amt]],payI:r=>[[r.i,-r.amt]],
+const EFF={open:r=>r.p=='WH'?[]:[[r.p,r.amt]],sale:r=>r.amt?[[r.m,r.amt],[r.f,r.amt]]:[],coll:r=>[[r.m,-r.amt]],disc:r=>[[r.m,-r.amt]],payF:r=>[[r.f,-r.amt]],colF:r=>[[r.f,r.amt]],adv:r=>[[r.d,-r.amt]],payD:r=>[[r.d,-r.amt]],payI:r=>[[r.i,-r.amt]],
  ice:r=>[[r.i,r.q*r.sp],...(r.wt?[]:[[r.f,-r.q*r.fp]])],trip:r=>[[r.d,r.sf],...(r.f?[[r.f,-r.ff]]:[])],exp:r=>[[r.f,-r.amt]],settle:r=>[[r.f,-r.comm-(r.xd||0)-(r.adj||0)]]};
-const TYPE={open:'رصيد بداية',sale:'فاتورة بيع',coll:'تحصيل',disc:'خصم',payF:'مدفوع للعميل',adv:'سلفة',payD:'مدفوع للسائق',payI:'مدفوع للمصنع',ice:'ثلج',trip:'رحلة',exp:'مصروف',settle:'تصفية',box:'بكش',no:'لا يوجد',cx:'مصروف شركة',bfix:'تصحيح بكش',audit:'جرد',dclr:'تصفير عدّاد'};
+const TYPE={open:'رصيد بداية',sale:'فاتورة بيع',coll:'تحصيل',disc:'خصم',payF:'مدفوع للعميل',colF:'محصّل من العميل',adv:'سلفة',payD:'مدفوع للسائق',payI:'مدفوع للمصنع',ice:'ثلج',trip:'رحلة',exp:'مصروف',settle:'تصفية',box:'بكش',no:'لا يوجد',cx:'مصروف شركة',bfix:'تصحيح بكش',audit:'جرد',dclr:'تصفير عدّاد'};
 // أثر البكش: [المكان، سليم، تالف]. اللي عند جهة خرج سليم، فيتخصم منها سليم حتى لو رجع تالف
 const boxEff=r=>r.type=='open'?(r.boxes?[[r.p,r.boxes,r.bad||0]]:[]):r.type=='sale'?(r.boxes?[[r.f,-r.boxes,0],[r.m,r.boxes,0]]:[]):r.type=='box'&&r.to=='#REP'?[['WH',r.ok,-r.bad]]:r.type=='box'?[r.from=='WH'||r.from[0]=='#'?[r.from,-r.ok,-r.bad]:[r.from,-r.ok-r.bad-(r.w||0),0],[r.to,r.ok,r.bad]]:r.type=='bfix'?[['WH',r.to=='ok'?r.n:-r.n,r.to=='ok'?-r.n:r.n]]:[];
 function calc(){
@@ -104,10 +106,10 @@ const ordU=()=>{const T=today(),u=new Map(),t=new Map();X.live.forEach((r,i)=>en
 const ordS=L=>{const{u}=ordU();return[...L].sort((a,b)=>(u.get(b.id)||0)-(u.get(a.id)||0))};
 const topN=(L,n)=>{const{t}=ordU(),H=L.slice(0,n);return[...H,...L.slice(n).filter(e=>t.has(e.id)||e.id==S.hot).sort((a,b)=>(t.get(a.id)??1e9)-(t.get(b.id)??1e9))]};
 const recent=kind=>ordS(of(kind).filter(live));
-const avgBox=()=>{const s=X.live.filter(r=>r.type=='sale'&&r.amt&&r.boxes).slice(-21).map(r=>r.amt/r.boxes).sort((a,b)=>a-b),n=s.length;return n?(s[(n-1)>>1]+s[n>>1])/2:0};
+const avgBox=()=>{const s=X.live.filter(r=>r.type=='sale'&&r.amt&&r.boxes).slice(-21).map(r=>r.amt/r.boxes).sort((a,b)=>a-b),n=s.length;return n>4?(s[(n-1)>>1]+s[n>>1])/2:0};
 // الرقم ناقص أصفار أو زايد؟ بنقترحه مظبوط
 const fixPrice=(a,b)=>{const v=avgBox();return[1e3,100,10,.1,.01,.001].map(k=>Math.round(a*k)).find(x=>x&&x/b>v*.6&&x/b<v*1.6)||0};
-const oddPrice=(a,b)=>{const v=avgBox();if(!a||!b||!v)return'';const p=a/b;return p<v*.5||p>v*1.8?`البكشة بـ ${N(Math.round(p*100)/100)}، والمعتاد حوالي ${N(round50(v))}. راجع الأصفار.`:''};
+const oddPrice=(a,b)=>{const v=avgBox();if(!a||!b||!v)return'';const p=a/b;return p<v*.5||p>v*1.8?`البكشة بـ ${N(p<100?Math.round(p*100)/100:Math.round(p))}، والمعتاد ${N(round50(v))}.`:''};
 
 const isP=id=>!!id&&id!='WH'&&id[0]!='#';
 const $=(q,r=document)=>r.querySelector(q);const nW=(n,a,b,c)=>n==1?a:n==2?b:`${n} ${c}`;

@@ -5,7 +5,9 @@ const dt=s=>{const[y,m,d]=s.split('-');return new Date(+y,m-1,+d)};
 const plus=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return mk(d)};
 const today=()=>mk(new Date());
 const DN=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-const dn=s=>DN[dt(s).getDay()],dm=s=>{const[,m,d]=s.split('-');return`${d}/${m}`};
+// تاريخ أقدم من 60 يوم في سنة تانية: السنة تبان. أول يناير مايزحمش القوايم بسنة امبارح
+let yrM='';const yrX=()=>{const t=today();if(yrM[0]!=t)yrM=[t,(x=>x<t.slice(0,4)+'-01-01'?x:t.slice(0,4)+'-01-01')(plus(t,-60))];return yrM[1]};
+const dn=s=>DN[dt(s).getDay()],dm=s=>{const[,m,d]=s.split('-');return`${d}/${m}${s<yrX()?'/'+s.slice(0,4):''}`};
 const friday=s=>plus(s,-((dt(s).getDay()+2)%7));
 const nf=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
 const m$=v=>nf.format(v),N=v=>`<span class="n">${v<0?'−'+nf.format(-v):nf.format(v)}</span>`;
@@ -62,7 +64,7 @@ function seed(){
 
 // ---- الحساب: كل الأرصدة من السجل ----
 let db,X;
-const EFF={open:r=>r.p=='WH'?[]:[[r.p,r.amt]],sale:r=>r.amt?[[r.m,r.amt],[r.f,r.amt]]:[],coll:r=>[[r.m,-r.amt]],disc:r=>[[r.m,-r.amt]],payF:r=>[[r.f,-r.amt]],adv:r=>[[r.d,-r.amt]],payD:r=>[[r.d,-r.amt]],payI:r=>[[r.i,-r.amt]],
+const EFF={open:r=>r.p=='WH'?[]:[[r.p,r.amt]],sale:r=>r.amt?[[r.m,r.amt],[r.f,r.amt]]:[],coll:r=>[[r.m,-r.amt]],disc:r=>[[r.m,-r.amt]],payF:r=>[[r.f,-r.amt]],colF:r=>[[r.f,r.amt]],adv:r=>[[r.d,-r.amt]],payD:r=>[[r.d,-r.amt]],payI:r=>[[r.i,-r.amt]],
  ice:r=>[[r.i,r.q*r.sp],...(r.wt?[]:[[r.f,-r.q*r.fp]])],trip:r=>[[r.d,r.sf],...(r.f?[[r.f,-r.ff]]:[])],exp:r=>[[r.f,-r.amt]],settle:r=>[[r.f,-r.comm-(r.xd||0)-(r.adj||0)]]};
 
 export { seed };

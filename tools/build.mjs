@@ -51,6 +51,7 @@ function screens() {
   js.arc = patch(js.arc, [["['مدفوع بعد التصفية',-z.after]", "['خصم علف',-z.fd],['مدفوع بعد التصفية',-z.after],['سماح',-z.fg]"]], 'arc.js');
   js.form = patch(js.form, [['التعديل في النسخة القادمة', 'تُعدّل من صفحة العلف']], 'form.js');
   js.first = patch(js.first, [['{id:uid(),kind:base,name:n};', '{id:uid(),kind:base,name:n,...(k==\'ice\'?{sp:ar(r.sp),fp:ar(r.fp)}:{})};']], 'first.js');
+  js.flow = patch(js.flow, [["ODK='samak2-odd'", "ODK=parent.HOST.key+'odd'"]], 'flow.js');
   const cut = js.start.indexOf('function start(d)');
   if (cut < 0) throw new Error('start.js: مافيش start');
   js.start = patch(js.start.slice(0, cut), [["document.addEventListener('click',guard);", ''], ["addEventListener('popstate',()=>{arm=0;", 'APP.back=()=>{arm=0;'], ['else return;draw();guard()});', 'else return 0;draw();return 1};'], ["const guard=()=>{if(!arm)try{history.pushState({s:1},'');arm=1}catch{}}", 'let guard=()=>{}']], 'start.js');

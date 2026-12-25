@@ -48,7 +48,7 @@ const flush=()=>{const t=tx;tx=null;if(!t?.recs.length)return Promise.resolve();
 const snap=()=>structuredClone({S,toast,undoL});
 const restore=s=>{({S,toast,undoL}=structuredClone(s));fresh()};
 // اللي الشاشة قالته قبل الحفظ عن التصفية، عشان مايتسألش عليه تاني
-const said=()=>{const d=S.d;try{return{cov:d?covW(d):'',add:d?.op=='settle'&&d.rep?Math.round(sFix(d).add*100):null}}catch{return{cov:'',add:null}}};
+const said=()=>{const d=S.d;try{return{cov:d?covW(d):'',...(d?.op=='settle'&&d.rep?{add:Math.round(kpV(d)*100),z:[0,1].map(k=>Math.round(kpZ(d,k)*100))}:{add:null,z:[]})}}catch{return{cov:'',add:null,z:[]}}};
 APP.act=fn=>{if(busy)return;redate();lastAt=Date.now();shown=said();run(fn,snap())};
 function run(fn,s,lt,cl){acting=1;late=lt;closeAs=cl;tx=null;let er;try{fn()}catch(e){er=e}acting=0;late=closeAs=undefined;if(!er)return finish(s);
  if(er.code=='NO_CYCLE'&&er.settled){const day=db.L.findLast(r=>r.type=='sale'&&r.f==er.farmId)?.date,st=H.book.state.settlements.find(x=>x.id==er.settled);restore(s);
@@ -59,10 +59,10 @@ function run(fn,s,lt,cl){acting=1;late=lt;closeAs=cl;tx=null;let er;try{fn()}cat
  if(er.code=='CONFIRM'&&er.close!==undefined&&!cl){const n=er.close;restore(s);busy=1;shown.add=n;
   H.ask({t:'فرق بعد التصفية والدفع',x:`${m$(Math.abs(n)/100)} ${n>0?'للعميل':'على العميل'}.`,b:[['out','اتحاسبنا'],['keep','لسه في حسابه']]}).then(v=>{busy=0;if(v)run(fn,s,lt,v);else draw()});return}
  restore(s);tell(words(er));draw()}
-const asks=(t)=>{const A=[],n=v=>m$(v/100);
+const asks=t=>{const A=[],n=v=>m$(v/100);
  for(const q of t.settled())if(!shown.cov.includes(`ويصبح ${n(q.now)}،`))A.push(`ضمن تصفية ${nm(q.farmId)} ${dm(q.date)}. صافيها كان ${n(q.was)} ويصبح ${n(q.now)}، وتحتاج تأكيدًا جديدًا.`);
  for(const q of t.asks){if(q.kind=='close'&&q.amount!==shown.add)A.push(`${n(Math.abs(q.amount))} ${q.amount>0?'للعميل':'على العميل'} ${q.pick=='keep'?'تبقى في حسابه':'تمت تسويتها خارج البرنامج'}.`);
-  if(q.kind=='balance')A.push(`رصيد المزرعة ${n(q.before)} ويصبح ${n(q.after)}.`);
+  if(q.kind=='balance'&&!(q.after!==q.before&&shown.z.includes(q.after)))A.push(`رصيد المزرعة ${n(q.before)} ويصبح ${n(q.after)}.`);
   if(q.kind=='future')A.push(`التاريخ ${dm(q.date)} بعد اليوم.`);
   if(q.kind=='pending')A.push(q.boxes?`${nW(q.boxes,'وارد واحد','واردين','واردات')} بانتظار الفرز، والجرد لا يشملها.`:`بانتظار التأكيد: ${[q.ice&&nW(q.ice,'ثلج','ثلج مرتين','مرات ثلج'),q.trips&&nW(q.trips,'رحلة','رحلتين','رحلات')].filter(Boolean).join(' و')}. لا تدخل في هذه التصفية.`)}
  return[...new Set(A)]};
@@ -85,13 +85,21 @@ document.addEventListener('click',()=>H.guard(),true);
 // علف العميل في تصفية السمك: الباقي من السابق والجديد للعلم، والخصم اختياري وبره العمولة وصافي التصفية
 const fdOf=d=>{const f=H.engine.feedAtSettlement(H.book.state,d.rep?{settlementId:d.rep}:{farmId:d.a,date:d.date});return{p:f.previous/100,n:f.fresh/100,t:f.total/100}};
 const fdV=d=>d.fe==null?X.live.find(r=>r.id==d.rep)?.fd||0:num(d.fe);
+// مبلغ الفرق ورصيد كل اختيار من الحسابات نفسها، قبل الحفظ: نفس الرقم اللي هيتسجّل
+{let k='',v=null;const ask=(d,x)=>{const st=H.book.state.settlements.find(s=>s.id==d.rep);if(!st)return null;const cm=Math.round(x.n*100),xd=Math.round(setD(d)*100),fix={id:st.id,...(cm!=st.commissionNow?{commission:cm}:{}),...(xd!=st.costDiff?{costTotal:st.costsNow-st.costDiff+xd}:{})};
+  try{H.book.begin().add([...(Object.keys(fix).length>1?[{op:'fixSettlement',input:fix}]:[]),s=>s.settlements.find(z=>z.id==st.id).pending?{op:'reconfirm',input:{id:st.id}}:null]);return{add:0}}catch(e){return e.code=='CONFIRM'&&e.close!==undefined?{add:e.close/100,after:e.after/100}:null}};
+ const at=(d,x)=>{const t=[d.rep,x.n,setD(d),H.book.ledger.at(-1)?.id].join();if(t!=k){k=t;v=ask(d,x)}return v};
+ const f0=sFix,z0=kpZ;sFix=d=>{const x=f0(d),q=!tx&&at(d,x);return q?{...x,add:q.add}:x};
+ kpZ=(d,kp)=>{const q=!tx&&at(d,f0(d));return q&&q.after!==undefined?q.after+(kp?q.add:0):z0(d,kp)}}
+// دفعة اتغيّرت بعد «اتحاسبنا»: الاختيار من الشاشة بيوصل زي الفرق العادي
+{const k0=kpR;kpR=(d,x)=>({...k0(d,x),...(x.s.out?{cl:d.kp?'keep':'out'}:{})})}
 {const f0=flds;flds=d=>d.op=='settle'&&d.a&&fdOf(d).t>0?[...f0(d),['fe','خصم علف']]:f0(d);
  const z0=setZ;setZ=d=>{const z=z0(d);return{...z,left:z.left-fdV(d)}};
  const r0=recs;recs=d=>{const R=r0(d),v=d.op=='settle'?fdV(d):0;return v&&R.length?[{...R[0],fd:v},...R.slice(1)]:R};
  const x0=setX;setX=d=>{const h=x0(d),f=d.a&&fdOf(d),v=f&&fdV(d);if(!f||!(f.t>0||v))return h;
-  const l=(t,x)=>x?`<tr><td>${t}</td><td><b class="n">${m$(x)}</b></td></tr>`:'';
-  const t=`${l('علف من السابق',f.p)}${l('علف جديد',f.n)}<tr><td>خصم علف <small>اختياري، الباقي ${m$(f.t-v)}</small></td><td><button type="button" class="fd ${d.act=='fe'?'on':''}" data-a="act" data-v="fe" aria-label="خصم علف ${m$(v)}"><b class="n">${m$(v)}</b></button></td></tr>`;
-  const at=h.indexOf('<tr class="tt lft">'),i=at<0?h.indexOf('</table>',h.indexOf('class="stt"')):at;return i<0?h:h.slice(0,i)+t+h.slice(i)}}
+ const l=(t,x)=>x?`<tr class="fdi"><td>${t}</td><td><b class="n">${m$(x)}</b></td></tr>`:'',cut=v?`<tr><td>خصم علف</td><td><b class="n">${m$(-v)}</b></td></tr>`:'',
+  info=`<tr class="fdi fdh"><td colspan="2">علف العميل، للعلم</td></tr>${l('من السابق',f.p)}${l('جديد',f.n)}<tr class="fdi"><td>خصم من التصفية <small>اختياري، الباقي ${m$(f.t-v)}</small></td><td><button type="button" class="fd ${d.act=='fe'?'on':''}" data-a="act" data-v="fe" aria-label="خصم علف ${m$(v)}"><b class="n">${m$(v)}</b></button></td></tr>`;
+ const s=h.indexOf('class="stt"'),e=h.indexOf('</table>',s),at=h.indexOf('<tr class="tt lft">',s),i=at<0?e:at;return s<0?h:h.slice(0,i)+cut+h.slice(i,e)+info+h.slice(e)};}
 
 APP.refresh=()=>{if(tx||busy)return;fresh();S.hold=S.hold.filter(d=>!d.rep||X.live.some(r=>r.id==d.rep));if(S.d?.rep&&!X.live.some(r=>r.id==S.d.rep))S.d=null;for(const k of['sid'])if(S[k]&&!X.E[S[k]]){S.tab='home';S.sid=''}draw()};
 APP.run=(a,v)=>APP.act(()=>{X2[a](v);draw()});

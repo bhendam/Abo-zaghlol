@@ -54,18 +54,29 @@ test('تصليح فاتورة مزرعة مدفوعة: «اتحاسبنا» ول
     const e = await a.page.evaluate(id => { const go = o => HOST.book.begin().add([{ op: 'edit', input: { id, amount: 10000000 }, opts: o }]); const t = go({}); return HOST.book.commit(t, { from: 'test' }).then(() => HOST.book.state.settlements[0]); }, sale.id);
     assert.ok(e.pending); assert.equal(await a.cash('f1'), 3700);
     const n = (await a.ledger()).length;
-    await a.f.evaluate(id => APP.open('edit', id, 'screens'), e.id); await a.f.locator('.fl [data-a=save],.fl .df').first().waitFor();
-    const press = async () => { const k = a.f.locator(`.fl [data-a=${pick}],.fl [data-v=${pick}]`); if (await k.count()) return k.first().click(); await a.save(); await a.page.locator('#dlg [data-v=out]').waitFor(); };
-    await press();
-    if (await a.page.locator('#dlg [data-v=out]').count()) {
-      assert.match(await a.page.locator('#dlg').innerText(), /3,700 للعميل/);
-      await a.dlg(null); assert.equal((await a.ledger()).length, n, 'إلغاء من غير تسجيل');
-      await press(); await a.dlg(pick);
-    }
+    await a.f.evaluate(id => APP.open('edit', id, ''), e.id); await a.f.locator('.fl [data-a=save],.fl .df').first().waitFor();
+    assert.match(await a.f.locator('.kpt').innerText(), /3,700 له/);
+    const press = async v => { await a.page.waitForTimeout(470); await a.f.locator(`.kp2 [data-v=${v}]`).click(); await a.quiet(); };
+    await press(pick === 'out' ? 's' : 'k');
     await a.page.waitForFunction(() => !HOST.book.state.settlements[0].pending);
     const v = await a.page.evaluate(() => HOST.book.state.settlements[0].confirms.map(x => [x.closed, x.kept]));
     assert.deepEqual([v, await a.cash('f1')], [[pick === 'out' ? [370000, 0] : [0, 370000]], left]); assert.equal((await a.ledger()).length, n + 1);
     assert.equal(await a.page.locator('#dlg button').count(), 0, 'سؤال واحد بس'); assert.deepEqual(a.errors, []);
-    await c.close();
+    // تغيير الرأي من نفس الصفحة، وبعده تعديل العمولة: ضغطة واحدة كل مرة ومن غير سؤال زيادة
+    const again = async v => { await a.f.evaluate(id => APP.open('edit', id, ''), e.id); await a.f.locator('.kp2').waitFor(); await press(v); assert.equal(await a.page.locator('#dlg button').count(), 0); };
+    await again(pick === 'out' ? 'k' : 's'); assert.equal(await a.cash('f1'), pick === 'out' ? 3700 : 0);
+    await a.f.evaluate(id => APP.open('edit', id, ''), e.id); await a.f.locator('.fd[data-v=n]').click(); await a.keys('3000'); await a.f.locator('.ks2').first().click();
+    // الباقي له لسه ماتدفعش: الزيادة بتدخل رصيده من غير سؤال. ولو متحاسب: السؤال بيظهر
+    if (pick === 'keep') { assert.match(await a.f.locator('.kpt').innerText(), /1,150 له/); await press('s'); }
+    assert.equal(await a.page.locator('#dlg button').count(), 0); assert.equal(await a.cash('f1'), pick === 'out' ? 4850 : 0); assert.equal(await a.page.evaluate(() => HOST.book.state.settlements[0].commissionNow), 300000);
+    // الدفعة اتلغت بعد «اتحاسبنا»: التصفية بترجع محتاجة تأكيد، والتأكيد بيقفلها
+    await a.page.evaluate(() => { const b = HOST.book, p = b.state.live.find(r => r.type === 'farm_payment'); return b.commit(b.begin().add([{ op: 'cancel', input: { id: p.id } }]), { from: 'test' }); });
+    if (pick === 'keep') {
+    assert.equal(await a.page.evaluate(() => !!HOST.book.state.settlements[0].pending), true); const cash = await a.cash('f1');
+    await a.f.evaluate(id => APP.open('edit', id, ''), e.id); await a.save(); if (await a.page.locator('#dlg [data-v=y]').count()) await a.dlg('y');
+    assert.equal(await a.page.evaluate(() => !!HOST.book.state.settlements[0].pending), false); assert.ok(await a.cash('f1') > cash);
+    }
+    assert.equal(await a.cash('f1'), 97000);
+    assert.deepEqual(a.errors, []); await c.close();
   }
 });
