@@ -1,0 +1,92 @@
+// عمليات العلف. كل دالة بترجّع حركات عملية واحدة، زي ops.js. التعديل والإلغاء من edit و cancel نفسهم.
+import { fail } from './errors.js';
+import { rootOf } from './ref.js';
+import { maker, filled } from './make.js';
+import { clientDelta, clientOf, closeOver, needSource, amountOf } from './feed-rules.js';
+
+const simple = type => (state, input, ctx) => [maker(ctx)(type, input)];
+export const openFeed = simple('opening_feed');
+export const feedBill = simple('feed_bill');
+export const payFeedSupplier = simple('feed_payment');
+export const feedOrder = simple('feed_order');
+export const feedCollect = simple('feed_collection');
+export const feedBatch = (state, input, ctx) => [maker(ctx)('feed_batch', { parts: [], ...filled(input) })];
+export const feedLine = (state, input, ctx) => [maker(ctx)('feed_line', { date: state.feed.bills.get(input.billId)?.date, ...filled(input) })];
+
+const usable = e => e && !e.deleted && !e.archived;
+const defaultRoute = state => [...state.idx.entities.values()].find(e => e.kind === 'route' && e.business === 'feed' && e.isDefault && usable(e))?.entityId;
+// سعر الطن من التشغيلة أو البند، وسعر النقل من نوع الرحلة. الاتنين بيتنسخوا هنا، فتغييرهم بعدين مابيلمسش القديم
+export function feedSale(state, raw, ctx) {
+  const input = filled(raw), routeId = input.routeId ?? (input.driverId ? defaultRoute(state) : undefined);
+  const price = input.price ?? state.feed.sources.get(input.source)?.salePrice;
+  if (!price) { needSource(state.idx, input); fail('FIELD', 'اكتب سعر الطن'); }
+  return [maker(ctx)('feed_sale', { ...input, price, routeId, freight: input.freight ?? (input.driverId ? state.idx.entities.get(routeId)?.fare : undefined) })];
+}
+// سعر المرتجع لو هو سعر توزيعته مابيتكتبش، فبيفضل ماشي معاها
+export function ownPrice(state, r) {
+  const { price, ...rest } = r;
+  return r.type === 'feed_return' && price === state.idx.current.get(r.saleId)?.price ? rest : r;
+}
+export const feedReturn = (state, input, ctx) => [maker(ctx)('feed_return', ownPrice(state, { ...filled(input), type: 'feed_return' }))];
+// تصفية المخزن باليد: من غير كمية بتشيل كل الفاضل
+export function feedClear(state, raw, ctx) {
+  const input = filled(raw), left = state.feed.sources.get(input.source)?.left;
+  if (!input.kg && left <= 0) fail('EMPTY', 'مافيش فاضل يتصفّى');
+  return [maker(ctx)('feed_clear', { kg: left, ...input })];
+}
+// رحلة مكونات: على السواق بس. تمنها في التوريد بيتكتب باليد على المكتب
+export function feedTrip(state, raw, ctx) {
+  const input = filled(raw), routeId = input.routeId ?? (input.fare ? undefined : defaultRoute(state));
+  return [maker(ctx)('feed_trip', { ...input, routeId, fare: input.fare ?? state.idx.entities.get(routeId)?.fare })];
+}
+// المبلغ لازم يطابق الباقي، عشان المستخدم يبقى شاف هو بيقفل على كام
+export const closeFeedCycle = (state, input, ctx) => [maker(ctx)('feed_close', { ...input, amount: input.amount ?? 0 })];
+
+export const deductRec = (make, st, amount) => make('feed_deduct', { settlementId: st.id, farmId: st.farmId, date: st.date, amount });
+export function feedDeduct(state, { settlementId, amount }, ctx) {
+  const st = state.idx.recs.get(settlementId);
+  if (st?.type !== 'settlement') fail('DEDUCT', 'التصفية مش موجودة أو اتلغت');
+  return [deductRec(maker(ctx), st, amount)];
+}
+
+/* تعديل أو إلغاء جوه دورة مقفولة: المستخدم يوافق على الفرق ويكتب السبب. الفرق بيفضل جوه المقفول، ورصيد النهارده مابيتغيّرش */
+export function askClosed(state, old, next, reason, accepted) {
+  const { idx } = state;
+  const close = clientDelta(idx, old) && old.type !== 'feed_deduct' && closeOver(idx, old);
+  if (!close || (next && clientOf(idx, next) !== clientOf(idx, old))) return; // القواعد هترفض تغيير العميل
+  const back = next && old.type === 'feed_sale' ? followers(state, old).filter(r => closeOver(idx, r) === close) : [];
+  const delta = (next ? clientDelta(idx, next) : 0) - clientDelta(idx, old) - back.reduce((t, r) => t + amountOf({ kg: r.kg, price: next.price }) - amountOf({ kg: r.kg, price: old.price }), 0);
+  if (!delta) return;
+  if (accepted !== delta) fail('CONFIRM', 'دي في دورة علف متقفلة واتحاسبتوا عليها', { clientId: close.clientId, closeId: close.id, closedOn: close.date, closedDelta: delta });
+  if (!reason?.trim()) fail('NOTE', 'اكتب سبب التصحيح');
+}
+// مرتجعات ماشية مع سعر التوزيعة دي
+const followers = (state, sale) => [...state.idx.current.values()].filter(r => r.type === 'feed_return' && r.saleId === rootOf(sale) && r.price === undefined);
+function again(make, old, patch, opId) {
+  const { seq, hash, prevHash, id, opId: _, createdAt, ...body } = old;
+  return { ...make(old.type, { ...body, ...patch, replaces: old.id, root: rootOf(old) }), opId };
+}
+const linesOf = (state, bill) => state.feed.bills.get(rootOf(bill))?.lines.map(root => state.idx.current.get(root)) || [];
+/* حركات بتتعدّل مع الأصل في نفس العملية:
+   تاريخ الفاتورة اتغيّر: بنود نفس يومها بتتنقل معاها · سعر توزيعة مقفولة اتصحّح: مرتجعها اللي في دورة تانية بيثبت على سعره، فرصيدها مايتغيّرش */
+export function feedAlso(state, old, next, make) {
+  if (old.type === 'feed_bill' && old.date !== next.date) return linesOf(state, old).filter(l => l.date === old.date).map(l => again(make, l, { date: next.date }, next.opId));
+  if (old.type === 'feed_sale' && old.price !== next.price) return followers(state, old).filter(r => closeOver(state.idx, r) !== closeOver(state.idx, old)).map(r => again(make, r, { price: old.price }, next.opId));
+  return [];
+}
+export function cancelFeed(state, old, note, make) {
+  if (old.type === 'feed_bill') return [...linesOf(state, old), old].map(r => make('void', { voidOf: r.id, note }));
+  // طلب وصل جزء منه: اللي بيتشال هو الباقي، عشان اللي وصل مايتحسبش على طلب تاني
+  const order = old.type === 'feed_order' && state.feed.orders.find(o => o.recId === old.id);
+  if (order?.delivered) return [make('feed_order', { clientId: old.clientId, feedTypeId: old.feedTypeId, date: old.date, note: note || old.note, kg: order.delivered, replaces: old.id, root: rootOf(old) })];
+  return [make('void', { voidOf: old.id, note })];
+}
+
+// ليه الجهة دي ماتتحذفش من ناحية العلف، أو undefined
+export function feedBusy(state, id) {
+  const { suppliers, clients, orders, sources, lines } = state.feed;
+  if (suppliers.get(id)) return 'عليها رصيد علف، أرشفها بدل الحذف';
+  if (clients.get(id)?.left) return 'عليه علف، أرشفه بدل الحذف';
+  if (orders.some(o => o.clientId === id || o.feedTypeId === id)) return 'فيه طلب علف مفتوح';
+  if ([...sources.values()].some(s => s.feedTypeId === id && s.status !== 'done')) return 'لسه منه في المخزن';
+}
