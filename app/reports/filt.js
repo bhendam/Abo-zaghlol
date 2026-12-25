@@ -4,7 +4,7 @@
 const WC='#7a4b00';
 const fK=()=>S.sid&&isSub()?'st':S.tab,fS=(k=fK())=>(S.fl??={})[k]??={q:'',p:[],k:''},rfOn=(k=fK())=>{const F=fS(k);return!!(F.q.trim()||F.p.length||F.k)};
 // كل اسم له علاقة بالحركة: الجهتين والسواق والمزرعة والمصنع
-const pOf=r=>[...new Set([...ends(r),r.f,r.m,r.d,r.i,r.cl].filter(isP))];
+const pOf=r=>[...new Set([...ends(r),r.f,r.m,r.d,...(r.cars||[]).map(c=>c.d),r.i,r.cl].filter(isP))];
 const FT={merch:[['sale','فواتير',r=>r.type=='sale'],['pay','دفع وخصم',r=>['coll','disc'].includes(r.type)],['box','بكش عاد أو خرج',r=>r.type=='box'],['np','بدون سعر',r=>r.type=='sale'&&!r.amt]],
  farm:[['sale','بيع',r=>r.type=='sale'],['cost','ثلج ورحلات ومصاريف',r=>CT.includes(r.type)],['pay','تصفية ومدفوع',r=>['settle','payF','payB','fded','cls','kep','cadj'].includes(r.type)],['box','بكش',r=>r.type=='box'],['np','بدون سعر',r=>r.type=='sale'&&!r.amt]],
  driver:[['trip','رحلات',r=>TR.includes(r.type)],['adv','سلف',r=>r.type=='adv'],['pay','مدفوع',r=>r.type=='payD']],ice:[['ice','سحب',r=>r.type=='ice'],['pay','مدفوع',r=>r.type=='payI']],

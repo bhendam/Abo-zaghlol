@@ -10,6 +10,9 @@ import { buyerAges } from '../engine/buyers.js';
 import { alerts, pendingCosts, drafts } from '../engine/alerts.js';
 import { settleSuggestion } from '../engine/settle.js';
 import { isFeed } from '../engine/ref.js';
+import { tripsOf, freightOf } from '../engine/feed-rules.js';
+// نصيب سواق واحد من توزيعة راحت مع كذا سواق
+const share = (r, id) => { const cars = r.cars?.filter(c => c.d === id); return cars?.length ? { ...r, cars, d: id, r: cars[0].r, sf: sum(cars, c => c.sf) } : r; };
 
 const KIND = { client: 'client', farm: 'farm', merchant: 'merch', driver: 'driver', factory: 'ice', route: 'route' };
 const LOC = { '#PURCHASE': '#BUY', '#RECYCLE': '#REC', '#REPLACE': '#REP', '#LOSS': '#LOST' };
@@ -49,7 +52,8 @@ const SHOW = {
   settlement_confirm: r => r.closed ? { type: 'cls', f: r.farmId, st: r.settlementId, amt: r.closed } : r.kept ? { type: 'kep', f: r.farmId, st: r.settlementId, amt: r.kept } : null,
   // العلف اللي بيمس حساب سائق أو مزرعة. باقي العلف في شاشاته
   feed_trip: r => ({ type: 'ftrip', d: r.driverId, r: r.routeId, sf: r.fare }),
-  feed_sale: r => r.freight ? { type: 'fcar', d: r.driverId, r: r.routeId, cl: r.clientId, sf: r.freight } : null,
+  // توزيعة ممكن تروح مع كذا سواق. cars كل رحلة بسواقها وأجرتها، وsf مجموعهم
+  feed_sale: r => freightOf(r) ? { type: 'fcar', cars: tripsOf(r).map(t => ({ d: t.driverId, r: t.routeId, sf: t.freight })), d: tripsOf(r)[0].driverId, r: tripsOf(r)[0].routeId, cl: r.clientId, sf: freightOf(r) } : null,
   feed_deduct: r => ({ type: 'fded', f: r.farmId, st: r.settlementId, amt: r.amount }),
 };
 const forgive = (r, E) => { const k = { merchant: 'm', farm: 'f', driver: 'd', factory: 'i' }[E.get(r.entityId).kind]; return k === 'm' ? { type: 'disc', m: r.entityId, amt: r.amount, why: 'سماح' } : { type: 'fgv', [k]: r.entityId, amt: r.amount }; };
@@ -76,7 +80,7 @@ export function figures(ledger, { today }) {
   // كشف الجهة بالسطر، وكشف المخزن. الأرصدة بعد كل سطر من المحرك
   const book = new Map(), byId = new Map(live.map(r => [r.id, r]));
   const rows = id => { if (!book.has(id)) book.set(id, accountStatement(state, id).rows.filter(x => byId.has(x.id) && byId.get(x.id).type !== 'kep' && !(byId.get(x.id).type === 'cadj' && !x.amount))); return book.get(id); };
-  const led = id => rows(id).map(x => ({ r: byId.get(x.id), m: x.amount, b: x.boxes, am: x.after, ab: x.boxesAfter.intact }));
+  const led = id => rows(id).map(x => ({ r: share(byId.get(x.id), id), m: x.amount, b: x.boxes, am: x.after, ab: x.boxesAfter.intact }));
   const bled = id => rows(id).filter(x => x.boxes || x.damaged || x.type === 'audit').map(x => ({ r: byId.get(x.id), i: x.boxes, j: x.damaged, a: x.boxesAfter.intact, b: x.boxesAfter.damaged }));
   const bAt = (id, d) => bled(id).filter(x => x.r.date <= d).pop() || { a: 0, b: 0 };
   const past = new Map(), at = d => { if (d >= today) return state; if (!past.has(d)) past.set(d, derive(ledger, { asOf: d })); return past.get(d); };
@@ -153,7 +157,7 @@ export function figures(ledger, { today }) {
   const changes = rec => {
     const c = deliveryChanges(ledger, rec), feed = s => new Map(s.live.filter(r => isFeed(r) && r.date === rec.date && shown(r, idx.entities)).map(r => [rootOf(r), r]));
     // المحرك بيقارن السمك بس، وقسم السائقين والتصفية فيهم علف
-    const was = feed(stateAt(ledger, rec.lastId)), now = feed(state), body = r => JSON.stringify([moneyEffects(r), r.routeId, r.clientId]);
+    const was = feed(stateAt(ledger, rec.lastId)), now = feed(state), body = r => JSON.stringify([moneyEffects(r), r.routeId, r.clientId, tripsOf(r)]);
     for (const [root, r] of now) if (!was.has(root)) c.rows.push({ kind: 'added', root, now: r }); else if (body(was.get(root)) !== body(r)) c.rows.push({ kind: 'changed', root, was: was.get(root), now: r });
     for (const [root, r] of was) if (!now.has(root)) { const n = state.live.find(x => rootOf(x) === root); c.rows.push({ kind: 'removed', root, was: r, now: n && shown(n, idx.entities) ? n : null }); }
     return { rows: c.rows.map(x => x.kind === 'settlement' ? { kind: x.kind, root: x.root, r: old(x.root), was: x.was.net, now: x.now.net } : { kind: x.kind, root: x.root, was: x.was && shown(x.was, idx.entities), now: x.now && shown(x.now, idx.entities) }), balances: c.balances };
