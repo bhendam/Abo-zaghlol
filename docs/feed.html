@@ -106,7 +106,7 @@ const PC={ink:'#10202a',mu:'#52646d',ln:'#c9d3d7',sf:'#eff3f4',fish:['#0e6e7d','
 function paper(doc){const P=[],PW=doc.a5?419.53:595.28,PH=doc.a5?595.28:841.89,nf=doc.nf,PM=nf?doc.a5?13:22:doc.a5?18:30;let ops,y,lone=0;const R=PW-PM,W=PW-2*PM,B=PH-44,bw=doc.bw,G2=[PC.ink,'#e6eaec'],col=c=>bw?G2:PC[c]||PC.fish,wa=bw?[PC.ink,'#f0f0f0']:PC.wa,MK={};
  const T=(s,x,yy,z,o={})=>{const a=o.a||'r',w=tw_(s,z,o.b?'b':'r',o.l);ops.push({t:'t',s:clean(s),x:a=='r'?x-w:a=='c'?x-w/2:x,y:yy,z,b:o.b?1:0,c:o.c||PC.ink,l:o.l?1:0,w});return w},
   box=(x,yy,w,h,f,s,lw)=>ops.push({t:'r',x,y:yy,w,h,f,s,lw});
- const logo=(x,yy,q)=>{if(doc.co.logo)ops.push({t:'i',x,y:yy,w:q,h:q});else{box(x,yy,q,q,PC.fish[0]);T((doc.co.name.trim()[0]||'؟'),x+q/2,yy+q*.68,q*.52,{a:'c',b:1,c:'#fff'})}};
+ const logo=(x,yy,q)=>{if(doc.co.logo)ops.push({t:'i',x,y:yy,w:q,h:q});else if(doc.co.name.trim()){box(x,yy,q,q,PC.fish[0]);T(doc.co.name.trim()[0],x+q/2,yy+q*.68,q*.52,{a:'c',b:1,c:'#fff'})}};
  const LW=nf?W*.54:Math.min(210,W*.44),page=()=>{ops=[];ops.W=PW;ops.H=PH;P.push(ops);const c=col(doc.c)[0];if(P.length==1){const LQ=nf?34:46;logo(R-LQ,PM,LQ);const lw=Math.min(LW,Math.max(Math.min(130,LW),tw_(doc.title,15,'b'),tw_(doc.sub||'',10))),N=wrap(doc.co.name,nf?11.5:14,'b',W-LQ-12-lw-16);let q=PM+15;N.forEach(l=>{T(l,R-LQ-9,q,nf?11.5:14,{b:1});q+=nf?14:18});if(doc.co.phone)T(doc.co.phone,R-LQ-9-tw_(doc.co.phone,10,'r',1),q,10,{a:'l',l:1,c:PC.mu});
    let k=PM+15;wrap(doc.title,15,'b',LW).forEach(l=>{T(l,PM,k,15,{a:'l',b:1,c});k+=19});if(doc.sub)wrap(doc.sub,10,'r',LW).forEach(l=>{T(l,PM,k-2,10,{a:'l'});k+=14});if(doc.tag)wrap(doc.tag,10,'b',LW).forEach(l=>{T(l,PM,k-1,10,{a:'l',b:1,c:doc.tagc||PC.mu});k+=14})
    y=Math.max(q+4,k-4,PM+LQ+6);box(PM,y,W,bw?1.4:2,c);y+=12}
