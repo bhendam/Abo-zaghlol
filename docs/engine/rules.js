@@ -63,7 +63,7 @@ const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commissio
 const LOCK_FREE = ['entity', 'company', 'settings', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'undo'];
 
 /* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
-export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), terms: new Map(), diffs: new Map(), paidFixes: [], company: {}, settings: {}, shapes: new Map(), lastId: null, lockedUntil: '', undone: new Set(), lastOp: null });
+export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), terms: new Map(), diffs: new Map(), paidFixes: [], at: new Map(), company: {}, settings: {}, shapes: new Map(), lastId: null, lockedUntil: '', undone: new Set(), lastOp: null });
 
 const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'];
 // بداية الإعدادات. النسبة الفاضية معناها ٤ على ٩٦، و plus الفاضية معناها ترتيب الشاشة
@@ -92,11 +92,13 @@ export const termsOf = (x, st) => ({ num: st.num, den: st.den, manual: st.commis
 // بند فرق المصاريف بتاع التصفية، لو عايش
 export const diffOf = (x, stId) => x.current.get(x.diffs.get(stId));
 // دفعة مزرعة اتغيّر مبلغها أو مزرعتها أو اتلغت: التأكيدات اللي اتعملت وهي موجودة محتاجة تتراجع
-const paidFix = (x, t, r) => { if (['farm_payment', 'farm_collection'].includes(t?.type) && (r.amount !== t.amount || r.farmId !== t.farmId)) x.paidFixes.push({ farmId: t.farmId, root: rootOf(t), at: x.order.size }); };
+const paidFix = (x, t, r) => { if (['farm_payment', 'farm_collection'].includes(t?.type) && (r.amount !== t.amount || r.farmId !== t.farmId)) x.paidFixes.push({ farmId: t.farmId, root: rootOf(t), at: x.recs.size }); };
 
 export function indexAdd(x, r) {
   x.recs.set(r.id, r);
-  const root = rootOf(r);
+  const root = rootOf(r), was = x.recs.get(r.replaces);
+  // ترتيب الدفعة من أول ما اتكتبت، والتأكيد من آخر مرة الاختيار اتغيّر فيها
+  if (['farm_payment', 'farm_collection', 'settlement_confirm'].includes(r.type)) x.at.set(r.id, was && (r.type !== 'settlement_confirm' || was.closed === r.closed) ? x.at.get(was.id) : x.recs.size);
   // التعديل ياخد ترتيب الأصل، عشان تعديل بيان ماينقلش الحركة بعد جرد نفس اليوم
   if (!x.order.has(root)) x.order.set(root, x.order.size);
   x.lastOp = r.opId;

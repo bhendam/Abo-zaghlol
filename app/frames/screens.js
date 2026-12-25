@@ -78,6 +78,8 @@ empS=()=>`<div class="lbl">دفتر التجربة</div>${H.sample?B('smp','0','
 X2.smp=v=>H.openSample(v=='1');
 // كارت البداية: أجرة السروح لازم تتكتب مرة، لأن الرحلة بتتقترح بيها
 {const c0=startC;startC=()=>{const h=c0();if(!h)return h;const r=of('route').find(r=>r.def),x=r.sf?`للسائق ${m$(r.sf)} · على العميل ${m$(r.ff)}`:'';return h.replace('<button type="button" class="itb"',()=>B('ed','route|'+r.id,`<i class="${x?'dn1':''}">${x?I('ok'):''}</i><span class="tx"><b>أجرة رحلة السروح</b>${x?`<small>${x}</small>`:''}</span>${I('fw')}`,'str')+'<button type="button" class="itb"')}}
+// نسخة جديدة نزلت وجاهزة: سطر أول الرئيسية بس، فمابيقطعش عملية. المسودات بتتحفظ أول بأول وبترجع بعد التحديث
+{const c0=startC;startC=()=>(H.info().update?`<div class="upl" role="status"><span>نسخة جديدة جاهزة<small>الدفتر والمسودات تبقى كما هي</small></span>${B('upd','','تحديث','p1')}</div>`:'')+c0()}
 {const t0=X2.tq;X2.tq=v=>{const[i,y]=v.split('|'),t=tripQ()[i];if(y=='y'&&!of('route').find(r=>r.def).sf)return X2.cday(t.f+'|'+t.date);t0(v)}}
 guard=()=>{};
 document.addEventListener('click',()=>H.guard(),true);
@@ -117,6 +119,8 @@ APP.open=(a,v,from)=>{ret=from;toast=null;if(a!='tab'&&S.d&&!S.d.inl)S.d=null;X2
 {const t0=X2.tab;X2.tab=v=>{ret='';if(['hand','kk','rp'].includes(v)){if(S.d?.inl&&(S.d.a||S.d.b))S.fm[okK(S.d)]=S.d;H.show('reports',r=>r.open('tab',v,''));return}t0(v)}}
 X2.st=v=>{const n=S.fnd;S.fnd=0;H.show('reports',r=>r.open('st',v,'screens'));if(n)S.fnd=n};
 {const s0=SG;SG=()=>{const L=s0();L.splice(-1,0,['shp','pdf','شكل التقارير','محتوى كل ورقة وترتيبها، والختم والتوقيع',SHAPES.map(([k,ic,t])=>['shp',k,ic,t,'',''])]);return L}}
+// رقم النسخة باين من غير فتح القسم
+{const s1=SG;SG=()=>s1().map(g=>g[0]=='lk'?[...g.slice(0,3),`${g[3]} · نسخة ${V0}`,...g.slice(4)]:g)}
 IC.pdf='M7 3h12l6 6v20H7zM19 3v6h6M12 16h8M12 22h8';
 X2.spdf=v=>H.show('reports',r=>r.open('spdf',v,'screens'));
 X2.swa=v=>{H.loaded('reports').then(r=>r.setWa(v)).catch(e=>{tell(words(e));draw()})};
