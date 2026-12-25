@@ -87,10 +87,13 @@ const fdOf=d=>{const f=H.engine.feedAtSettlement(H.book.state,d.rep?{settlementI
 const fdV=d=>d.fe==null?X.live.find(r=>r.id==d.rep)?.fd||0:num(d.fe);
 // مبلغ الفرق ورصيد كل اختيار من الحسابات نفسها، قبل الحفظ: نفس الرقم اللي هيتسجّل
 {let k='',v=null;const ask=(d,x)=>{const st=H.book.state.settlements.find(s=>s.id==d.rep);if(!st)return null;const cm=Math.round(x.n*100),xd=Math.round(setD(d)*100),fix={id:st.id,...(cm!=st.commissionNow?{commission:cm}:{}),...(xd!=st.costDiff?{costTotal:st.costsNow-st.costDiff+xd}:{})};
-  try{H.book.begin().add([...(Object.keys(fix).length>1?[{op:'fixSettlement',input:fix}]:[]),...H.confirmSteps(st.id)]);return{add:0}}catch(e){return e.code=='CONFIRM'&&e.close!==undefined?{add:e.close/100,after:e.after/100}:null}};
+  try{H.book.begin().add([...(Object.keys(fix).length>1?[{op:'fixSettlement',input:fix}]:[]),...H.confirmSteps(st.id)]);return{add:0}}catch(e){return e.code=='CONFIRM'&&e.close!==undefined?{add:e.close/100,after:e.after/100,old:!e.diff}:null}};
  const at=(d,x)=>{const t=[d.rep,x.n,setD(d),H.book.ledger.at(-1)?.id].join();if(t!=k){k=t;v=ask(d,x)}return v};
- const f0=sFix,z0=kpZ;sFix=d=>{const x=f0(d),q=!tx&&at(d,x);return q?{...x,add:q.add}:x};
+ const f0=sFix,z0=kpZ;sFix=d=>{const x=f0(d),q=!tx&&at(d,x);return q?{...x,add:q.add,old:q.old}:x};
  kpZ=(d,kp)=>{const q=!tx&&at(d,f0(d));return q&&q.after!==undefined?q.after+(kp?q.add:0):z0(d,kp)}}
+/* السؤال على تسوية قديمة (old)، والصافي اتغيّر كمان: الفرق الجديد كله في الرصيد، والمبلغ المسؤول عنه بيتشرح لوحده تحته */
+const oldQ=(d,draw)=>{const x=d.rep&&ready(d)?sFix(d):{};if(!x.old||!x.df)return draw(d);const f0=sFix;sFix=v=>({...f0(v),add:0});let h;try{h=draw(d)}finally{sFix=f0}
+ const i=h.indexOf('</div>',h.indexOf('class="df"'))+6;return h.slice(0,i)+poT({out:{was:x.add,now:x.add}})+h.slice(i)};
 // دفعة اتغيّرت بعد «اتحاسبنا»: الاختيار من الشاشة بيوصل زي الفرق العادي
 // ولو معاه فرق جديد، السؤال على اللي الحسابات بتسأل عنه دلوقتي مش على القديم
 {const v0=kpV;kpV=d=>{const x=sFix(d);return x.s.out?x.add:v0(d)}}
@@ -98,7 +101,7 @@ const fdV=d=>d.fe==null?X.live.find(r=>r.id==d.rep)?.fd||0:num(d.fe);
 {const f0=flds;flds=d=>d.op=='settle'&&d.a&&fdOf(d).t>0?[...f0(d),['fe','خصم علف']]:f0(d);
  const z0=setZ;setZ=d=>{const z=z0(d);return{...z,left:z.left-fdV(d)}};
  const r0=recs;recs=d=>{const R=r0(d),v=d.op=='settle'?fdV(d):0;return v&&R.length?[{...R[0],fd:v},...R.slice(1)]:R};
- const x0=setX;setX=d=>{const h=x0(d),f=d.a&&fdOf(d);if(!f)return h;const v=fdV(d),none=!f.p&&!f.n&&!v;
+ const x0=setX;setX=d=>{const h=oldQ(d,x0),f=d.a&&fdOf(d);if(!f)return h;const v=fdV(d),none=!f.p&&!f.n&&!v;
  const l=(t,x)=>x?`<tr class="fdi"><td>${t}</td><td><b class="n">${m$(x)}</b></td></tr>`:'',cut=v?`<tr><td>خصم علف</td><td><b class="n">${m$(-v)}</b></td></tr>`:'',many=farms(X.E[d.a].c).length>1?'، كل مزارعه':'';
  const info=none?`<tr class="fdi fdh"><td>علف العميل${many}</td><td>لا يوجد</td></tr>`:`<tr class="fdi fdh"><td colspan="2">علف العميل${many}، للعلم</td></tr>${l('من السابق',f.p)}${l('جديد',f.n)}${f.p&&f.n?l('إجمالي العلف',f.t):''}${f.t>0||v?`<tr class="fdi"><td>خصم من التصفية <small>اختياري، الباقي ${m$(f.t-v)}</small></td><td><button type="button" class="fd ${d.act=='fe'?'on':''}" data-a="act" data-v="fe" aria-label="خصم علف ${m$(v)}"><b class="n">${m$(v)}</b></button></td></tr>`:''}`;
  const s=h.indexOf('class="stt"'),e=h.indexOf('</table>',s),at=h.indexOf('<tr class="tt lft">',s),i=at<0?e:at;return s<0?h:h.slice(0,i)+cut+h.slice(i,e)+info+h.slice(e)};}

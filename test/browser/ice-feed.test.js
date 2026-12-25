@@ -71,3 +71,17 @@ test('دفعة اتعدّلت بعد «اتحاسبنا» ومعاها بيعة 
     await end(a);
   }
 });
+
+test('سؤال على تسوية قديمة والصافي اتغيّر: الفرق الجديد في الرصيد كله، والقديمة بتتشرح لوحدها', { timeout: 60000 }, async () => {
+  // [بيعة التسوية، الدفعة بعدها، البيعة الأخيرة، كلام الجديد، كلام القديم]
+  for (const [s1, paid, s2, now, old] of [[10000000, 9100000, 11000000, /الصافي كان 95,850 وبقى 105,400 9,550 أُضيف إلى رصيده المتبقي/, /بعد تسوية 3,850 له/], [9000000, 9400000, 8900000, null, null], [9000000, 8000000, 9100000, /الصافي كان 86,250 وبقى 87,200 950 أُضيف إلى رصيده المتبقي/, /بعد تسوية 5,750 عليه/]]) {
+    const a = await start(), sale = await a.sale(); await a.run('settle', { farmId: 'f1', num: 4, den: 96, commission: 400000, date: a.day });
+    const [pay] = await a.run('payFarm', { farmId: 'f1', amount: 9200000, date: a.day }), id = (await a.st()).id;
+    const edit = (i, amount) => a.page.evaluate(([i, amount]) => { const t = HOST.book.begin().add([{ op: 'edit', input: { id: HOST.book.state.live.find(r => (r.root || r.id) === i || r.id === i).id, amount } }]); return HOST.book.commit(t, { from: 'test' }); }, [i, amount]);
+    const press = async v => { await a.page.waitForTimeout(470); await a.f.locator(`.kp2 [data-v=${v}]`).click(); await a.quiet(); };
+    await edit(sale, s1); await a.open(id); await press('s'); await edit(pay.id, paid); await edit(sale, s2); await a.open(id); await a.page.waitForTimeout(300);
+    const t = await a.txt(), q = await a.f.locator('.kpt').count() ? await a.f.locator('.kpt').innerText() : ''; if (process.env.SHOW) { console.log(s1, paid, s2, '|', t.slice(t.indexOf('الصافي كان'), t.indexOf('الصافي كان') + 230), '|', q); await a.page.screenshot({ path: `/tmp/old-${s2}.png` }); }
+    if (now) { assert.match(t, now); assert.match(t, old); assert.doesNotMatch(t, /منه/); }
+    await end(a);
+  }
+});
