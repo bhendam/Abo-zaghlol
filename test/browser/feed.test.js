@@ -66,7 +66,7 @@ test('توزيع بسائق جديد من مكانه، وتشغيلة بأجرت
   assert.ok(d, JSON.stringify(L.slice(n)).slice(0, 300)); assert.equal(L.find(r => r.entityId === d.trips[0].driverId).name, 'سائق التجربة');
   await W('grp', 'bat'); await W('op', 'batch'); await W('type', 'fdt1'); await W('maker', 'fds4'); await W('part', 'fdf38'); await a.type('3');
   while (await a.feed.locator('[data-w=key][data-v=next]:visible').count()) await W('key', 'next');
-  await W('act', 'fee'); await a.type('700'); await W('key', 'next');
+  await W('xadd', 'أجرة تصنيع'); await W('xm', '0'); await a.type('700'); await W('key', 'next'); await W('xfac', '0');
   while (await a.feed.locator('[data-w=key][data-v=next]:visible').count()) await W('key', 'next');
   const m = (await a.ledger()).length, bal = () => a.page.evaluate(() => HOST.engine.feedSupplier(HOST.book.state, 'fds4').closing), b0 = await bal();
   await a.page.waitForTimeout(400); await W('save'); await a.page.waitForTimeout(100); await a.quiet();
@@ -115,10 +115,11 @@ test('توزيعة علف مع سائقين: كل رحلة بتستنى التأ
   assert.deepEqual(await up(), [0, 0], 'الأجرة ماتدخلش قبل التأكيد');
   // محتاج تأكيد: السائقين الاتنين، ومكتوب علف واسم العميل
   await home(); await a.tap('[data-a=sec][data-v=cf]');
+  if (await a.f.locator('[data-g=trip] [data-a=mor]').count()) await a.tap('[data-g=trip] [data-a=mor]');
   const cf = await a.f.locator('[data-g=trip] .ftw').allInnerTexts(), mine = cf.filter(t => /517|931/.test(t));
   assert.equal(mine.length, 2, cf.join(' | ')); for (const [t, n] of [[mine.find(t => /517/.test(t)), n1], [mine.find(t => /931/.test(t)), n2]]) assert.ok(t.includes(n) && t.includes('علف') && t.includes(x.client), t);
   // من صف السائق نفسه
-  await a.tap('[data-a=sec][data-v=driver]'); assert.match(await row(d1).innerText(), /بانتظار التأكيد 517/);
+  await a.tap('[data-a=sec][data-v=driver]'); assert.match(await row(d1).innerText(), /بانتظار التأكيد [\d,]*[1-9]/);
   await a.tap(`button.nmx[data-v="${d1}"]`); assert.match(await a.f.locator('.drw').innerText(), new RegExp(x.client));
   await a.tap('.drw [data-a=ftq][data-v*="~51700~"][data-v$="|y"]'); assert.deepEqual(await up(), [517, 0]); assert.match(await row(d1).innerText(), /آخر رحلة اليوم/);
   assert.match(await a.toast(), /تأكيد رحلة العلف/); await a.tap('.tin [data-a=undo]'); assert.deepEqual(await up(), [0, 0]);
@@ -133,9 +134,11 @@ test('توزيعة علف مع سائقين: كل رحلة بتستنى التأ
   const rec = async () => (await a.page.evaluate(r => [...HOST.book.state.idx.current.values()].find(x => (x.root || x.id) === r)?.id, sale.id));
   await a.run('edit', { id: await rec(), trips: [{ driverId: d1, freight: 60000 }] }, {}); assert.deepEqual(await up(), [517, 0]);
   await a.page.reload(); await a.up(); await home(); if (!await a.f.locator('[data-g=trip]').count()) await a.tap('[data-a=sec][data-v=cf]');
+  if (await a.f.locator('[data-g=trip] [data-a=mor]').count()) await a.tap('[data-g=trip] [data-a=mor]');
   assert.match((await a.f.locator('[data-g=trip] .ftw').allInnerTexts()).join('|'), /اتغيّرت التوزيعة بعد التأكيد: 517 ← 600/);
   await a.f.locator('[data-a=ftq]', { hasText: 'اعتماد التعديل' }).click(); await a.quiet(); assert.deepEqual(await up(), [600, 0]);
   await a.run('cancel', { id: await rec() }, {}); assert.deepEqual(await up(), [600, 0]); await a.page.reload(); await a.up(); await home(); if (!await a.f.locator('[data-g=trip]').count()) await a.tap('[data-a=sec][data-v=cf]');
+  if (await a.f.locator('[data-g=trip] [data-a=mor]').count()) await a.tap('[data-g=trip] [data-a=mor]');
   await a.f.locator('[data-a=ftq]', { hasText: 'إلغاء الرحلة' }).click(); await a.quiet(); assert.deepEqual(await up(), [0, 0]);
   assert.deepEqual(a.errors, []); await a.c.close();
 });

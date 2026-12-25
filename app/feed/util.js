@@ -12,5 +12,13 @@ const AR='٠١٢٣٤٥٦٧٨٩',norm=s=>String(s??'').replace(/[٠-٩]/g,d=>AR.i
 const nW=(n,a,b,c)=>n==1?a:n==2?b:`${n} ${c}`;
 // اللي اتكتب على اللوحة: أطنان لكيلو، وجنيه لقرش
 const toKg=v=>Math.round((+v||0)*1000),toQ=v=>Math.round((+v||0)*100),frKg=k=>k?String(k/1000):'',frQ=q=>q?String(q/100):'';
+// وحدة الصنف: '' طن، kg كيلو، pc وحدة بالعدد. خانة kg في بند التوريد = جزء من ألف من وحدته (الطن بالكيلو، والكيلو بالجرام)، فنفس الحساب ماشي على التلاتة
+const UN={'':['طن','الطن'],kg:['كيلو','الكيلو'],pc:['وحدة','الوحدة']},un=l=>UN[l?.u||''],qU=(l,q=l.kg)=>`${tn(q)} ${un(l)[0]}`;
+// وزن البند بالكيلو في المجاميع. اللي بالعدد مالوش وزن فيها
+const wK=l=>l.kind=='s'||l.u=='pc'?0:l.u=='kg'?Math.round(l.kg/1000):l.kg||0,mixU=L=>L.some(l=>l.u);
 const twinT=(k,x)=>k=='item'?`«${x.name}» مسجّل من قبل في ${x.kind=='s'?'الخدمات':'الخامات'}`:'الاسم مسجّل من قبل';
 const lineAmt=(kg,price)=>Math.round(kg*price/1000);
+// البند داخل في أنهي تشغيلات، وليه مابيتمسحش
+const inB=(s,src,nm,dm)=>`داخل في ${[...new Set(s.parts.map(p=>p.b))].map(b=>src.get(b)).map(b=>`تشغيلة ${nm(b.type)} بتاريخ ${dm(b.date)}${b.maker?` (${nm(b.maker)})`:''}`).join(' و')}`,noX=(u)=>`${u}. ${u.includes('داخل في')?'أخرجه منها أولًا بتعديل التشغيلة':'ألغِ ذلك أولًا'}.`;
+// نقل التوزيعة: سواق أو أكتر، وكل واحد رحلته وأجرته وحمولته لو اتكتبت
+const trsOf=r=>r.trs?.length?r.trs:r.drv?[{drv:r.drv,trip:r.trip||'',fr:r.fr||0,kg:0}]:[],trF=L=>({trs:L,drv:L[0]?.drv,trip:L[0]?.trip,fr:sum(L,t=>t.fr)});

@@ -5,7 +5,7 @@ import { maker } from './make.js';
 // حالة كل تنبيه: الأرقام اللي لو اتغيّرت يبقى خبر جديد. الأيام مش منها لأنها بتزيد لوحدها. اللي مش هنا مالوش تجاهل
 const STATE = {
   negative_cash: a => [a.amount], late_payment: a => [a.amount, a.since], negative_boxes: a => [a.intact, a.damaged], idle_boxes: a => [a.intact, a.since],
-  old_cycle: a => [a.since], driver_damage: a => [a.count], feed_over: a => [a.over], feed_line_over: a => [a.over],
+  unpaid_settlement: a => [a.amount], old_cycle: a => [a.since], driver_damage: a => [a.count], feed_over: a => [a.over], feed_line_over: a => [a.over],
 };
 // قايمة العلم من غير المتجاهَل، ومعاها ignored. key و print بيتبعتوا زي ما هم لـ ignoreAlert
 export function knowList(state, all) {

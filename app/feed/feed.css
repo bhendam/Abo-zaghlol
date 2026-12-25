@@ -69,3 +69,12 @@ html[data-m=dark]{color-scheme:dark}html[data-m=light]{color-scheme:light}
 .feed .ofr{min-height:40px;margin-top:-1px}.feed .ofr span{flex:1}.feed .vd{color:var(--mu)}.feed .vd b{font-weight:500}
 .feed .pl~#w-t>div{inset-inline-end:82px}
 .feed .uns .ust b.n{font-size:22px;font-weight:700}.feed .uns .ust .fl{color:var(--mu);font-size:14px}
+.feed .sgr small{display:block}.feed .sgr>span{line-height:1.45;padding:6px 0}
+.feed .xr{border-bottom:1px solid var(--ln);padding-bottom:6px}.feed .xh{display:flex;align-items:center;gap:8px;min-height:40px}.feed .xh>b{flex:1;overflow-wrap:anywhere}.feed .xh .rm{width:32px}.feed .xt{grid-template-columns:84px auto 92px auto minmax(0,1fr);border:0}.feed .xt span{color:var(--mu);font-size:14px}.feed .xt .xl{text-align:start}.feed .xt:has(.xl){grid-template-columns:minmax(0,1fr) 110px}.feed .xq{flex-wrap:wrap}
+.feed .xf{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;text-align:start}.feed .xf small{display:block;color:var(--mu)}.feed .xf .ck{width:20px;height:20px;border:1.5px solid var(--mu);border-radius:4px;display:grid;place-items:center;flex:none}.feed .xf .ck svg{width:16px;height:16px}
+.feed .rwh{margin-top:18px}.feed .p1.no:not(:disabled){background:var(--no,#b3261e)}
+.feed .bvd{display:block;margin:22px auto 8px;font-weight:400}
+.feed .ovl{margin:0 0 8px;padding:8px 10px;border-radius:8px;border:1px solid var(--no);color:var(--no);font-size:14px}.feed .ovm{margin:0 0 8px;padding:0;font-size:13px;text-align:start}.feed .mdr{border-top:1px solid var(--ln);margin-top:10px;padding-top:4px}.feed .mdk{margin:6px 0}
+.feed .bcd{flex-wrap:wrap;row-gap:4px;align-items:flex-start}.feed .bcd .tx{flex:1 1 100%;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:0 8px}.feed .q3{display:grid;grid-template-columns:repeat(3,1fr);width:100%;gap:8px}.feed .q3>span{display:flex;flex-direction:column;align-items:flex-start;min-width:0}.feed .q3 small{color:var(--mu);font-size:12px}.feed .lw,.feed .lws{color:var(--no)}.feed .lws{font-style:normal;font-size:13px;width:100%;text-align:start}
+.feed .ask .ch{flex-wrap:wrap}.feed .in .two:has(button:nth-child(4)){flex-wrap:wrap}.feed .in .two:has(button:nth-child(4)) button{flex:1 1 40%}
+.feed .trw .p2{min-height:44px;padding:0 10px;font-size:14px}.feed .trw .tx{flex:1;min-width:0;padding:8px 0}

@@ -369,7 +369,7 @@ test('رحلة توزيعة علف متأكدة: بيانها يتعدّل من 
   const q = k.p.X.ftrips; assert.deepEqual([q.length, new Set(q.map(t => t.id)).size, q[0].amt, k.cash(dr)], [2, 2, 500, 0]);
   k.engine([{ op: 'confirmFeedTrip', input: { saleId: q[0].sale, driverId: dr, freight: q[0].fr } }]);
   const R = () => k.last('trip'); assert.deepEqual([k.cash(dr), k.p.X.ftrips.length, R().ft, R().cl, R().f], [500, 1, 1, farm.clientId, undefined]);
-  assert.throws(() => k.push({ ...strip(R()), rep: R().id, sf: 700 }), x => /عدّل التوزيعة/.test(x.message));
-  k.push({ ...strip(R()), rep: R().id, note: 'بعد الضهر' }); assert.deepEqual([R().note, k.cash(dr)], ['بعد الضهر', 500]);
+  assert.throws(() => k.push({ ...strip(R()), rep: R().id, date: R().date, sf: 700 }), x => /عدّل التوزيعة/.test(x.message));
+  k.push({ ...strip(R()), rep: R().id, date: R().date, note: 'بعد الضهر' }); assert.deepEqual([R().note, k.cash(dr)], ['بعد الضهر', 500]);
   k.push({ type: 'void', void: R().id }); assert.deepEqual([k.cash(dr), k.p.X.ftrips.length], [0, 2]);
 });

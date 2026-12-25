@@ -57,6 +57,12 @@ export function alerts(state, { today, backup, damaged }) {
     if (a.balance < 0) know.push({ kind: 'negative_cash', id, amount: a.balance, drafts: a.drafts });
     if (a.late) know.push({ kind: 'late_payment', id, since: a.older.since, days: a.older.days, amount: a.older.owed, recent: a.recent.owed });
   }
+  // مزرعة اتصفّت وليها باقي. الدورة المفتوحة مش داخلة، فبيعة جديدة مابتغيّرش المبلغ
+  const settledOn = new Map(state.settlements.map(s => [s.farmId, s.date]));
+  for (const [id, date] of settledOn) {
+    const c = state.cycles.get(id), amount = (state.cash.get(id) || 0) - c.total + c.costTotal;
+    if (amount > 0) know.push({ kind: 'unpaid_settlement', id, amount, date });
+  }
   const lastMove = new Map();
   for (const r of state.live) for (const [loc] of boxEffects(r)) lastMove.set(loc, r.date);
   for (const id of [WH, ...holders.map(e => e.entityId)]) {

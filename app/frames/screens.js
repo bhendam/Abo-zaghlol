@@ -79,10 +79,11 @@ X2.ftq=v=>{const i=v.lastIndexOf('|'),id=v.slice(0,i),y=v.slice(i+1)=='y',t=ftQ(
  runOp(y?'confirmFeedTrip':'dismissFeedTrip',{saleId:t.sale,driverId:t.d,freight:t.fr});say(y?'تم تأكيد رحلة العلف':'تم: لا توجد رحلة')};
 {const r0=ftR;ftR=(t,me)=>!t.chg&&!t.off?r0(t,me):`<div class="wt2 ftw"><span class="tx"><b>${me?esc(nm(t.cl)):'رحلة '+esc(nm(t.d))} <i class="fdt">علف</i></b><small>${[me?'':esc(nm(t.cl)),dm(t.was.date)].filter(Boolean).join(' · ')}<br>${t.off?`لم تعد في التوزيعة. في حسابه <b class="n">${m$(t.was.amt)}</b>`:`اتغيّرت التوزيعة بعد التأكيد: <b class="n">${m$(t.was.amt)}</b> ← <b class="n">${m$(t.now)}</b>${t.was.date!=t.date?` · ${dm(t.date)}`:''}`}</small></span>${B('ftq',t.id+'|y',t.off?'إلغاء الرحلة':'اعتماد التعديل','p1')}</div>`}
 /* المتجاهَل من التنبيهات حركة في الدفتر، فبيرجع مع النسخة وبيتلغي بالتراجع. print حالة التنبيه وقتها: لو اتغيّرت بيرجع يظهر */
-const igK=a=>{const id=a.id,b=H.book.state.boxes.get(id),q=v=>String(Math.round(v*100)),o=a.g=='late'&&X.ages.get(id)?.older;
- return a.g=='late'?{key:'late_payment:'+id,print:`${o.owed}|${o.since}`}:a.g=='dneg'?{key:'driver_damage:'+id,print:String(a.v)}:a.g=='owe'?{key:'unpaid_settlement:'+id,print:q(a.v)}:a.x||id=='WH'?{key:'negative_boxes:'+id,print:`${b.intact}|${b.damaged}`}:{key:'negative_cash:'+id,print:q(-a.v)}};
+let igS=null,igM;const igE=()=>{const st=H.book.state;if(igS!=st){igS=st;const k=H.engine.alerts(st,{today:today()}).know;igM=new Map([...k.items,...k.ignored].map(a=>[a.key,a]))}return igM};
+const igK=a=>{const key={late:'late_payment',dneg:'driver_damage',owe:'unpaid_settlement',neg:a.x||a.id=='WH'?'negative_boxes':'negative_cash'}[a.g]+':'+a.id,b=H.book.state.boxes.get(a.id);
+ return{key,print:igE().get(key)?.print??(key.startsWith('negative_boxes')?`${b.intact}|${b.damaged}`:String(Math.round((a.g=='neg'?-a.v:a.v)*100)))}};
 igH=a=>{const k=igK(a);return H.book.state.idx.ignored.get(k.key)===k.print};
-igGet=()=>({});igSet=(k,v)=>{const a=alI().find(a=>a.k==k);if(a)runOp(v==null?'showAlert':'ignoreAlert',v==null?{key:igK(a).key}:igK(a))};
+igSet=(k,v)=>{const a=alI().find(a=>a.k==k);if(a)runOp(v==null?'showAlert':'ignoreAlert',v==null?{key:igK(a).key}:igK(a))};
 X2.nwx=()=>{ui.nwx=1;db.nw=0;store()};
 // سطر في «إضافة عدة أسماء»: الرفض بيتكتب تحت السطر نفسه
 {const b0=blSave;blSave=i=>{const r=S.bl?.R[i];if(!r||busy)return;const was={...r},own=!acting;if(own)acting=1;try{b0(i);if(own){acting=0;flush()}}catch(e){fresh();Object.assign(r,was,{ok:0,err:words(e)})}finally{if(own)acting=0}}}
