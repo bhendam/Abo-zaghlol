@@ -3,7 +3,7 @@ import { fail } from './errors.js';
 import { isDate } from './dates.js';
 import { commissionOf, farmCharge, ROUND_TO } from './money.js';
 import { rootOf } from './ref.js';
-import { FEED_SHAPES, FEED_EXTRA, checkFeedVoid, feedLinks, isParts, OFFICE } from './feed-rules.js';
+import { FEED_SHAPES, FEED_EXTRA, checkFeedVoid, feedLinks, isParts, isUnits, isExtras, OFFICE } from './feed-rules.js';
 export { rootOf, OFFICE };
 
 export const WH = 'WH';
@@ -19,7 +19,7 @@ const SHAPES = {
   entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', farmPrice: 'zero?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', maker: 'bool?', noIce: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
   company: { name: 'text?', phone: 'any?', logo: 'any?' },
   cycle_open: { farmId: 'farm' },
-  settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?', num: 'ratio?', den: 'ratio?', boxCounts: 'counts?', iceCounts: 'counts?', farmItems: 'names?', companyItems: 'names?', discountReasons: 'names?', plus: 'names?', feedOverPct: 'ratio?', feedInSettle: 'bool?', feedItems: 'names?', feedOfficeItems: 'names?' },
+  settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?', num: 'ratio?', den: 'ratio?', boxCounts: 'counts?', iceCounts: 'counts?', farmItems: 'names?', companyItems: 'names?', discountReasons: 'names?', plus: 'names?', feedOverPct: 'ratio?', feedInSettle: 'bool?', feedItems: 'names?', feedOfficeItems: 'names?', feedUnits: 'units?' },
   sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', amount: 'zero', lateTo: 'text?' },
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
@@ -69,7 +69,7 @@ const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'];
 // بداية الإعدادات. النسبة الفاضية معناها ٤ على ٩٦، و plus الفاضية معناها ترتيب الشاشة
 const DEFAULTS = { driverDay: 4, iceDay: 5, lateDays: 7, backupWarn: 10, backupAuto: 20, num: 4, den: 96, boxCounts: [70, 84, 60], iceCounts: [60, 70, 90],
   farmItems: ['عمال', 'نثريات'], companyItems: ['إيجار', 'مرتبات', 'كهربا', 'بنزين', 'أخرى'], discountReasons: ['سماح', 'خصم بضاعة', 'فرق حساب'], plus: [],
-  feedOverPct: 2, feedInSettle: false, feedItems: ['دُرة', 'صويا', 'شكاير', 'أجرة تصنيع'], feedOfficeItems: ['نقل مكونات', 'مواصلات', 'مصاريف شخصية'] };
+  feedOverPct: 2, feedInSettle: false, feedItems: ['دُرة', 'صويا', 'شكاير', 'أجرة تصنيع'], feedOfficeItems: ['نقل مكونات', 'مواصلات', 'مصاريف شخصية'], feedUnits: [] };
 const SETTINGS = Object.keys(DEFAULTS);
 // كل حقل بآخر قيمة ليه في ترتيب السجل، مش بالساعة لأنها ممكن تكون غلط. وتغيير التليفون مايكررش اللوجو
 function latest(into, keys, r) { for (const k of keys) if (r[k] !== undefined) into[k] = r[k]; }
@@ -188,6 +188,8 @@ const CHECK = {
   // شكل ورقة: كائن من الشاشة، والمحرك بيحفظه ومابيفسّروش
   shape: v => (v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= SHAPE_MAX) || 'شكل الورقة غلط أو كبير',
   parts: isParts,
+  units: isUnits,
+  extras: isExtras,
   list: v => (Array.isArray(v) && v.length > 0 && new Set(v).size === v.length) || 'قائمة فاضية أو متكررة',
 };
 
