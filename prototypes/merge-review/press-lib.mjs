@@ -1,0 +1,20 @@
+const repo='/tmp/app',A=await import(repo+'/test/browser/app.js');const s=await A.serve({'/Abo-zaghlol/':(process.env.D||repo+'/docs')}),b=await A.launch();
+let bad=0,n=0;const ok=(c,m,x)=>{n++;if(!c)bad++;console.log(c?'✓':'✗',m,c?'':JSON.stringify(x))};
+async function mk(pay=9200000){const c=await b.newContext({...A.PHONE,serviceWorkers:'block'});await c.clock.install({time:new Date('2026-12-25T08:00:00Z')});const a=await A.app(c,s.url),p=a.page;a.c=c;
+ for(const x of[{entityId:'c1',kind:'client',name:'عميل ألف',farmId:'f1',farmName:'بحري'},{entityId:'m1',kind:'merchant',name:'مشتري ألف'}])await a.run('setEntity',x);
+ const [sl]=(await a.run('sale',{farmId:'f1',merchantId:'m1',boxes:70,amount:9600000,date:'2026-12-20'},{openCycle:true})).filter(r=>r.type=='sale');a.sale=sl.id;
+ await a.run('settle',{farmId:'f1',num:4,den:96,date:'2026-12-21'});if(pay)await a.run('payFarm',{farmId:'f1',amount:pay,date:'2026-12-22'});
+ a.S=()=>p.evaluate(()=>{const x=HOST.book.state.settlements.find(s=>s.farmId=='f1');return{id:x.id,pend:!!x.pending,comm:x.commissionNow/100,cost:x.costsNow/100,conf:x.confirms.map(c=>[c.closed/100,c.kept/100]),out:x.pending?.outside}});
+ a.cur=id=>p.evaluate(id=>{const r=HOST.book.state.live.find(r=>r.id==id||r.root==id||HOST.store.ledger.find(z=>z.id==id&&(z.root||z.id)==(r.root||r.id)));return r&&r.id},id);
+ a.opn=async id=>{await a.f.evaluate(id=>APP.open('edit',id,''),id);await p.waitForTimeout(500)};
+ a.stl=async()=>a.opn((await a.S()).id);
+ a.set=async(k,v)=>{await a.f.locator(`.fl .fd[data-v="${k}"]`).first().click();await a.keys(v);await p.waitForTimeout(60)};
+ a.done=async()=>{for(let i=0;i<6&&await a.f.locator('.pad .kn').count();i++)await a.f.locator('.pad .kn').first().click();if(await a.f.locator('.ks2').count())await a.f.locator('.ks2').first().click()};
+ a.txt=async()=>(await a.f.locator('.fl').last().innerText().catch(()=>'—')).replace(/\s+/g,' ').slice(0,700);
+ a.kp=async()=>await a.f.locator('.kpt').count()?(await a.f.locator('.kpt').first().innerText()+' | '+await a.f.locator('.kp2').innerText()).replace(/\s+/g,' '):null;
+ a.pick=async v=>{await p.waitForTimeout(480);await a.f.locator(`.kp2 [data-v=${v}]`).click();await a.quiet();await p.waitForTimeout(80)};
+ a.dl=async()=>await p.locator('#dlg button').count()?(await p.locator('#dlg').innerText()).replace(/\s+/g,' '):null;
+ a.look=async t=>console.log('   ',t,JSON.stringify({kp:await a.kp(),dlg:await a.dl(),cash:await a.cash('f1'),...await a.S()}));
+ a.end=async()=>{ok(!a.errors.length,'بلا أخطاء',a.errors);await c.close()};return a}
+const T=async(name,f,pay)=>{console.log('\n## '+name);const a=await mk(pay);try{await f(a)}catch(e){ok(0,name,e.message.split('\n').slice(0,3).join(' '));console.log(await a.txt(),await a.dl());await a.page.screenshot({path:'/tmp/af/q14-err.png'})}await a.end()};
+export{T,ok,mk,b};export const sum=()=>{console.log({n,bad})};

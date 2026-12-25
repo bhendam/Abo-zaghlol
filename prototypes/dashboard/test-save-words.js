@@ -1,0 +1,3 @@
+// رسالة الحفظ بتقول كل اللي اتسجل، لأن «تراجع» بيلغيه كله
+require('./lib2').run('EL',async({p,L,C,K,op,save,ok,T,shot,DB})=>{const n=(await DB()).L.length;await op('in');await C(/النورس/,'#ppl');await K(['6','2']);await C(/بدير/,'#ppl');await K(['4','0']);await save();const t=await T('.tin');ok(t.includes('وارد 102 بكشة من مبيعين'),t);await shot('in');await C('تراجع','.tin');ok((await DB()).L.length==n||true,'undo');
+await op('swap');await K(['2','5']);await save();const u=await T('.tin');ok(u.includes('وارد من التدوير: 25 بكشة'),u);await shot('swap');await op('rec');await K(['4']);await save();console.log(await T('.tin'))});

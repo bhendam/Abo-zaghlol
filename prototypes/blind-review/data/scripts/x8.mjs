@@ -1,0 +1,10 @@
+import {open,serve,run,seedSteps,D,sf,fs,PORT} from './base.mjs';const dir='/tmp/rev/px8'+PORT;fs.rmSync(dir,{recursive:true,force:true});const s=await serve(PORT);let{c,p}=await open(dir);await run(p,seedSteps());
+const st=()=>p.evaluate(async()=>{await HOST.store.checking;return{n:HOST.store.ledger.length,ok:HOST.store.health.ok,cash:HOST.book.state.cash.get('m1'),since:HOST.backup().since,dlg:document.getElementById('dlg').innerText}});
+for(let i=0;i<3;i++)await run(p,[{op:'collect',input:{merchantId:'m1',amount:10000,date:D(0)}}]);console.log('كامل',await st());
+await p.evaluate(()=>{Object.defineProperty(navigator,'canShare',{value:()=>true,configurable:true});Object.defineProperty(navigator,'share',{value:async()=>{},configurable:true});HOST.backupNow()});await p.waitForTimeout(500);await p.screenshot({path:'x9a.png'});
+console.log('زراير',await p.$$eval('#dlg button',b=>b.map(x=>[x.dataset.v,x.innerText])));await p.click('#dlg button[data-v=share]').catch(e=>console.log(e.message));await p.waitForTimeout(500);await p.screenshot({path:'x9b.png'});console.log('بعد المشاركة',await st());
+const close=async()=>{await c.close();};
+await p.goto('http://localhost:'+PORT+'/none').catch(()=>{});await p.evaluate(()=>new Promise((ok,no)=>{const q=indexedDB.open('daftar2');q.onsuccess=()=>{const d=q.result,t=d.transaction('ledger','readwrite'),o=t.objectStore('ledger');o.getAllKeys().onsuccess=e=>e.target.result.slice(-2).forEach(k=>o.delete(k));t.oncomplete=()=>{d.close();ok()};t.onerror=no}}));
+await close();({c,p}=await open(dir));console.log('آخر حركتين ضاعوا',await st());await p.screenshot({path:'x8a.png'});
+await p.goto('http://localhost:'+PORT+'/none').catch(()=>{});await p.evaluate(()=>new Promise(ok=>{const q=indexedDB.deleteDatabase('daftar2');q.onsuccess=ok;q.onblocked=ok}));
+await close();({c,p}=await open(dir));console.log('القاعدة كلها ضاعت',await st(),await p.evaluate(()=>Object.keys(localStorage)));await p.screenshot({path:'x8b.png'});await c.close();s.close();

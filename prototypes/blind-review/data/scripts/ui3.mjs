@@ -1,0 +1,11 @@
+import {open,serve,run,seedSteps,D,sf,fs,PORT} from './base.mjs';const dir='/tmp/rev/pz'+PORT;fs.rmSync(dir,{recursive:true,force:true});const s=await serve(PORT);let{c,p}=await open(dir);await run(p,seedSteps());const f=()=>sf(p);
+const dlg=()=>p.evaluate(()=>document.getElementById('dlg').innerText.replace(/\n+/g,' | '));
+const sale=async(date,amt)=>{await f().evaluate(()=>APP.run('go','sale|a|f1'));await p.waitForTimeout(250);await f().click('button[data-a=line][data-v=m1]');for(const k of['1','0','next',...String(amt)])await f().click(`button[data-a=key][data-v="${k}"]`);
+ const has=await f().$('input[type=date]');if(!has)await f().click('button[data-a=sd]');await f().evaluate(d=>{const e=document.querySelector('input[type=date]');e.value=d;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))},date);await p.waitForTimeout(250);await p.screenshot({path:'d1.png'});await f().click('button[data-a=save]');await p.waitForTimeout(500);const q=await dlg();return q};
+const y=D(0);const old='2006'+y.slice(4);console.log('تاريخ سنة 2006 → سؤال؟',JSON.stringify(await sale(old,96000)),await p.evaluate(()=>HOST.book.state.live.filter(r=>r.type=='sale').map(r=>r.date)),'بداية الدورة',await p.evaluate(()=>HOST.book.state.cycles.get('f1').open?.date));
+// تغيير النسبة العامة بعد أول تصفية
+await run(p,[{op:'settle',input:{farmId:'f1',date:y}}]);await run(p,[{op:'payFarm',input:{farmId:'f1',amount:9200000,date:y}}]);
+const id=await p.evaluate(()=>HOST.book.state.settlements[0].id);await f().evaluate(id=>APP.run('edit',id),id);await p.waitForTimeout(200);await f().click('button[data-a=act][data-v=n]');for(const k of['3','000'])await f().click(`button[data-a=key][data-v="${k}"]`);await f().click('button[data-a=save]');await p.waitForTimeout(500);
+await run(p,[{op:'setSettings',input:{num:5,den:95}}]);await run(p,[{op:'openCycle',input:{farmId:'f1',date:y}},{op:'sale',input:{farmId:'f1',merchantId:'m1',boxes:5,amount:9500000,date:y}}]);
+await f().evaluate(()=>APP.run('go','settle|a|f1'));await p.waitForTimeout(300);await p.screenshot({path:'d2.png'});console.log('تصفية تانية',(await f().evaluate(()=>document.querySelector('.stt').innerText)).replace(/\s+/g,' '));
+await c.close();s.close();
