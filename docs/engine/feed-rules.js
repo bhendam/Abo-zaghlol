@@ -51,8 +51,9 @@ export function matchTrips(sale, marks) {
   const out = trips.map(t => ({ ...t, kg: t.kg ?? (trips.length === 1 ? sale.kg : undefined) }));
   const pass = (status, fits) => { for (const t of out) if (!t.status) { const i = left.findIndex(m => m.driverId === t.driverId && fits(m, t)); if (i >= 0) Object.assign(t, { status, mark: left.splice(i, 1)[0] }); } };
   pass('confirmed', (m, t) => isTrip(m) && m.freight === t.freight && m.date === sale.date);
+  pass('dismissed', (m, t) => !isTrip(m) && m.freight === t.freight);
+  pass('changed', (m, t) => isTrip(m) && m.freight === t.freight);
   pass('changed', isTrip);
-  pass('dismissed', (m, t) => m.freight === t.freight);
   pass('dismissed', () => true);
   return [...out.map(t => ({ ...t, status: t.status || 'pending' })), ...left.filter(isTrip).map(m => ({ driverId: m.driverId, routeId: m.routeId, freight: m.freight, status: 'removed', mark: m }))];
 }
@@ -120,7 +121,7 @@ function tripMark(x, r) {
   const old = r.replaces && x.recs.get(r.replaces);
   if (old && ['saleId', 'driverId', 'routeId', 'freight', 'date'].every(k => old[k] === r[k])) return;
   const s = x.current.get(r.saleId), marks = all(x, m => isTripMark(m) && m.saleId === r.saleId && m.id !== r.replaces);
-  if ((old && (old.saleId !== r.saleId || old.driverId !== r.driverId)) || s?.type !== 'feed_sale' || s.date !== r.date || !matchTrips(s, marks).some(t => t.status === 'pending' && t.driverId === r.driverId && t.freight === r.freight)) fail('NO_SUGGESTION', NO_TRIP);
+  if ((old && (old.saleId !== r.saleId || old.driverId !== r.driverId)) || s?.type !== 'feed_sale' || s.date !== r.date || !matchTrips(s, marks).some(t => (old && isTrip(r) ? t.status !== 'confirmed' : t.status === 'pending') && t.driverId === r.driverId && t.freight === r.freight)) fail('NO_SUGGESTION', NO_TRIP);
 }
 export const NO_TRIP = 'الرحلة دي اتأكدت أو اتلغت أو اتغيّرت في التوزيعة';
 
