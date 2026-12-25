@@ -23,7 +23,8 @@ X2.undoS=()=>{toast=null;H.show('reports');H.api('screens').run('undo')};
 {const d0=draw;draw=()=>{if(ret&&!S.hs&&S.tab!='st'){const to=ret;ret='';S.tab='hand';H.show(to)}d0()}}
 document.addEventListener('click',()=>H.guard(),true);
 addEventListener('pagehide',keep);
-window.APP={open(a,v,from){ret=from||'';toast=null;if(a=='tab'){S.hs='';S.sd=null}else if(!isSub())S.tab='hand';if(a=='st'&&S.tab=='st')S.tab='hand';X2[a](v);draw()},
+
+window.APP={open(a,v,from){ret=from||'';toast=null;if(a=='tab'){S.hs='';S.sd=null}else if(!isSub())S.tab='hand';if((a=='st'||a=='stb')&&S.tab=='st')S.tab='hand';X2[a](v);draw()},
  back(){if(S.hs)X2.hx();else if(isSub())X2.back();else if(S.tab!='hand')S.tab='hand';else return 0;draw();return 1},
  refresh(){if(last!=H.book.ledger||today()!=S.hf0d)load();S.hf0d=today();if(S.sid&&!X.E[S.sid]){S.tab='hand';S.sid=''}draw()},
  mode(m){if(S.mode===m)return;S.mode=m;document.documentElement.dataset.m=m;draw()},toast(t){toast=t.u?{t:t.t,u:0,x:{a:'undoS',v:'',t:'تراجع'}}:{...t,x:0};clearTimeout(tm);tm=setTimeout(()=>{toast=null;draw()},9000);draw()},

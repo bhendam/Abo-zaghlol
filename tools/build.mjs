@@ -44,7 +44,7 @@ function screens() {
   for (const f of ['core', 'flow', 'parts', 'form', 'sale', 'ui', 'act', 'settings', 'lists', 'cost', 'stl', 'arc', 'more', 'filter', 'find', 'first', 'start']) js[f] = open(f === 'core' ? fixPad(S(f + '.js')) : S(f + '.js'));
   js.act = patch(js.act, ACT, 'act.js');
   js.lists = patch(js.lists, [["X2[e.key=='Enter'?'its':'ite']('');draw()", "APP.act(()=>{X2[e.key=='Enter'?'its':'ite']('');draw()})"]], 'lists.js');
-  js.ui = patch(js.ui, [FORM, ["[['kk','الحسابات'],['log','كل الحركة']]", TABS], ["N('kk','acc','التقارير')", "N('hand','acc','التقارير')"], ["if(tb=='log')tb='kk'", "if(tb=='log')tb='hand'"], ['تحريك لأعلى ${ago(s.date)}', 'آخر فاتورة ${ago(s.date)}']], 'ui.js');
+  js.ui = patch(js.ui, [FORM, ["[['kk','الحسابات'],['log','كل الحركة']]", TABS], ["N('kk','acc','التقارير')", "N('hand','acc','التقارير')"], ["if(tb=='log')tb='kk'", "if(tb=='log')tb='hand'"]], 'ui.js');
   js.ui = patch(js.ui, [['${modeB()}</div><div class="dsh">', '${modeB()}</div>${swF()}<div class="dsh">']], 'ui.js dash');
   js.lists = patch(js.lists, [['aria-label="صادر ${esc(x)}"', 'aria-label="تحريك لأسفل ${esc(x)}"']], 'lists.js');
   js.settings = patch(js.settings, [["<div class=\"lbl\">البند</div>${seg('fk',v.fk,[['fish','سمك'],['feed','علف']])}", ''], [",feed:{t:'موردو العلف',o:'مورد',ic:'bag',n:'اسم المورد'}", ''],['الألوان، ونسخة Drive', 'الألوان، ونسخة في ملف']], 'settings.js');

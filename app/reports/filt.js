@@ -36,7 +36,7 @@ const fRe=()=>{const k=fK(),t=document.createElement('template');t.innerHTML=isS
 document.addEventListener('input',e=>{if(e.target.id=='rq'){fS().q=e.target.value;fRe()}});
 Object.assign(X2,{fk(v){const F=fS();F.k=F.k==v?'':v},fp(i){const F=fS();if(F.p.includes(i))F.p=F.p.filter(x=>x!=i);else{F.p.push(i);F.q=''}},fc(){const F=fS();F.q='';F.p=[];F.k=''}});
 // ---- واتساب: ضغطة واحدة تعمل الملف وتفتح قايمة المشاركة والملف جواها ----
-const DOC={hand(){const V=hV();return rfOn('hand')?mvDoc(inD(V.a,V.b).filter(r=>mFit(r,'hand')),{title:V.one?`حركة يوم ${dn(V.a)}`:'حركة فترة',sub:V.one?dF(V.a):`من ${dF(V.a)} حتى ${dF(V.b)}`,file:`حركة ${V.a}`},'hand'):V.same?V.dl.doc:handDoc(V)},st(){const[a,b]=spR();return stDoc(S.sid,a,b)},rp:()=>rpDoc(S.rk||'late')};
+const DOC={hand(){const V=hV();return rfOn('hand')?mvDoc(inD(V.a,V.b).filter(r=>mFit(r,'hand')),{title:V.one?`حركة يوم ${dn(V.a)}`:'حركة فترة',sub:V.one?dF(V.a):`من ${dF(V.a)} حتى ${dF(V.b)}`,file:`حركة ${V.a}`},'hand'):V.same?V.dl.doc:handDoc(V)},st(){const[a,b]=spR();return S.bkO?bkDoc(S.sid,a,b):stDoc(S.sid,a,b)},rp:()=>rpDoc(S.rk||'late')};
 const wB=(c='go')=>B('wa','',I('wa')+'واتساب',c,'aria-label="إرسال واتساب PDF"');Object.assign(IC,{wa:'M5 27l2-6A11.500 11.500 0 1 1 11 25zM11 12h10M11 17h7'});
 const mkPdf=async doc=>{const d=await coLogo(shDoc(doc)),pages=paper(d);return{doc:d,raw:doc,pages,blob:await pdf(d)}};
 // المكان الوحيد اللي بيسلّم ملف للموبايل. في ملف أندرويد (APK) يتغيّر جسم shareFile بس بمشاركة أندرويد نفسها

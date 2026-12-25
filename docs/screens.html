@@ -379,6 +379,7 @@ main>.swh{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 14px;
 .dtr{flex-wrap:wrap}.dtr label{flex:1 0 auto}.dtr input{min-width:130px;flex:1}
 .c .og5{gap:4px}.c .sg .sb small{white-space:normal}
 .stt .fdi td,.stt .fdi b{color:var(--mu);font-weight:400}.stt .fdh td{padding-top:12px;font-size:14px}
+.rw3{cursor:pointer}.rw3 .nmx{text-align:start;min-height:44px}.bxn{min-height:44px;min-width:44px;text-align:end;font-size:18px;font-weight:600;text-decoration:underline;text-decoration-color:var(--ln);text-underline-offset:5px}
 
 /* إضافات التركيب */
 .bkf+.mu{margin-top:8px}
@@ -657,7 +658,7 @@ let goT=d=>d.op=='px'?`حفظ ${nW(recs(d).length,'مبلغ واحد','مبلغ�
 let costOn=(L,f)=>(-sum(L.flatMap(r=>['ice','trip','exp'].includes(r.type)?EFF[r.type](r):[]).filter(x=>x[0]==f),x=>x[1]))||0;
 let whoT=(d,r)=>{const[a,b]=ends(r),p=x=>x&&(isP(x)||x=='WH')&&X.E[x]?nm(x):'';if(r.type=='cx')return` · ${r.cat}`;if(OPS[d.op].m){const w=p(a)||p(b);return w?` · ${w}`:''}return isP(a)&&isP(b)?` من ${nm(a)} لـ ${nm(b)}`:isP(a)?` من ${nm(a)}`:isP(b)?` لـ ${nm(b)}`:''};
 // الخطوة اللي بعدها جنب رسالة الحفظ
-let xAct=(d,R)=>{if(d.rep)return 0;if(R.some(r=>r.type=='no'&&r.what=='ice'))return nicX(d.a);if(d.op=='sale'&&d.a)return{a:'cday',v:d.a+'|'+d.date,t:'مصاريف اليوم'};if(R.some(r=>r.type=='ice'&&r.wt)){const w=X.live.find(r=>r.wt&&r.id==db.L.findLast(x=>x.type=='ice'&&x.wt).id);return w?{a:'tcf',v:w.id,t:'تأكيد على المزرعة'}:0}if(d.op=='settle'){const n=Math.max(0,payN(d.a).net);return n?{a:'go',v:`pay|b|${d.a}|${n}`,t:`دفع ${m$(n)}`}:0}return 0};
+let xAct=(d,R)=>{if(d.rep)return 0;if(R.some(r=>r.type=='no'&&r.what=='ice'))return nicX(d.a);if(R.some(r=>r.type=='ice'&&r.wt)){const w=X.live.find(r=>r.wt&&r.id==db.L.findLast(x=>x.type=='ice'&&x.wt).id);return w?{a:'tcf',v:w.id,t:'تأكيد على المزرعة'}:0}if(d.op=='settle'){const n=Math.max(0,payN(d.a).net);return n?{a:'go',v:`pay|b|${d.a}|${n}`,t:`دفع ${m$(n)}`}:0}return 0};
 function save(v){const d=S.d;if(v[0]=='y'){d.okD=d.date;v=v.slice(1)}d.kp=v=='k';if(!ready(d))return;if(oldD(d)){d.askD=d.date;d.askV=v;return draw()}const kpW=kpQ(d);mark=db.L.length;const n0=stl().length,op=uid(),R=recs(d),nt=d.note?{note:d.note}:{};
  if(d.rep){const{id,op:o0,note,...o}=X.live.find(r=>r.id==d.rep);db.L.push({...o,...R[0],...nt,id:uid(),op:o0,rep:id,date:d.date})}
  else db.L.push(...R.map((r,i)=>({id:uid(),op,date:d.date,...(i?{}:nt),...r})));
@@ -847,14 +848,14 @@ let iceQ=()=>{const s=new Map();X.live.forEach(r=>{if(r.type=='ice'&&r.wt)s.set(
 let lastMv=(id,t)=>[...X.live].reverse().find(r=>t(r)&&[r.f,r.m,r.d,r.i,r.from].includes(id));
 let age=d=>Math.round((dt(today())-dt(d))/864e5);
 let subT=e=>{const k=e.kind;if(k=='merch'){const c=lastMv(e.id,r=>r.type=='coll'),b=lastMv(e.id,r=>r.type=='box'&&r.to=='WH');return S.by=='box'?(b?`وارد ${ago(b.date)}`:bx(e.id)>0?'لا يوجد وارد سابق':''):(c?`دفع ${ago(c.date)}`:bal(e.id)>0?'لا توجد دفعات':'')}
- if(k=='farm'){const s=lastMv(e.id,r=>r.type=='sale');const p=pendA(e.id).a;return(s?`آخر فاتورة ${ago(s.date)}`:'بدون فاتورة بعد')+(p?` · <i class="tw">${m$(p)} غير مؤكّد</i>`:'')}const t=lastMv(e.id,r=>r.type==(k=='driver'?'trip':'ice'));return t?`${k=='driver'?'آخر رحلة':'آخر سحب'} ${ago(t.date)}`:''};
+ if(k=='farm'){const s=lastMv(e.id,r=>r.type=='sale');const p=pendA(e.id).a;return(s?`آخر بيع ${ago(s.date)}`:'بدون فاتورة بعد')+(p?` · <i class="tw">${m$(p)} غير مؤكّد</i>`:'')}const t=lastMv(e.id,r=>r.type==(k=='driver'?'trip':'ice'));return t?`${k=='driver'?'آخر رحلة':'آخر سحب'} ${ago(t.date)}`:''};
 let DO={merch:[['coll','a','تحصيل'],['in','a','وارد بكش'],['out','b','صادر بكش'],['disc','a','خصم']],farm:[['sale','a','فاتورة بيع'],['out','b','صادر بكش'],['emp','a','فارغ لمبيع'],['pay','b','دفع'],['exp','a','مصاريف'],['settle','a','تصفية']],driver:[['trip','b','رحلة'],['pay','b','دفع']],ice:[['pay','b','دفع']]};
 let doB=id=>`<div class="do">${DO[X.E[id].kind].map(x=>kd(id)=='farm'&&bal(id)<0&&x[0]=='pay'?['fcol','a','تحصيل']:x).map(([o,s,t],i)=>B('go',o+'|'+s+'|'+id,I(OPS[o].ic)+t,'g-'+grp(o))).join('')}</div>`;
 let ln=(r,id)=>{const o=opOf(r),m=(EFF[r.type]?.(r)||[]).filter(x=>x[0]==id).reduce((t,x)=>t+x[1],0),b=boxEff(r).filter(x=>x[0]==id).reduce((t,x)=>t+x[1],0),w=[r.f,r.m,r.d,r.i].filter(x=>x&&x!=id).map(short).join(' · ');return`<button type="button" class="ln2" data-a="edit" data-v="${r.id}"><span><b>${OPS[o]?.t||TYPE[r.type]||opN(r)}</b> <small>${dm(r.date)}${w?' · '+esc(w):''}</small></span><b class="n bk">${b?sg(b):''}</b><b class="n">${m?sg(m):r.type=='sale'&&!r.amt?'<i class="dr0">مسودة</i>':''}</b></button>`};
 let sg=v=>(v>0?'+':'−')+m$(Math.abs(v));
-let rows=()=>{if(!of(S.k).length)return noK(S.k);const k=S.k,box=['merch','farm'].includes(k),by=box?S.by:'cash',f=nrm(S.q),val=e=>by=='box'?bx(e.id):bal(e.id),L=of(k).filter(e=>!f||nrm(nm(e.id)).includes(f)).sort((a,b)=>val(b)-val(a)),lim=S.all||f?99:6;
+let rows=()=>{if(!of(S.k).length)return noK(S.k);const k=S.k,box=['merch','farm'].includes(k),by=box?S.by:'cash',f=nrm(S.q),val=e=>by=='box'?bx(e.id):bal(e.id),A0=of(k).filter(e=>!f||nrm(nm(e.id)).includes(f)).sort((a,b)=>val(b)-val(a)),cy=k=='farm'&&!f&&!S.all?A0.filter(e=>isCy(e.id)||e.id==S.open):null,L=cy||A0,rest=cy?A0.filter(e=>!cy.includes(e)):[],due=rest.filter(e=>bal(e.id)>0).length,lim=S.all||f||cy?999:6;
  return(L.slice(0,lim).map(e=>{const op=S.open==e.id,mv=op?X.live.filter(r=>(EFF[r.type]?.(r)||[]).some(x=>x[0]==e.id)||boxEff(r).some(x=>x[0]==e.id)||(r.type=='sale'&&(r.m==e.id||r.f==e.id))).slice(-4).reverse():[];
-  return`<div class="pr ${op?'op':''}" ${op?'data-s="on"':''}><button type="button" class="rw3" data-a="row" data-v="${e.id}" aria-expanded="${op}"><span class="nmx"><b>${esc(nm(e.id))}</b><small>${subT(e)}</small></span>${box?nV(e.id,bx(e.id),1)||`<b class="n bk">${bx(e.id)?m$(bx(e.id)):'<s>0</s>'}</b>`:'<i></i>'}${(x=>e.kind=='farm'&&bal(e.id)&&isCy(e.id)?`<span class="bcm">${x}<small>قبل العمولة</small></span>`:x)(nV(e.id,bal(e.id))||`<b class="n">${bal(e.id)?m$(bal(e.id)):'<s>0</s>'}</b>`)}</button>${op?`<div class="in">${doB(e.id)}${mv.map(r=>ln(r,e.id)).join('')}${B('st',e.id,'كشف الحساب كله','lk')}</div>`:''}</div>`}).join('')||`<p class="mu">لا توجد نتائج.</p>`)+(L.length>lim?B('all','',`باقي ${KN[k]} <b class="n">${L.length-lim}</b>`,'lk c'):'')};
+  return`<div class="pr ${op?'op':''}" ${op?'data-s="on"':''}><div class="rw3" data-a="row" data-v="${e.id}"><button type="button" class="nmx" data-a="row" data-v="${e.id}" aria-expanded="${op}"><b>${esc(nm(e.id))}</b><small>${subT(e)}</small></button>${box?`<button type="button" class="bxn" data-a="stb" data-v="${e.id}" aria-label="حساب بكش ${esc(nm(e.id))}">${nV(e.id,bx(e.id),1)||`<b class="n bk">${bx(e.id)?m$(bx(e.id)):'<s>0</s>'}</b>`}</button>`:'<i></i>'}${(x=>e.kind=='farm'&&bal(e.id)&&isCy(e.id)?`<span class="bcm">${x}<small>قبل العمولة</small></span>`:x)(nV(e.id,bal(e.id))||`<b class="n">${bal(e.id)?m$(bal(e.id)):'<s>0</s>'}</b>`)}</div>${op?`<div class="in">${doB(e.id)}${mv.map(r=>ln(r,e.id)).join('')}${B('st',e.id,'كشف الحساب كله','lk')}</div>`:''}</div>`}).join('')||`<p class="mu">${cy?'لا توجد مزارع نشطة.':'لا توجد نتائج.'}</p>`)+(rest.length?B('all','',`باقي المزارع <b class="n">${rest.length}</b>${due?` <small>${due} لهم رصيد</small>`:''}`,'lk c'):L.length>lim?B('all','',`باقي ${KN[k]} <b class="n">${L.length-lim}</b>`,'lk c'):'')};
 let srtQ=()=>X.live.filter(r=>r.w);
 let waits=()=>[['trip',tripQ().length,'رحلة بانتظار التأكيد','رحلات بانتظار التأكيد'],['srt',srtQ().length,'بكش بانتظار الفرز','بكش بانتظار الفرز'],['ice',iceQ().length,'ثلج بانتظار التأكيد','ثلج بانتظار التأكيد'],['day',dirty().length,'مصاريف مُعدّلة','مصاريف مُعدّلة'],['st',stl().length,'تصفية بانتظار التأكيد','تصفيات بانتظار التأكيد']].filter(w=>w[1]);
 let V0='6.0 تجريبي',clock=()=>{const d=new Date();return`${d.getHours()%12||12}:${p2(d.getMinutes())} ${d.getHours()<12?'ص':'م'}`};
@@ -900,7 +901,7 @@ let psh=()=>{const P=db.plus;return`<div class="scrim" data-a="more" data-v=""><
 // البكش: الاتجاه الأول، وتحته حركاته كلها. مافيش حركة مستخبية
 let BG=[['out','صادر',[['out:farm','لمزرعة'],['out:merch','لمبيع'],['rec','للتدوير']]],['in','وارد',[['in:merch','من مبيع'],['in:farm','من مزرعة'],['swap','من التدوير'],['buy','شراء']]],['mv','تحويل',[['emp','مزرعة لمبيع'],['mf','مبيع لمزرعة'],['ff','مزرعتين'],['mm','مبيعين']]],['st','المخزن',[['audit','جرد'],['fix','تصحيح'],['lost','فاقد'],['found','بدون مصدر'],['openwh','افتتاحي']]]];
 let bgOf=o=>BG.find(g=>g[2].some(x=>x[0]==o));
-let OG=[['fish','السمك',['sale','px','exp','settle','arc']],['bk','البكش',BG.flatMap(g=>g[2].map(x=>x[0])).filter(o=>o!='dclr')],['cash','الحسابات',['coll','pay:farm','disc','cx','fcol']],['drv','السائقين',['trip','pay:driver','dclr']],['ice','الثلج',['ice','pay:ice']]];
+let OG=[['fish','السمك',['sale','px','settle','arc']],['bk','البكش',BG.flatMap(g=>g[2].map(x=>x[0])).filter(o=>o!='dclr')],['cash','الحسابات',['coll','pay:farm','exp','disc','cx','fcol']],['drv','السائقين',['trip','pay:driver','dclr']],['ice','الثلج',['ice','pay:ice']]];
 let ogOf=o=>OG.find(g=>g[2].includes(o))?.[0]||'fish';
 let opsPg=()=>{let d=S.d;while(d&&!d.inl)d=d.bk;const g=OG.find(x=>x[0]==S.og),fr=d&&!d.a&&!d.b&&!d.n&&!d.nc,np=noPrice().length,ls=(fr&&!mqL(d).length||d&&g[0]=='bk')&&S.op!='px'?X.live.filter(r=>opOf(r)==d.op&&(!d.fk||kd(ends(r)[d.op=='in'?0:1])==d.fk)).slice(-3).reverse():[];
  const T=(o,t)=>B(o=='openwh'?'ed':'op',o=='openwh'?'wh|':o,t+(o=='px'&&np?` <i class="n bdg">${np}</i>`:''),(o==S.op||(o=='settle'&&S.op=='arc'&&t==oT(o))?'on':'')+(S.fm[o]&&wrD(S.fm[o])&&o!=S.op?' half':''),`aria-pressed="${o==S.op}"`),bg=g[0]=='bk'&&(bgOf(S.op)||BG[0]);
@@ -1413,7 +1414,8 @@ let ret='';
 APP.open=(a,v,from)=>{ret=from;toast=null;if(a!='tab'&&S.d&&!S.d.inl)S.d=null;X2[a](v);draw()};
 {const d1=draw;draw=()=>{if(ret&&!tx&&!busy&&!(S.d&&!S.d.inl)&&!S.ed&&!S.fnd&&S.tab!='st'){const to=ret,t=toast;ret='';toast=null;d1();H.show(to,r=>t?r.toast(t):0);return}d1()}}
 {const t0=X2.tab;X2.tab=v=>{ret='';if(['hand','kk','rp'].includes(v)){if(S.d?.inl&&(S.d.a||S.d.b))S.fm[okK(S.d)]=S.d;H.show('reports',r=>r.open('tab',v,''));return}t0(v)}}
-X2.st=v=>{const n=S.fnd;S.fnd=0;H.show('reports',r=>r.open('st',v,'screens'));if(n)S.fnd=n};
+const toSt=(a,v)=>{const n=S.fnd;S.fnd=0;H.show('reports',r=>r.open(a,v,'screens'));if(n)S.fnd=n};
+X2.st=v=>toSt('st',v);X2.stb=v=>toSt('stb',v); // stb: كشف البكش على طول
 {const s0=SG;SG=()=>{const L=s0();L.splice(-1,0,['shp','pdf','شكل التقارير','محتوى كل ورقة وترتيبها، والختم والتوقيع',SHAPES.map(([k,ic,t])=>['shp',k,ic,t,'',''])]);return L}}
 // رقم النسخة باين من غير فتح القسم
 {const s1=SG;SG=()=>s1().map(g=>g[0]=='lk'?[...g.slice(0,3),`${g[3]} · نسخة ${V0}`,...g.slice(4)]:g)}

@@ -76,3 +76,5 @@
 .hsm.s5{display:grid;grid-template-columns:repeat(3,auto);gap:10px 12px;justify-content:space-between}
 .hout{margin:0 0 6px;font-size:13px;line-height:1.3}
 .hsc .hvt{max-width:none;padding:4px 14px 0}.hsc .hvt div{min-height:31px}.hsc .hvt div:first-child{border-top:0}.hsc .hvt b{font-size:16px}.hsc .hvt .hv b{color:var(--ink);font-size:18px}
+.bkh{display:flex;justify-content:space-between;align-items:center;margin:2px 0 4px}.bkh h2{margin:0;font-size:18px}.hsc .hvt .hv b.bk{color:var(--bk)}
+#fres .bk.nw,#fres .nw.bk{border:0;outline:0;background:none;padding:0}
