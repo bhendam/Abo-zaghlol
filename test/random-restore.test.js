@@ -21,6 +21,7 @@ function randomBook(seed, steps, done) {
     const date = `2026-12-${10 + upTo(11)}`, amount = EGP(1 + upTo(9000)), any = pick(s.live)?.id, settled = pick(s.settlements)?.id;
     const inSettled = pick([...s.idx.covered.keys()].map(k => s.idx.current.get(k)?.id).filter(Boolean));
     const pending = pick(s.settlements.filter(x => x.pending))?.id, confirm = pick(s.settlements.flatMap(x => x.confirms).filter(c => c.closed || c.kept))?.id;
+    const closedFarms = s.settlements.filter(x => x.confirms.some(c => c.closed)).map(x => x.farmId), paid = pick(s.live.filter(r => r.type === 'farm_payment' && closedFarms.includes(r.farmId)))?.id;
     const [op, input, more] = pick([
       ['sale', { date, farmId, merchantId, driverId, boxes: upTo(20), amount: pick([0, amount, amount]) }, { openCycle: true }],
       ['sale', { date, farmId, merchantId, amount }, { toSettled: settled }],
@@ -32,10 +33,11 @@ function randomBook(seed, steps, done) {
       ['box', { date, from: farmId, to: 'WH', unsorted: 1 + upTo(20) }], ['sortBoxes', { id: any, damaged: upTo(3) }],
       ['swapBoxes', { date, damaged: 1 + upTo(5), intact: 1 + upTo(5), cost: pick([undefined, 100]) }],
       ['audit', { date, loc: 'WH', intact: upTo(50) }], ['openCash', { date, entityId: merchantId, amount }],
-      ['settle', { farmId, costTotal: pick([undefined, amount]), commission: pick([undefined, amount]) }], ['settle', { farmId }],
+      ['settle', { farmId, costTotal: pick([undefined, amount]), commission: pick([undefined, amount]) }], ['settle', { farmId }], ...Array(3).fill(['fixSettlement', { id: settled, commission: pick([undefined, 0, amount]), costTotal: pick([undefined, 0, amount]), ...pick([{}, {}, { num: 1 + upTo(9), den: 95 }]) }]),
       ['deliver', { date }], ['agree', { entityId: pick(['m1', 'f1', 'd1']), date }], ['setShape', { report: 'r.drv', shape: { off: [amount] } }],
       ['reconfirm', { id: settled }], ['reconfirm', { id: pending }], ['reconfirm', { id: pending }], ...Array(3).fill(['changeClose', { id: confirm, keep: R() < 0.5 }]), ['confirmDay', { farmId, date }],
       ['edit', { id: any, amount }], ['edit', { id: any, date }], ['edit', { id: inSettled, amount }],
+      ['edit', { id: paid, amount }], ['edit', { id: paid, amount }], ['cancel', { id: paid }],
       ['cancel', { id: any }], ['cancel', { id: inSettled }], ['cancel', { id: settled }],
       ['undo', { opId: s.idx.lastOp }],
     ]);
@@ -52,6 +54,8 @@ function randomBook(seed, steps, done) {
     b.ledger = appendChecked(b.ledger, recs);
     done[op] = (done[op] || 0) + 1;
     if (recs[0].kept) done.kept = (done.kept || 0) + 1;
+    for (const x of derive(b.ledger).settlements) assert.ok(x.costsNow >= 0 && x.commissionNow >= 0 && x.commissionNow === x.expectedCommission, `${op} رقم ${i}: تصفية ${JSON.stringify(x)}`);
+    if (op === 'reconfirm') assert.equal(derive(b.ledger).settlements.find(x => x.id === input.id).pending, null, `${op} رقم ${i}`);
     // رصيد المزرعة = كل اللي ليها وعليها، ناقص اللي «اتحاسبنا» عليه بس. الفرق اللي فاضل مابيتحسبش مرتين
     const now = derive(b.ledger);
     for (const f of ['f1', 'f2']) {
@@ -71,5 +75,5 @@ test('كل سجل مقبول بيرجع من نسخته بنفس الأرصدة'
     const back = await planImport([], exportBook(await chain('', ledger)));
     assert.deepEqual(seen(derive(back)), seen(derive(ledger)), `دفتر ${k}`);
   }
-  for (const op of ['sale', 'ice', 'confirmIce', 'trip', 'sortBoxes', 'swapBoxes', 'audit', 'settle', 'reconfirm', 'confirmDay', 'edit', 'cancel', 'undo', 'deliver', 'agree', 'setShape', 'openCash', 'noIce', 'collectFarm', 'changeClose', 'kept']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
+  for (const op of ['sale', 'ice', 'confirmIce', 'trip', 'sortBoxes', 'swapBoxes', 'audit', 'settle', 'reconfirm', 'confirmDay', 'edit', 'cancel', 'undo', 'deliver', 'agree', 'setShape', 'openCash', 'noIce', 'collectFarm', 'changeClose', 'kept', 'fixSettlement']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
 });

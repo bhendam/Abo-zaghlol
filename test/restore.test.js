@@ -46,9 +46,19 @@ test('السلامة لسه بتتفحص: رابط لحركة مش موجودة�
 test('ملف من إصدار أحدث: حدّث البرنامج', async () => {
   const f = JSON.parse(await file(book().ledger));
   await assert.rejects(planImport([], JSON.stringify({ ...f, format: 99 })), code('UPDATE'));
+  assert.equal(f.format, 2, 'فيه أنواع حركات مش في 0.1.3، فهي اللي تقول حدّث البرنامج');
+  assert.equal((await planImport([], JSON.stringify({ ...f, format: 1 }))).length, f.count);
+  for (const format of [0, null, undefined, 'x', 1.5]) await assert.rejects(planImport([], JSON.stringify({ ...f, format })), code('FILE'));
 });
 
-test('ملف ثابت من الإصدار 1 لسه بيرجع بنفس الأرصدة', async () => {
+test('نوع حركة أو حقل مجهول في ملف سلسلته سليمة: حدّث البرنامج، مش غلطة غامضة', async () => {
+  const b = book(), r = b.do('collect', { merchantId: 'm1', amount: 5 });
+  for (const odd of [{ type: 'حاجة جديدة' }, { type: 'constructor' }, { type: 'collection', newField: 1 }]) await assert.rejects(planImport([], await file([...b.ledger, { ...r, id: 'zz', opId: 'zz', ...odd }])), code('UPDATE'));
+  const bad = JSON.parse(await file(b.ledger)); bad.ledger[3].type = 'حاجة جديدة';
+  await assert.rejects(planImport([], JSON.stringify(bad)), code('CHAIN'));
+});
+
+test('ملف ثابت من كل إصدار لسه بيرجع بنفس الأرصدة', async () => {
   const dir = new URL('./fixtures/', import.meta.url);
   for (const n of fs.readdirSync(dir)) {
     const { file: f, cash } = JSON.parse(fs.readFileSync(new URL(n, dir)));

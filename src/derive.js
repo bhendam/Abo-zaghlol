@@ -1,6 +1,6 @@
 // كل الأرصدة من هنا. دالة نقية: نفس السجل = نفس الأرقام.
-import { buildIndex, rootOf, defaultFarmIn, settledNow, companyOf, settingsOf, WH } from './rules.js';
-import { commissionOf, commissionTarget, farmCharge } from './money.js';
+import { buildIndex, rootOf, defaultFarmIn, settledNow, termsOf, diffOf, companyOf, settingsOf, WH } from './rules.js';
+import { commissionOf, commissionTarget, farmCharge, outsidePart } from './money.js';
 import { deriveFeed } from './feed.js';
 import { isStart, startFirst } from './ref.js';
 
@@ -103,7 +103,8 @@ export function derive(ledger, { asOf } = {}) {
       if (!r.amount) c.drafts.push(r);
     } else if (r.type === 'settlement') {
       const { total: totalNow, costTotal: costsNow } = settledNow(idx, r);
-      settlements.set(r.id, { id: r.id, farmId: r.farmId, start: idx.current.get(r.cycleId).date, date: r.date, reason: idx.reasons.get(r.id) || r.reason, totalNow, costsNow, commissionNow: r.commission, expectedCommission: commissionTarget(r, totalNow) });
+      const terms = termsOf(idx, r);
+      settlements.set(r.id, { id: r.id, farmId: r.farmId, start: idx.current.get(r.cycleId).date, date: r.date, reason: idx.reasons.has(r.id) ? idx.reasons.get(r.id) : r.reason, num: terms.num, den: terms.den, costDiff: farmCharge(diffOf(idx, r.id) || {}) || 0, totalNow, costsNow, commissionNow: r.commission, expectedCommission: commissionTarget(terms, totalNow) });
     } else if (r.type === 'commission_adjust') settlements.get(r.settlementId).commissionNow += r.amount;
     else if (farmCharge(r) !== undefined && !idx.covered.has(rootOf(r))) {
       const c = cycles.get(r.farmId);
@@ -118,6 +119,11 @@ export function derive(ledger, { asOf } = {}) {
     st.net = st.totalNow - st.commissionNow - st.costsNow;
     st.pending = st.totalNow === base.total && st.costsNow === base.costTotal && st.commissionNow === base.commission ? null
       : { oldNet, newNet: st.net, diff: st.net - oldNet };
+  }
+
+  for (const st of settlements.values()) {
+    const o = outsideNow(idx, live, st);
+    if (o.moved) st.pending = { oldNet: st.net, newNet: st.net, diff: 0, ...st.pending, outside: { was: o.was, now: o.now } };
   }
 
   // المؤرشف داخل الإجمالي دايماً
@@ -160,6 +166,31 @@ export function clientSummary(state, clientId) {
 // رصيد المزرعة بعد خصم عمولة الدورة المفتوحة: اللي ينفع يتدفع فعلاً
 export const expectedNet = (state, farmId, num, den) =>
   (state.cash.get(farmId) || 0) - commissionOf(state.cycles.get(farmId).total, num, den);
+
+/* اللي المفروض يتحاسب بره من فرق تصفية متعدّلة، بالمدفوع زي ما هو دلوقتي.
+   العادي: على الفرق الجديد لوحده. ولو دفعة كانت موجودة وقت «اتحاسبنا» اتعدّلت أو اتلغت بعده، الحسبة بتتعاد من التأكيد ده:
+   was اللي متسجّل بره، now اللي المفروض، وmoved إن الاتنين اختلفوا.
+   extra: زيادة في صافي التصفية لسه مانزلتش السجل */
+export function outsideNow(idx, live, st, extra = 0) {
+  const confirms = idx.confirms.get(st.id) || [], net = c => c.total - c.commission - c.costTotal, diff = (st.pending?.diff || 0) + extra;
+  const order = c => idx.order.get(rootOf(c)), last = confirms.at(-1), plain = { was: 0, moved: false };
+  const fixes = last ? idx.paidFixes.filter(p => p.farmId === st.farmId && p.at > order(last)) : [];
+  const from = confirms.findIndex(c => c.closed && fixes.some(p => idx.order.get(p.root) < order(c)));
+  if (!st.pending && from < 0) return { ...plain, now: 0 };
+  const stages = []; // [الباقي بعد كل تصفية وبعد المدفوعات اللي وراها]
+  for (const r of statement({ live }, st.farmId)) {
+    if (r.id === st.id || (stages.length && r.type === 'settlement')) stages.push(r.after);
+    else if (stages.length && r.settlementId) stages[stages.length - 1] = r.after;
+    else if (stages.length && (r.type === 'farm_payment' || r.type === 'farm_collection')) stages[stages.length - 1] += r.amount;
+  }
+  const part = (d, shift) => outsidePart(d, stages.map(s => s + shift));
+  if (from >= 0) {
+    const redo = confirms.slice(from), sum = k => redo.reduce((t, c) => t + (c[k] || 0), 0), was = sum('closed');
+    const old = net(last) - net(confirms[from - 1] || idx.recs.get(st.id)) - sum('kept');
+    if (part(old, was + extra - diff) !== was) return { was, now: part(old + diff, was + extra), moved: true };
+  }
+  return { ...plain, now: part(diff, extra) };
+}
 
 // كشف حساب جهة: كل حركة والرصيد بعدها
 export function statement(state, id) {
