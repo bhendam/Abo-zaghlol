@@ -1,6 +1,7 @@
 // ---- توصيل العلف بالبرنامج ----
 const H=parent.HOST;
 const host={engine:H.engine,ledger:()=>H.book.ledger,state:()=>H.book.state,run:steps=>H.run(steps,'feed'),
+ backup:()=>H.backupNow(),
  toFish:()=>H.show('screens'),key:H.key+'feed-',get co(){return H.book.state.company},
  // المشاركة غير متاحة: الملف ينزل على الهاتف
  async sharePdf(b,n){const f=new File([b],n.replace(/[\\/:*?"<>|]/g,'-'),{type:'application/pdf'});if(await H.shareFile(f)=='no')H.download(f)}};

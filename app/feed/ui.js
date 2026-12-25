@@ -65,7 +65,8 @@ function draw(){if(!ROOT)return;newDay();farNow.L=cur()?.op?farL(cur()):[];const
  const on=$('.op .on');if(on){const p=on.parentElement;p.scrollLeft+=on.getBoundingClientRect().left-p.getBoundingClientRect().left-p.clientWidth/2+on.offsetWidth/2}keep()}
 const move={k:''};
 // الفورم اللي ماتحفظش مايضيعش لو البرنامج اتقفل
-const dirty=d=>d&&(d.tc||d.sup||d.cl||d.drv||d.parts?.length||d.lines?.length);
+// مسودة لما يتكتب رقم أو ملاحظة بس. اختيار اسم أو بند لوحده مش مسودة
+const dirty=d=>!!d&&(!!d.note||!!d.wr&&seqOf(d).some(p=>+get(d,p))||!!d.parts?.some(p=>+p.v));
 const keep=()=>{const F={...S.fm};if(S.d&&FORM[S.op]&&!S.d.id)dirty(S.d)?F[S.op]=S.d:delete F[S.op];try{localStorage.setItem((HOST.key||'feed-')+'form',JSON.stringify({day:today(),op:S.op,lo:S.lo,F}))}catch{}};
 const push0=()=>{S.hist.push({tab:S.tab,id:S.id,op:S.op,rk:S.rk,y:$('main').scrollTop,k:S.k,ks:S.ks});if(S.hist.length>12)S.hist.shift()};
 const stash=()=>{if(S.d&&FORM[S.op]&&!S.d.id){dirty(S.d)?S.fm[S.op]=S.d:delete S.fm[S.op]}S.d=null};

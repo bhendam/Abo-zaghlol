@@ -68,3 +68,4 @@ html[data-m=dark]{color-scheme:dark}html[data-m=light]{color-scheme:light}
 .feed .nwm{font-size:14px;color:var(--mu);padding-bottom:6px}.feed .nwp{width:100%;margin-bottom:10px;white-space:normal}
 .feed .ofr{min-height:40px;margin-top:-1px}.feed .ofr span{flex:1}.feed .vd{color:var(--mu)}.feed .vd b{font-weight:500}
 .feed .pl~#w-t>div{inset-inline-end:82px}
+.feed .uns .ust b.n{font-size:22px;font-weight:700}.feed .uns .ust .fl{color:var(--mu);font-size:14px}
