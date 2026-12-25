@@ -9,6 +9,7 @@ import { listOf, moneyEffects } from './derive.js';
 export function buyerAges(state, { today }) {
   const days = state.settings.lateDays, from = addDays(today, 1 - days);
   const all = new Map(listOf(state, 'merchant', { archived: true }).map(e => [e.entityId, { debts: [], reduced: 0, sold: 0, drafts: 0 }]));
+  const at = r => r.date < today ? r.date : today; // بداية اتكتبت بعد اليوم المطلوب
   for (const r of state.live) {
     const m = r.type === 'sale' && all.get(r.merchantId);
     if (m && !r.amount) m.drafts++;
@@ -18,7 +19,7 @@ export function buyerAges(state, { today }) {
       const a = all.get(acct);
       if (!a) continue;
       if (amt < 0 || r.type === 'forgive') a.reduced -= amt;
-      else if (r.type === 'opening_cash') a.debts.unshift([r.date, amt - (r.recent || 0)]), r.recent && a.debts.push([r.date, r.recent]);
+      else if (r.type === 'opening_cash') a.debts.unshift([at(r), amt - (r.recent || 0)]), r.recent && a.debts.push([at(r), r.recent]);
       else a.debts.push([r.date, amt]);
     }
   }

@@ -2,6 +2,7 @@
 import { buildIndex, rootOf, defaultFarmIn, settledNow, companyOf, settingsOf, WH } from './rules.js';
 import { commissionOf, commissionTarget, farmCharge } from './money.js';
 import { deriveFeed } from './feed.js';
+import { isStart, startFirst } from './ref.js';
 
 /* أثر كل حركة على الفلوس: [الحساب، المبلغ].
    الموجب: على المبيع · للمزرعة · للسواق · للمصنع. المكتب مالوش حساب. */
@@ -72,7 +73,7 @@ export function derive(ledger, { asOf } = {}) {
     const x = key.get(a), y = key.get(b);
     return x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[1] - y[1] || x[2] - y[2];
   });
-  if (asOf) live = live.filter(r => key.get(r)[0] <= asOf);
+  if (asOf) live = live.filter(r => isStart(r) || key.get(r)[0] <= asOf);
 
   const cash = new Map(), boxes = new Map(), driverDamage = new Map(), audits = [], cycles = new Map(), settlements = new Map();
   const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
@@ -164,7 +165,7 @@ export const expectedNet = (state, farmId, num, den) =>
 export function statement(state, id) {
   let after = 0;
   const rows = [];
-  for (const r of state.live) {
+  for (const r of startFirst(state.live)) {
     const amount = moneyEffects(r).reduce((t, [acct, amt]) => acct === id ? t + amt : t, 0);
     if (amount || (r.type === 'settlement' && r.farmId === id)) rows.push({ id: r.id, settlementId: r.settlementId, type: r.type, date: r.date, note: r.note, amount, after: after += amount });
   }
@@ -176,8 +177,8 @@ export function statement(state, id) {
 export function accountStatement(state, id, { from, to } = {}) {
   const audits = new Map(state.audits.map(a => [a.id, a])), rows = [];
   let after = 0, box = { intact: 0, damaged: 0 }, opening = 0, openingBoxes = box, drafts = 0, unsortedAfter = 0;
-  for (const r of state.live) {
-    if (to && r.date > to) continue;
+  for (const r of startFirst(state.live)) {
+    if (to && r.date > to && !isStart(r)) continue;
     const audit = r.type === 'audit' && r.loc === id ? audits.get(r.id) : null;
     const moves = audit ? [[id, audit.diffIntact, audit.diffDamaged]] : boxEffects(r).filter(([loc]) => loc === id);
     const unsorted = id === WH && r.type === 'box' ? r.unsorted || 0 : 0;
@@ -188,7 +189,7 @@ export function accountStatement(state, id, { from, to } = {}) {
     if (draft) drafts++;
     after += amount; unsortedAfter += unsorted;
     box = { intact: box.intact + boxes, damaged: box.damaged + damaged };
-    if (from && r.date < from) { opening = after; openingBoxes = box; continue; }
+    if (from && (r.date < from || isStart(r))) { opening = after; openingBoxes = box; continue; }
     rows.push({ id: r.id, type: r.type, date: r.date, note: r.note, draft, amount, after, boxes, damaged, unsorted, boxesAfter: box, unsortedAfter });
   }
   return { opening, openingBoxes, rows, closing: after, closingBoxes: box, closingUnsorted: unsortedAfter, drafts };
@@ -199,11 +200,11 @@ export function accountStatement(state, id, { from, to } = {}) {
 export function iceStatement(state, factoryId, { driverId, farmId, from, to } = {}) {
   const part = !!(driverId || farmId), rows = [];
   let after = 0, opening = 0, qty = 0, iceAmount = 0;
-  for (const r of state.live) {
+  for (const r of startFirst(state.live)) {
     const amount = moneyEffects(r).reduce((t, [acct, amt]) => acct === factoryId ? t + amt : t, 0);
-    if (!amount || (to && r.date > to)) continue;
+    if (!amount || (to && r.date > to && !isStart(r))) continue;
     after += amount;
-    if (from && r.date < from) { opening = after; continue; }
+    if (from && (r.date < from || isStart(r))) { opening = after; continue; }
     if (part && (r.type !== 'ice' || (driverId && r.driverId !== driverId) || (farmId && r.farmId !== farmId))) continue;
     if (r.type === 'ice') { qty += r.qty; iceAmount += amount; }
     rows.push({ id: r.id, type: r.type, date: r.date, driverId: r.driverId, farmId: r.farmId, qty: r.qty, price: r.supplierPrice, amount, after: part ? null : after });

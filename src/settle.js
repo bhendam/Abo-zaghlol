@@ -2,6 +2,7 @@
 import { commissionOf, farmCharge } from './money.js';
 import { iceMissing } from './trips.js';
 import { statement } from './derive.js';
+import { isStart } from './ref.js';
 import { feedAtSettlement } from './feed.js';
 
 // نسبة المزرعة من بياناتها، وإلا آخر تصفية ليها، وإلا العامة من الإعدادات (٤ على ٩٦)
@@ -31,7 +32,7 @@ export function settleSuggestion(state, { farmId, date, num, den }) {
 /* الباقي للعميل بعد التصفية بتفصيله: before من قبل الدورة + net الصافي − paid اللي اتدفع من أولها = left بالظبط.
    محسوب من حركات المزرعة لحد تاريخ التصفية. دفعة قبل فتح الدورة، أو لحد يوم آخر تصفية، تبقى من حساب اللي قبلها */
 function leftAfter(state, farmId, date, cycle, net) {
-  const rows = statement(state, farmId).filter(r => !date || r.date <= date);
+  const rows = statement(state, farmId).filter(r => !date || r.date <= date || isStart(r));
   const mine = new Set([...cycle.sales, ...cycle.costs].map(r => r.id));
   const last = rows.findLast(r => r.type === 'settlement')?.date || '';
   let before = 0, paid = 0;
