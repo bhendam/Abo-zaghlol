@@ -8,5 +8,3 @@ const KN={merch:'المبايع',farm:'المزارع',driver:'السائقين'
 const hold=v=>v<0?`له عندنا ${m$(-v)}`:`عنده ${m$(v)}`;
 const col=id=>id=='WH'?'wh':id=='#ICE'||X.E[id]?.kind=='ice'?'ic':X.E[id]?.kind||'ex';
 const short=id=>{const e=X.E[id];return e?.kind=='farm'&&farms(e.c).length>1?`${X.E[e.c].name.split(' ')[0]} · ${e.name}`:nm(id)};
-const fv=(d,k,l,v,c='',al='')=>`<button type="button" class="fd ${d.act==k?'on':''} ${c}" data-a="act" data-v="${k}" ${al?`aria-label="${al}${v?` ${v}`:' فاضي'}"`:''}><small>${l}</small><b class="n">${v||v==='0'?m$(+v):d.act==k?'<i></i>':al&&c?'<s>—</s>':'<s>0</s>'}</b></button>`;
-const cancel=d=>d.rep?`<div class="cn">${d.sure?`<span>تُلغى من الحساب وتبقى في السجل.</span>${B('void',d.rep,'تأكيد الإلغاء')}`:B('sure','','إلغاء الحركة')}</div>`:'';

@@ -23,7 +23,7 @@ const open = js => js.replace(/^const /gm, 'let ');
 const fixPad = js => js.replace(/^const pad=n=>/m, 'const p2=n=>').replaceAll('pad(d.', 'p2(d.');
 const page = (title, css, body) => `<!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${title}</title>
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <link rel="stylesheet" href="font.css"><style>
 ${css}</style></head><body>${body}</body></html>
 `;
@@ -56,7 +56,7 @@ function screens() {
   const cut = js.start.indexOf('function start(d)');
   if (cut < 0) throw new Error('start.js: مافيش start');
   js.start = patch(js.start.slice(0, cut), [["document.addEventListener('click',guard);", ''], ["addEventListener('popstate',()=>{arm=0;", 'APP.back=()=>{arm=0;'], ['else return;draw();guard()});', 'else return 0;draw();return 1};'], ["const guard=()=>{if(!arm)try{history.pushState({s:1},'');arm=1}catch{}}", 'let guard=()=>{}']], 'start.js');
-  const css = ['base', 'set', 'dash', 'ops', 'calm', 'sale'].map(f => S(f + '.css')).join('\n') + R('app/frames/screens.css');
+  const css = ['base', 'set', 'dash', 'ops', 'calm', 'sale', 'one'].map(f => S(f + '.css')).join('\n') + R('app/frames/screens.css');
   const { first, ftrip, start, ...rest } = js, order = ['core', 'flow', 'parts', 'form', 'sale', 'ui', 'act', 'settings', 'lists', 'cost', 'stl', 'arc', 'more', 'filter', 'find'].map(f => rest[f]);
   return page(name, css, APP + script([`const APP={},SHAPES=${JSON.stringify(shapes())};`, ...order, M('backup.js'), first, ftrip, start, M('screens.js')].join('\n')));
 }
