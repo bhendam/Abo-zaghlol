@@ -4,7 +4,8 @@ const sItems=s=>X.live.filter(r=>S4.includes(r.type)&&(s.ids.includes(X.rt(r))||
 const sSales=s=>sum(sItems(s).filter(r=>r.type=='sale'),r=>r.amt),sGross=s=>sum(sItems(s),r=>onF(r,s.f)),sNet=s=>sGross(s)-s.comm-(s.xd||0);
 // مجموع المصاريف مقترح، ولو اتكتب غيره الفرق يفضل بند باين لوحده في التصفية
 const setE=d=>-sum(d.rep?sItems(X.live.find(r=>r.id==d.rep)).filter(r=>r.type!='sale'):open(d.a,S4).filter(r=>r.type!='sale'),r=>onF(r,d.a));
-const setD=d=>d.xs?num(d.xs)-setE(d):(d.rep&&X.live.find(r=>r.id==d.rep).xd)||0;
+// xs فاضية = اتمسحت، فيرجع المسجّل من غير فرق. وundefined = ماتلمستش، فيفضل القديم
+const setD=d=>d.xs?num(d.xs)-setE(d):d.xs===''?0:(d.rep&&X.live.find(r=>r.id==d.rep).xd)||0;
 const setW=d=>d.xw||(d.rep&&X.live.find(r=>r.id==d.rep).xr)||'فرق مصاريف';
 // اتصفّت ولسه فلوسها عندك
 // تصفية اتعدّلت ولسه ماتأكدتش: الرصيد بعمولتها الجديدة، زي ما التنبيه بيقول

@@ -29,3 +29,4 @@
 .c .stt .nu{margin-block:3px}
 .c .fx .px .nu,.c .fx .px .nu::placeholder{text-align:center!important}
 .fxl .ad2{display:grid;place-items:center;margin-inline-start:-6px}.fxl .ad2 .i{width:18px;height:18px}
+.c.t-ops .swh button+button{border-inline-start:1px solid var(--ln);padding-inline-start:10px}

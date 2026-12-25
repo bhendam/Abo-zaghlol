@@ -28,7 +28,7 @@ test('كل عملية: حفظ وتعديل وحذف وتراجع', { timeout: 24
       const L = (await a.ledger()).slice(n), r = L.find(r => r.type === type); assert.ok(r, `${name}: ${L.map(x => x.type)} ${await a.toast()} ${(await fx().innerText()).slice(0, 300)}`); const b1 = await sum();
       // تعديل من نفس الشاشة
       const k = Object.keys(vals)[0], live = () => a.page.evaluate(id => { const x = HOST.book.state.live.find(r => (r.root || r.id) === id); return x?.id; }, r.id);
-      await a.f.evaluate(id => APP.open('edit', id, ''), r.id); await a.f.locator('.ov [data-n]').first().waitFor(); assert.equal(await a.val(k), String(vals[k]), name + ' القيمة في التعديل'); assert.equal(await chip('.ov'), c0, name + ' المقترح في التعديل'); await a.put(k, vals[k] + 1); await a.save();
+      await a.f.evaluate(id => APP.open('edit', id, ''), r.id); await a.f.locator('.ov [data-n]').first().waitFor(); assert.equal(await a.val(k), String(vals[k]), name + ' القيمة في التعديل'); assert.equal(await chip('.ov'), c0, name + ' المقترح في التعديل'); const n1 = (await a.ledger()).length; await a.save(); assert.equal((await a.ledger()).length, n1, name + ' حفظ من غير تغيير'); assert.match(await a.toast(), /لا يوجد تغيير/, name); await a.f.evaluate(id => APP.open('edit', id, ''), r.id); await a.f.locator('.ov [data-n]').first().waitFor(); await a.put(k, vals[k] + 1); await a.save();
       const id = await live(); assert.notEqual(id, r.id, name + ' التعديل ' + await a.toast());
       // الحذف بيسأل الأول، و«رجوع» مابيحذفش
       await a.f.evaluate(id => APP.open('edit', id, ''), id); await a.tap('.ov [data-a=dlq]'); await a.tap('.askw [data-a=dlx]'); assert.equal(await live(), id); await a.tap('.ov [data-a=dlq]'); await a.tap('.askw [data-a=void]');
@@ -74,6 +74,9 @@ test('تغيير النسبة في تعديل تصفية بيتحفظ على ا�
   await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=fish]'); await a.tap('.opc [data-v=settle]'); await a.f.locator('main .fx').getByRole('button', { name: /زهران/ }).click(); await a.quiet(); await a.save();
   const [n, d, , total] = await st(); assert.deepEqual([n, d], [4, 96]);
   await edit('pc', 5); assert.deepEqual((await st()).slice(0, 3), [5, 100, Math.round(total * 5 / 100 / 50) * 50]);
+  const n1 = (await a.ledger()).length, id = await a.page.evaluate(() => HOST.book.state.settlements.at(-1).id); await a.f.evaluate(id => APP.open('edit', id, ''), id); await a.save(); assert.equal((await a.ledger()).length, n1, 'تصفية من غير تغيير');
   await edit('n', 5000); assert.deepEqual((await st()).slice(0, 3), [5, 100, 5000], 'المبلغ بالإيد مايغيّرش النسبة');
+  const diff = () => a.page.evaluate(() => HOST.book.state.settlements.at(-1).costDiff / 100); await edit('xs', 5000); assert.equal(await diff(), 500);
+  await a.f.evaluate(id => APP.open('edit', id, ''), id); await a.f.locator('.ov [data-n=xs]').click(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.press('Backspace'); await a.save(); assert.equal(await diff(), 0, 'المصاريف اتفضّت');
   assert.deepEqual(a.errors, []); await c.close();
 });
