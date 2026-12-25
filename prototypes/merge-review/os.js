@@ -1,0 +1,4 @@
+(async()=>{const x=await require('./lib').start('/home/user/Abo-zaghlol/reference/old-5.0.2',8811);const{p,tap,fill,reset,report}=x;
+await p.evaluate(async()=>{const E=(t,id,name)=>putEntity({id,type:t,name,createdAt:'2026-01-01'});for(let i=0;i<40;i++)await E('farm','f'+i,'مزرعة '+i);await E('merchant','m1','صالة النورس');await append({type:'invoice',date:todayISO(),farmId:'f1',merchantId:'m1',boxes:70,amount:48250})});
+for(const t of ['home','ops','rep']){await p.evaluate(t=>{S.tab=t;render()},t);await p.waitForTimeout(300);reset();await tap('[aria-label="بحث"]','lens');await p.waitForTimeout(200);await fill('#sq','النورس','q');report('OLD from '+t);console.log((await p.locator('#slist').innerText()).replace(/\n+/g,' | ').slice(0,120));await tap('#sx','x')}
+await x.b.close();process.exit()})()

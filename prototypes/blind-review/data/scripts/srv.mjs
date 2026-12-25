@@ -1,0 +1,3 @@
+import http from 'http';import fs from 'fs';import path from 'path';
+const T={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};
+export const serve=(port,root='/tmp/rev/web')=>new Promise(ok=>{const s=http.createServer((q,r)=>{let p=decodeURIComponent(new URL(q.url,'http://x').pathname);if(p.endsWith('/'))p+='index.html';fs.readFile(path.join(root,p),(e,b)=>{if(e){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[path.extname(p)]||'application/octet-stream','cache-control':'max-age=600'});r.end(b)})}).listen(port,()=>ok(s))});

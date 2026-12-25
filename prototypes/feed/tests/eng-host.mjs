@@ -1,0 +1,12 @@
+// دفتر في الذاكرة على الحسابات الحقيقية، وبياناته هي نفس البيانات المتخيّلة متسجّلة بعمليات المحرك
+export async function makeHost(load,seed){
+ const M=await Promise.all(['derive','feed','money','run','rules'].map(f=>load(f+'.js'))),E=Object.assign({},...M);let L=[],n=0,state=null;
+ const now=()=>new Date(Date.UTC(2026,0,1)+ ++n*1000).toISOString(),day=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+ const plan=steps=>{const r=E.plan(L,steps,{today:day(),now:now(),newId:()=>'xxxxxxxxxx'+(++n).toString(36)});L=E.appendChecked(L,r);return r};
+ const h={engine:E,ledger:()=>L,run:async steps=>{await new Promise(r=>setTimeout(r,15));if(h.fail||globalThis.H?.fail){h.fail=0;if(globalThis.H)H.fail=0;throw new Error('مساحة الموبايل خلصت')}const r=plan(steps);h.saved?.(L);return r},today:day,load(l){L=l}};
+ if(seed){const K={client:'client',driver:'driver',supplier:'feed_supplier',type:'feed_type',trip:'route'},mk=new Map(seed.E.filter(e=>e.k=='maker').map(e=>[e.id,e.sup]));let st=[];
+  for(const e of seed.E)if(K[e.k])st.push({op:'setEntity',input:{entityId:e.id,kind:K[e.k],name:e.name,date:'2026-01-01',...(e.k=='trip'?{business:'feed',fare:e.price}:{}),...([...mk.values()].includes(e.id)?{maker:true}:{}),...(e.open?{openingCash:e.open}:{})}});
+  const it=k=>seed.E.filter(e=>e.k=='item'&&e.kind==k).map(e=>e.name);st.push({op:'setSettings',input:{feedItems:it('w'),feedOfficeItems:it('s')}});if(st.length)plan(st);
+  const op={inv:r=>['feedBill',{supplierId:r.sup,closed:!r.open}],sup:r=>['feedLine',{...(r.inv?{billId:r.inv}:{supplierId:r.sup}),name:r.item,kg:r.kg,price:r.price||undefined,amount:r.amt,feedTypeId:r.type,salePrice:r.sale||undefined}],batch:r=>['feedBatch',{feedTypeId:r.type,makerId:mk.get(r.maker),kg:r.made,salePrice:r.sale,parts:r.parts.map(p=>({line:p.line,...(p.kg?{kg:p.kg}:p.amt?{amount:p.amt}:{})}))}],dist:r=>['feedSale',{clientId:r.cl,source:r.src,kg:r.kg,price:r.price,driverId:r.drv,routeId:r.trip,freight:r.fr}],ret:r=>['feedReturn',{saleId:r.dist,kg:r.kg,price:r.price}],ord:r=>['feedOrder',{clientId:r.cl,feedTypeId:r.type,kg:r.kg}],payS:r=>['payFeedSupplier',{supplierId:r.sup,amount:r.amt}],haul:r=>['feedTrip',{driverId:r.drv,routeId:r.trip,fare:r.amt}]};
+  const by=new Map();for(const r of seed.L)by.set(r.op,[...(by.get(r.op)||[]),r]);for(const g of by.values())plan(g.map(r=>{const[o,i]=op[r.t](r);return{op:o,input:{id:r.id,date:r.date,...i}}}))}
+ return h}

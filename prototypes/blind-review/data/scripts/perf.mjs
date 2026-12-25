@@ -1,0 +1,14 @@
+import {open,serve,run,D,sf,fs,PORT} from './base.mjs';const F=process.argv[2],dir='/tmp/rev/pp'+PORT;fs.rmSync(dir,{recursive:true,force:true});
+const s=await serve(PORT);let{c,p}=await open(dir);
+const txt=fs.readFileSync(F,'utf8');await p.evaluate(()=>{});
+let t=Date.now();await p.setInputFiles?.call;
+const h=await p.evaluateHandle(t=>t,txt);const rest=await p.evaluate(async t=>{const a=performance.now();const l=await HOST.store.inspectImport(t);await HOST.store.replaceBook(t,{accept:l.leaving});return performance.now()-a},h);
+await c.close();
+({c,p}=await open(dir,{t:120000}));
+const cdp=await c.newCDPSession(p);
+const M=async label=>{const a=Date.now();await p.reload();await p.waitForFunction(()=>window.HOST?.book&&!document.getElementById('splash'),null,{timeout:120000});const o=Date.now()-a;
+ const x=await p.evaluate(async()=>{const o={};let a=performance.now();await HOST.store.checking;o.check=performance.now()-a;const T=new Date().toLocaleDateString('en-CA');a=performance.now();for(let i=0;i<3;i++)await HOST.run([{op:'collect',input:{merchantId:'m1',amount:12300+i,date:T}}]);o.save=(performance.now()-a)/3;const L=[];const po=new PerformanceObserver(l=>L.push(...l.getEntries().map(e=>e.duration)));po.observe({entryTypes:['longtask']});return o});
+ const f=sf(p);const ui=await f.evaluate(async()=>{const a=performance.now();APP.refresh();return performance.now()-a});
+ console.log(F,label,'open',o,'verify(rest)',Math.round(x.check),'save',Math.round(x.save),'refresh',Math.round(ui))};
+console.log(F,'restore ms',Math.round(rest));await M('cpu x1');await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});await M('cpu x4');
+await c.close();s.close();

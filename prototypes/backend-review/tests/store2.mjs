@@ -1,0 +1,17 @@
+import { serve, chromium, open } from './srv.mjs';
+const {s,url}=await serve(), b=await chromium.launch();
+const C=async(n,f)=>{const c=await b.newContext();try{console.log('•',n,'=>',JSON.stringify(await f(c)))}catch(e){console.log('•',n,'=> خطأ',e.message.split('\n')[0])}await c.close()};
+const seed=p=>p.evaluate(async()=>{await st.run('setEntity',{entityId:'c1',kind:'client',name:'ع',farmId:'f1'});for(const m of['m1','m2','m3'])await st.run('setEntity',{entityId:m,kind:'merchant',name:m});});
+await C('التخزين مليان',async c=>{const p=await open(c,url);await seed(p);const cdp=await c.newCDPSession(p);await cdp.send('Storage.overrideQuotaForOrigin',{origin:url.slice(0,-1),quotaSize:1000});
+ return p.evaluate(async()=>{const n=st.ledger.length;const r=await st.run('setCompany',{logo:'data:image/png;base64,'+'A'.repeat(250000)}).then(()=>'اتحفظ',e=>[e.name,e.code,e.message]);const k=await st.run('collect',{merchantId:'m1',amount:100}).then(()=>'اتحفظ',e=>[e.name,e.message]);await st.reload();return{r,k,زاد:st.ledger.length-n,ok:(await st.verify()).ok}})});
+await C('حركة قديمة اتلفت على الجهاز، والبرنامج يفتح ويسجّل وياخد نسخة',async c=>{const p=await open(c,url);await seed(p);await p.evaluate(()=>st.run('collect',{merchantId:'m1',amount:5000}));
+ await p.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('daftar2');r.onsuccess=()=>{const t=r.result.transaction('ledger','readwrite'),o=t.objectStore('ledger');o.get(6).onsuccess=e=>{const x=e.target.result;x.amount=9000;o.put(x)};t.oncomplete=()=>{r.result.close();ok()}}}));await p.close();
+ const q=await open(c,url);const out=await q.evaluate(async()=>{const w=await st.run('collect',{merchantId:'m1',amount:100}).then(()=>'اتسجّل',e=>e.message);const b=await st.prepareBackup();await st.confirmBackup(b.token,'drive');return{health:st.health,w,مؤكدة:st.backup.done,bal:st.state.cash.get('m1'),text:b.text}});
+ const c2=await b.newContext(),r=await open(c2,url);out.استرجاع=await r.evaluate(t=>st.importText(t).then(n=>n,e=>e.message),out.text);delete out.text;await c2.close();return out});
+await C('تطليعة ٣ مبايع والبرنامج اتقفل بعد الأول',async c=>{const p=await open(c,url);await seed(p);
+ const id=await p.evaluate(()=>st.saveForm({op:'sale',input:{farmId:'f1',lines:['m1','m2','m3']}}));
+ await p.evaluate(id=>{const d={date:'2026-12-20',farmId:'f1'};window.go=st.run('sale',{...d,merchantId:'m1',boxes:70,amount:100},{openCycle:true,formId:id})},id);await p.evaluate(()=>go);await p.close();const q=await open(c,url);return q.evaluate(()=>({بيعات:st.state.live.filter(r=>r.type==='sale').length,ناقصة:st.forms.length,عمليات:st.backup.since}))});
+await C('قاعدة البيانات نسخة ٢ (تحديث) على بيانات نسخة ١ بنفس كود الفتح',async c=>{const p=await open(c,url);await seed(p);await p.close();const q=await c.newPage();await q.goto(url);return q.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('daftar2',2);r.onupgradeneeded=()=>{try{r.result.createObjectStore('ledger',{keyPath:'seq'})}catch(e){ok('وقع: '+e.name)}};r.onerror=()=>ok(r.error.name);r.onsuccess=()=>ok('عدّى')}))});
+await C('تحديث وفيه تبويب قديم مفتوح',async c=>{const p=await open(c,url);const q=await c.newPage();await q.goto(url);return q.evaluate(()=>new Promise(ok=>{const r=indexedDB.open('daftar2',2);r.onblocked=()=>ok('متعلّق: القديم مابيقفلش');r.onsuccess=()=>ok('عدّى')}))});
+await C('المتصفح يطلب حماية التخزين؟',async c=>{const p=await open(c,url);return p.evaluate(()=>navigator.storage.persisted())});
+await b.close();s.close();

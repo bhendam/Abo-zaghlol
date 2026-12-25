@@ -1,0 +1,408 @@
+[
+ {
+  "n": 1,
+  "time": "15:31",
+  "place": "store",
+  "operation": "إضافة العميل ومزرعته (الحاج رزق البنهاوي، الترعة الغربية)",
+  "entered": "اسم العميل + اسم المزرعة",
+  "balances": [],
+  "match": true,
+  "hesitation": "الاسم اللي كتبته في البحث ما انتقلش لخانة اسم العميل، كتبته تاني. بدوّر على «مزرعة» والزرار بيقول «عميل جديد».",
+  "screenshot": "../trader-day/shots/04-new-client-form.png"
+ },
+ {
+  "n": 2,
+  "time": "15:31",
+  "place": "store",
+  "operation": "إضافة سواق جديد (سعيد الدكش)",
+  "entered": "اسم السواق من تبويب السواقين",
+  "balances": [],
+  "match": true,
+  "hesitation": "مافيش «سواق جديد» جوه شاشة صادر البكش نفسها. وبعد الحفظ من تبويب السواقين فتحلي رحلة «سروح ٧٠٠» جاهزة، وكنت ممكن أدوس احفظ من غير قصد.",
+  "screenshot": "../trader-day/shots/07-driver-added-trip.png"
+ },
+ {
+  "n": 3,
+  "time": "15:31",
+  "place": "store",
+  "operation": "صادر بكش من المخزن للمزرعة",
+  "entered": "١٢٠ بكسة، السواق سعيد الدكش",
+  "balances": [
+   {
+    "party": "المخزن (إجمالي)",
+    "unit": "بكش",
+    "before": 773,
+    "after": 653,
+    "expected": 653
+   },
+   {
+    "party": "المخزن (سليم)",
+    "unit": "بكش",
+    "before": 765,
+    "after": 645,
+    "expected": 645
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "بكش",
+    "before": 1599,
+    "after": 1719,
+    "expected": 1719
+   },
+   {
+    "party": "الحاج رزق البنهاوي",
+    "unit": "بكش",
+    "before": 0,
+    "after": 120,
+    "expected": 120
+   }
+  ],
+  "match": true,
+  "hesitation": "مافيش. الرقم «عنده ٠ ← ١٢٠» ظهر قبل الحفظ.",
+  "screenshot": "../trader-day/shots/09-sader-saved.png"
+ },
+ {
+  "n": 4,
+  "time": "15:33",
+  "place": "farm",
+  "operation": "تطليع (فاتورة بيع مسودة) من مزرعة رزق للزيني ونجاة، ومعاه مبيعين جداد",
+  "entered": "السواق سعيد الدكش، الزيني ٧٠ بكسة ونجاة ٤٠، من غير سعر",
+  "balances": [
+   {
+    "party": "الحاج رزق البنهاوي",
+    "unit": "بكش",
+    "before": 120,
+    "after": 10,
+    "expected": 10
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "بكش",
+    "before": 1719,
+    "after": 1609,
+    "expected": 1609
+   },
+   {
+    "party": "المبايع (كلها)",
+    "unit": "بكش",
+    "before": 1999,
+    "after": 2109,
+    "expected": 2109
+   },
+   {
+    "party": "المبايع (كلها)",
+    "unit": "جنيه",
+    "before": 6212850,
+    "after": 6212850,
+    "expected": 6212850
+   }
+  ],
+  "match": true,
+  "hesitation": "مافيش نوع سمك ولا وزن ولا سعر للكيلو، بس «بكش» و«المبلغ». بلطي وبوري نجاة دخلوا رقم واحد. اسم المزرعة مش في قايمة «من أنهي مزرعة»، ولازم «دورة جديدة» وأنا مش فاهم يعني إيه دورة.",
+  "screenshot": "../trader-day/shots/24-loading-saved.png"
+ },
+ {
+  "n": 5,
+  "time": "15:33",
+  "place": "farm",
+  "operation": "مقاطعة تليفون (اتقفل التطبيق واتفتح)",
+  "entered": "الفاتورة مكتوبة ومش محفوظة",
+  "balances": [],
+  "match": true,
+  "hesitation": "الكلام اللي كتبته رجع كله لما فتحت فاتورة البيع تاني، وده كويس. لكن الشاشة الرئيسية مش بتقول إن فيه فاتورة لسه ماتحفظتش.",
+  "screenshot": "../trader-day/shots/19-draft-restored.png"
+ },
+ {
+  "n": 6,
+  "time": "15:33",
+  "place": "farm",
+  "operation": "مصاريف اليوم: تلج ونقل وعمال ونثريات",
+  "entered": "تلج ٣٠×٥٠، نقل ٢٢٠٠، عمال ٩٠٠، نثريات ١٥٠",
+  "balances": [
+   {
+    "party": "الحاج رزق البنهاوي",
+    "unit": "جنيه (ليه)",
+    "before": 0,
+    "after": -4750,
+    "expected": -4750
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "جنيه (ليهم)",
+    "before": 2079750,
+    "after": 2075000,
+    "expected": 2075000
+   }
+  ],
+  "match": true,
+  "hesitation": "دوست «أكّد» على التلج وهو أصلاً متأكد (لونه غامق) فاتلغى التأكيد، وكتب «مافيش سحبة مسجّلة» مع إن العدد ٣٠. وفي سجل العمليات «رحلة سواق ٧٠٠» وأنا كاتب ٢٢٠٠.",
+  "screenshot": "../trader-day/shots/21-ice-unconfirmed-by-tap.png"
+ },
+ {
+  "n": 7,
+  "time": "15:35",
+  "place": "buyer",
+  "operation": "الأسعار وصلت: سعر لمسودتين من شاشة واحدة",
+  "entered": "الزيني ٨٦٬٨٠٠، نجاة ٥٨٬٠٠٠",
+  "balances": [
+   {
+    "party": "المبايع (كلها)",
+    "unit": "جنيه",
+    "before": 6212850,
+    "after": 6357650,
+    "expected": 6357650
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "جنيه (ليهم)",
+    "before": 2075000,
+    "after": 2219800,
+    "expected": 2219800
+   }
+  ],
+  "match": true,
+  "hesitation": "مافيش. الشاشة بتقول سعر البكشة وده بيكشف الغلط. بس مافيش خانة للكيلو.",
+  "screenshot": "../trader-day/shots/28-two-prices.png"
+ },
+ {
+  "n": 8,
+  "time": "15:35",
+  "place": "buyer",
+  "operation": "تحصيل على المبيع الغلط (فوزي عبد الستار بدل الزيني) - غلطة مقصودة",
+  "entered": "٥٠٬٠٠٠",
+  "balances": [
+   {
+    "party": "فوزي عبد الستار",
+    "unit": "جنيه",
+    "before": 0,
+    "after": -50000,
+    "expected": 0
+   },
+   {
+    "party": "المعلم فوزي الزيني",
+    "unit": "جنيه",
+    "before": 86800,
+    "after": 86800,
+    "expected": 36800
+   }
+  ],
+  "match": false,
+  "hesitation": "غلطة مقصودة. البرنامج ورّاني «عليه ٠ ← -٥٠٬٠٠٠» من غير أي تنبيه، ورسالة «اتسجّل» مافيهاش الاسم.",
+  "screenshot": "../trader-day/shots/32-wrong-saved.png"
+ },
+ {
+  "n": 9,
+  "time": "15:35",
+  "place": "buyer",
+  "operation": "تصليح التحصيل: فتحت الحركة ودوست «غيّر» واخترت الزيني",
+  "entered": "نفس المبلغ، المبيع الصح",
+  "balances": [
+   {
+    "party": "المعلم فوزي الزيني",
+    "unit": "جنيه",
+    "before": 86800,
+    "after": 36800,
+    "expected": 36800
+   },
+   {
+    "party": "فوزي عبد الستار",
+    "unit": "جنيه",
+    "before": -50000,
+    "after": 0,
+    "expected": 0
+   }
+  ],
+  "match": true,
+  "hesitation": "مافيش. التصليح سهل (٤ ضغطات) وبيقول إن القديمة في السجل. (رصيد فوزي عبد الستار اتقرا من الشاشة آخر اليوم: عليه ٠.)",
+  "screenshot": "../trader-day/shots/34-fix-to-zeiny.png"
+ },
+ {
+  "n": 10,
+  "time": "15:35",
+  "place": "buyer",
+  "operation": "تحصيل من المعلمة نجاة",
+  "entered": "٣٠٬٠٠٠",
+  "balances": [
+   {
+    "party": "المعلمة نجاة",
+    "unit": "جنيه",
+    "before": 58000,
+    "after": 28000,
+    "expected": 28000
+   }
+  ],
+  "match": true,
+  "hesitation": "مافيش.",
+  "screenshot": "../trader-day/shots/36-najat-pays.png"
+ },
+ {
+  "n": 11,
+  "time": "15:35",
+  "place": "buyer",
+  "operation": "وارد بكش من الزيني",
+  "entered": "٥٢ سليم و٣ تالف، السواق سعيد",
+  "balances": [
+   {
+    "party": "المعلم فوزي الزيني",
+    "unit": "بكش",
+    "before": 70,
+    "after": 15,
+    "expected": 15
+   }
+  ],
+  "match": true,
+  "hesitation": "لازم أطرح بنفسي: هو رجّع ٥٥ منهم ٣ تالف، والخانات «سليم» و«تالف» فكتبت ٥٢.",
+  "screenshot": "../trader-day/shots/39-zeiny-52-3.png"
+ },
+ {
+  "n": 12,
+  "time": "15:35",
+  "place": "buyer",
+  "operation": "وارد بكش من نجاة (فتحت الزيني بالغلط الأول)",
+  "entered": "٤٠ (كله)",
+  "balances": [
+   {
+    "party": "المعلمة نجاة",
+    "unit": "بكش",
+    "before": 40,
+    "after": 0,
+    "expected": 0
+   },
+   {
+    "party": "المخزن (إجمالي)",
+    "unit": "بكش",
+    "before": 653,
+    "after": 748,
+    "expected": 748
+   },
+   {
+    "party": "المخزن (سليم)",
+    "unit": "بكش",
+    "before": 645,
+    "after": 737,
+    "expected": 737
+   },
+   {
+    "party": "المخزن (تالف)",
+    "unit": "بكش",
+    "before": 8,
+    "after": 11,
+    "expected": 11
+   },
+   {
+    "party": "المبايع (كلها)",
+    "unit": "بكش",
+    "before": 2109,
+    "after": 2014,
+    "expected": 2014
+   }
+  ],
+  "match": true,
+  "hesitation": "ترتيب كروت الأسماء بيتغير بعد كل حفظ. دوست مكان نجاة القديم ففتح الزيني.",
+  "screenshot": "../trader-day/shots/41-wrong-card-after-reorder.png"
+ },
+ {
+  "n": 13,
+  "time": "15:37",
+  "place": "office",
+  "operation": "تصفية مزرعة رزق بعمولة ٥٪ مكتوبة باليد",
+  "entered": "العمولة ٧٬٢٤٠ بدل ٦٬٠٥٠ اللي البرنامج اقترحها",
+  "balances": [
+   {
+    "party": "الحاج رزق البنهاوي",
+    "unit": "جنيه (ليه)",
+    "before": 140050,
+    "after": 132810,
+    "expected": 132810
+   }
+  ],
+  "match": true,
+  "hesitation": "العمولة ظاهرة رقم من غير ما يقول اتحسبت إزاي. والتصفية مش في زرار «+»، لقيتها تحت «البيع».",
+  "screenshot": "../trader-day/shots/47-settlement-6050.png"
+ },
+ {
+  "n": 14,
+  "time": "15:37",
+  "place": "office",
+  "operation": "دفع للعميل بعد التصفية",
+  "entered": "١٠٠٬٠٠٠",
+  "balances": [
+   {
+    "party": "الحاج رزق البنهاوي",
+    "unit": "جنيه (ليه)",
+    "before": 132810,
+    "after": 32810,
+    "expected": 32810
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "جنيه (ليهم)",
+    "before": null,
+    "after": 2112560,
+    "expected": 2112560
+   }
+  ],
+  "match": true,
+  "hesitation": "بعد التصفية مافيش زرار «ادفع له»، واسمه اختفى من الأسامي الجاهزة. دوّرت عليه ولقيته مكتوب جنبه «مقفولة».",
+  "screenshot": "../trader-day/shots/51-rizk-closed.png"
+ },
+ {
+  "n": 15,
+  "time": "15:37",
+  "place": "office",
+  "operation": "تلج منسي بعد التصفية (من تبويب التلج)",
+  "entered": "١٠ ألواح × ٥٠",
+  "balances": [
+   {
+    "party": "الحاج رزق البنهاوي",
+    "unit": "جنيه (ليه)",
+    "before": 32810,
+    "after": 32810,
+    "expected": 32810
+   },
+   {
+    "party": "مصانع التلج (كلها)",
+    "unit": "جنيه (ليهم)",
+    "before": 31240,
+    "after": 31740,
+    "expected": null
+   }
+  ],
+  "match": true,
+  "hesitation": "بعد الحفظ التلج اتحسب على المصنع بس، ولسه ماتخصمش من المزرعة. لازم تأكيد تاني. السعر المقترح ٥٥ مع إني حاسبه النهارده ٥٠.",
+  "screenshot": "../trader-day/shots/57-ice-saved-pending.png"
+ },
+ {
+  "n": 16,
+  "time": "15:37",
+  "place": "office",
+  "operation": "تأكيد التلج على المزرعة وتأكيد التصفية تاني",
+  "entered": "أكّد، احفظ وأكّد المصاريف، أكّد التصفية تاني",
+  "balances": [
+   {
+    "party": "الحاج رزق البنهاوي",
+    "unit": "جنيه (ليه)",
+    "before": 32810,
+    "after": 32310,
+    "expected": 32310
+   },
+   {
+    "party": "المزارع (كلها)",
+    "unit": "جنيه (ليهم)",
+    "before": 2112560,
+    "after": 2112060,
+    "expected": 2112060
+   },
+   {
+    "party": "الحاج رزق البنهاوي",
+    "unit": "بكش",
+    "before": 10,
+    "after": 10,
+    "expected": 10
+   }
+  ],
+  "match": true,
+  "hesitation": "مافيش. البرنامج قال إن اليوم متصفّي ورّاني الصافي القديم والجديد. زرار التنبيه مكتوب عليه «اكتب العدد» مع إن العدد مكتوب.",
+  "screenshot": "../trader-day/shots/63-reconfirm-screen.png"
+ }
+]

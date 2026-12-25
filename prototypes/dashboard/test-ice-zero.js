@@ -1,0 +1,9 @@
+// ثلج عدده 0 ماينفعش يتأكد: لا بـ✓ ولا بتأكيد الكل ولا بكتابة 0، و«لا يوجد» بتشيله. والسطر المعلّق والتنبيه و«+»
+require('./lib2').run('EK',async({p,shot,L,C,K,op,save,ok,last,T,nav,DB})=>{const oy=()=>p.locator('.okt.y').count(),open=async()=>{await op('exp');await C(/الجديدة/,'#ppl')};
+await open();await L('[data-a=ics][data-v=y]');ok(await p.locator('.fd.on[data-v=q]').count()==1,'tick opens count');ok(await oy()==0,'zero not ticked');
+await K(['0']);ok(await oy()==0,'typed zero not ticked');await K(['9']);ok(await oy()==1,'9 ticked');await L('.k[data-v=bs],.k[data-v=del],.pad .kb,.pad [aria-label*="مسح"]');ok(await oy()==0,'erased to zero not ticked '+await oy());await shot('zero');
+await L('[data-a=allc]');ok(await p.locator('.fd.on[data-v=q]').count()==1&&await oy()==1,'all confirms trip only, asks ice');
+await L('[data-a=ics][data-v=n]');await p.waitForTimeout(200);const n=(await DB()).L.length;await save();const r=(await DB()).L.slice(n);ok(!r.some(x=>x.type=='ice')&&r.some(x=>x.type=='no'&&x.what=='ice')&&r.some(x=>x.type=='trip'),'none '+JSON.stringify(r));
+await op('sale');await C(/البحرية/,'#ppl');await C(/النورس/,'#lnl');await K(['7','0']);await C(/السويفي/,'#lnl');await K(['3']);ok(await p.locator('.dup0').count()==1&&(await p.locator('.sl',{has:p.locator('.dup0')}).innerText()).includes('النورس'),'note under its buyer');ok(await p.locator('.ft .wn').count()==0,'not above pad');await shot('dup');
+await op('out:farm').catch(()=>{});await shot('held');ok(await p.locator('.swh').count()==1,'held row');await C(/الدهشان/,'#ppl');await K(['7','0']);await shot('out');await L('.swh [data-a=held]');ok((await T('.sh0')).includes('البحرية'),'back to invoice');
+await nav('الرئيسية');await L('.pl');const d=await T('.dial');ok(d.includes('صادر بكش')&&d.includes('وارد بكش'),'dial names');await shot('dial')});

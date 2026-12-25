@@ -1,0 +1,13 @@
+import {open,serve,run,seedSteps,D,sf,fs} from './base.mjs';fs.rmSync('/tmp/rev/p2',{recursive:true,force:true});
+const s=await serve(+process.env.PORT||8123);const{c,p}=await open('/tmp/rev/p2');
+await run(p,seedSteps());
+await run(p,[{op:'openCycle',input:{farmId:'f1',date:D(-20)}},{op:'sale',input:{farmId:'f1',merchantId:'m1',boxes:10,amount:9600000,date:D(-20)}}]);
+await run(p,[{op:'settle',input:{farmId:'f1',date:D(-15)}}]);
+await run(p,[{op:'payFarm',input:{farmId:'f1',amount:9200000,date:D(-14)}}]);
+const st=()=>p.evaluate(()=>{const s=HOST.book.state,z=s.settlements[0];return{bal:s.cash.get('f1')/100,comm:z.commissionNow/100,net:z.net/100,pending:z.pending}});
+console.log(await st());
+const f=sf(p);await f.evaluate(id=>APP.run('edit',id),await p.evaluate(()=>HOST.book.state.settlements[0].id));await p.waitForTimeout(300);
+await f.click('button[data-a=act][data-v=n]');for(const k of ['3','000'])await f.click(`button[data-a=key][data-v="${k}"]`);
+await p.screenshot({path:'b1.png'});await f.click('button[data-a=save]');await p.waitForTimeout(800);await p.screenshot({path:'b2.png'});
+console.log('dlg',await p.evaluate(()=>document.getElementById('dlg').innerText),'|',await st());
+await c.close();s.close();
