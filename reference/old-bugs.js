@@ -68,6 +68,25 @@ await T('11 settlement expense override',p=>ev(p,base+`
  await append({type:'farm_cost',date:'2026-12-20',farmId:'f1',cat:'labor',amount:5000,note:'عمال'});
  S.tab='ops';S.sub.ops='acct';S.sub.fin='settle';render();const f=document.querySelector('form[data-form=settle]');syncSettle();
  f.querySelector('[data-role=expenses]').value=0;syncSettle();await doSettle(f);const s=S.D.settlements[0];return {itemised:5000,charged:s.expenses,openCostsLeft:S.D.farms[0].openCosts.length}`));
+// ---- فاتورة البيع والمسودة: الفاتورة حركة، وبكشها حركة تانية ----
+const inv0=base+`await E('merchant','m2','صالة٢');const box=id=>S.D.boxOf(id).intact,due=id=>S.D.merchants.find(m=>m.id===id).balance;
+ const sub=async(id,set)=>{await editOp(id);const f=document.querySelector('form[data-sheet]');for(const k in set)f.elements[k].value=set[k];await onSheet({preventDefault(){},currentTarget:f})};
+ const price=async(id,v)=>{await amountOnly(id);const f=document.querySelector('form[data-sheet]');f.elements.amount.value=v;await onSheet({preventDefault(){},currentTarget:f})};
+ const draft=await append({type:'invoice',date:'2026-12-20',farmId:'f1',merchantId:'m1',boxes:10,amount:0});await syncInvoiceBox(draft,null);
+ const now=()=>({liveInvoice:S.D.allInv[0]&&S.D.allInv[0].boxes,liveMoves:S.D.boxE.length,m1:box('m1'),m2:box('m2'),debt1:due('m1'),noMoveWarning:S.D.unlinked.length});`;
+await T('12 one draft = two live records',p=>ev(p,inv0+`return {live:S.D.live.map(e=>e.op||e.type),...now()}`));
+await T('13 draft: edit the move, then add the price',p=>ev(p,inv0+`await sub(S.D.boxE[0].id,{count:12});const a=now();await price(draft.id,5000);return {a,afterPrice:now()}`));
+await T('14 draft: change the buyer on the move only',p=>ev(p,inv0+`const bx=S.D.boxE[0];await doBox('sale_move',{...bx.params,merchantId:'m2'},null,bx.id);await price(draft.id,5000);return now()`));
+await T('15 draft: edit the move, then delete the invoice',p=>ev(p,inv0+`await sub(S.D.boxE[0].id,{count:12});await delOp(draft.id);return now()`));
+await T('16 draft: delete the move only',p=>ev(p,inv0+`await delOp(S.D.boxE[0].id);return now()`));
+await T('17 draft: auto move switched off, then add the price',p=>ev(p,inv0+`S.autoBox=false;await price(draft.id,5000);return now()`));
+await T('18 save cut between the invoice and its move',p=>ev(p,inv0+`await append({type:'invoice',date:'2026-12-20',farmId:'f1',merchantId:'m2',boxes:7,amount:3000});return now()`));
+await T('19 settled invoice: its move is still editable',p=>ev(p,inv0+`await price(draft.id,5000);
+ await append({type:'settlement',date:'2026-12-20',farmId:'f1',total:5000,coveredIds:[S.D.allInv[0].id],costIds:[],commission:0,expenses:0,payable:5000});
+ const o={invoiceGuard:!!guardEdit(S.D.allInv[0]),moveGuard:!!guardEdit(S.D.boxE[0])};await sub(S.D.boxE[0].id,{count:3});return {...o,...now()}`));
+await T('20 collection before the price',p=>ev(p,inv0+`await append({type:'collection',date:'2026-12-20',merchantId:'m1',amount:2000});const a=due('m1');await price(draft.id,5000);return {before:a,after:due('m1')}`));
+await T('21 delete a buyer who still has a draft',p=>ev(p,inv0+`await append({type:'box',op:'return_in',date:'2026-12-20',legs:buildLegs('return_in',{fromId:'m1',okCount:10}),params:{}});
+ await delEnt('m1');await price(draft.id,5000);return {listed:S.D.merchants.map(m=>m.id),totalDebt:S.D.kpi.merchantDebt}`));
 for(const n of [5000,20000,50000])await T('perf '+n,p=>ev(p,`
  const E=[],L=[];for(let i=0;i<40;i++)E.push({id:'f'+i,type:'farm',name:'م'+i});for(let i=0;i<60;i++)E.push({id:'m'+i,type:'merchant',name:'ص'+i});for(let i=0;i<10;i++)E.push({id:'d'+i,type:'driver',name:'س'+i});
  for(let i=0;i<${n};i++){const d='2026-'+String(1+i%12).padStart(2,'0')+'-'+String(1+i%28).padStart(2,'0');const k=i%3;

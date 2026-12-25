@@ -1,0 +1,210 @@
+// أرصدة العلف كلها: موردين وعملاء وبنود وتشغيلات ومخزن وطلبات وصافي. دوال نقية زي derive.js.
+import { rootOf, isFeed, isStart, startFirst } from './ref.js';
+import { shareOf } from './money.js';
+import { OFFICE, amountOf, clientDelta, clientOf, inAccount, isRest, returnAmount, returnPrice } from './feed-rules.js';
+
+const within = ({ from = '', to = '9999' } = {}) => r => r.date >= from && r.date <= to;
+const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
+
+// البند كامل بمورده ومبلغه. مورد بند الفاتورة هو مورد الفاتورة
+function lineRow(idx, r) {
+  const { id, name, date, billId, kg, price, feedTypeId, salePrice, note } = r;
+  return { id: rootOf(r), recId: id, date, supplierId: billId ? idx.current.get(billId).supplierId : r.supplierId, billId, name, kg, price, amount: amountOf(r), feedTypeId, salePrice, note,
+    unpriced: !!kg && !amountOf(r), unit: kg ? 'kg' : 'money', left: 0, leftAmount: 0, batches: [] };
+}
+
+/* توزيع البند على تشغيلاته بترتيبها: كل جزء بنصيبه من المبلغ، والجزء اللي بيقفل البند بياخد باقي القروش.
+   «الباقي كله» بياخد اللي فضل بعد الأجزاء المحددة. بيرجّع تكلفة كل تشغيلة */
+function allocate(lines, batches) {
+  const parts = new Map(), costs = new Map();
+  for (const b of batches) for (const p of b.parts) parts.set(p.line, [...(parts.get(p.line) || []), { batch: rootOf(b), p }]);
+  for (const l of lines.values()) {
+    if (l.feedTypeId) continue;
+    const size = l.kg || l.amount, mine = parts.get(l.id) || [], given = mine.reduce((t, { p }) => t + (p.kg || p.amount || 0), 0);
+    let used = 0;
+    for (const { batch, p } of mine) {
+      const take = isRest(p) ? Math.max(0, size - given) : p.kg || p.amount;
+      const cost = shareOf(l.amount, used + take, size) - shareOf(l.amount, used, size);
+      used += take;
+      l.batches.push(batch);
+      const c = costs.get(batch) || { cost: 0, incomplete: false };
+      costs.set(batch, { cost: c.cost + cost, incomplete: c.incomplete || l.unpriced });
+    }
+    l.left = size - used;
+    l.leftAmount = l.left > 0 ? l.amount - shareOf(l.amount, used, size) : 0;
+  }
+  return costs;
+}
+
+/* المخزن الافتراضي: كل تشغيلة وكل علف جاهز. status: making لسه ماطلعتش · available فاضل منها · done خلصت.
+   result نتيجة اللي اتباع منها، للعلم. التكلفة على اللي طلع بس، فالزيادة مالهاش تكلفة */
+function stockOf(idx, live, lines, costs) {
+  const out = new Map(), base = r => ({ id: rootOf(r), recId: r.id, date: r.date, feedTypeId: r.feedTypeId, salePrice: r.salePrice ?? null, note: r.note, made: r.kg || 0, sold: 0, returned: 0, cleared: 0, revenue: 0 });
+  for (const r of live) {
+    if (r.type === 'feed_batch') out.set(rootOf(r), { ...base(r), kind: 'batch', makerId: r.makerId, supplierId: null, parts: r.parts, cost: 0, incomplete: !r.parts.length, ...costs.get(rootOf(r)) });
+    else if (r.type === 'feed_line' && r.feedTypeId) { const l = lines.get(rootOf(r)); out.set(l.id, { ...base(r), kind: 'ready', makerId: null, supplierId: l.supplierId, cost: l.amount, incomplete: l.unpriced }); }
+  }
+  for (const r of live) {
+    if (r.type === 'feed_sale') { const s = out.get(r.source); if (s) { s.sold += r.kg; s.revenue += amountOf(r); } }
+    else if (r.type === 'feed_clear') { const s = out.get(r.source); if (s) s.cleared += r.kg; }
+    else if (r.type === 'feed_return') { const s = out.get(idx.current.get(r.saleId).source); if (s) { s.returned += r.kg; s.revenue -= returnAmount(idx, r); } }
+  }
+  for (const s of out.values()) {
+    const kept = s.made - s.sold + s.returned, done = v => Math.min(Math.max(0, v), s.made);
+    s.left = kept - s.cleared;
+    s.over = Math.max(0, -s.left);
+    s.overPct = s.made ? Math.round(s.over * 10000 / s.made) / 100 : 0;
+    s.perTon = s.made ? shareOf(s.cost, 1000, s.made) : null;
+    s.leftCost = s.left > 0 ? s.cost - shareOf(s.cost, done(s.made - s.left), s.made) : 0;
+    s.result = s.made ? s.revenue - shareOf(s.cost, done(s.sold - s.returned), s.made) : 0;
+    s.status = !s.made ? 'making' : s.left > 0 ? 'available' : 'done';
+  }
+  return out;
+}
+
+/* الطلبات اللي لسه ليها باقي. كل توزيعة بتقفل من طلبات نفس العميل والنوع اللي قبلها، الأقدم الأول */
+function openOrders(idx, live) {
+  const place = r => [r.date, idx.order.get(rootOf(r))], early = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
+  const all = [...idx.current.values()].filter(r => r.type === 'feed_order').map(r => ({ id: rootOf(r), recId: r.id, date: r.date, clientId: r.clientId, feedTypeId: r.feedTypeId, note: r.note, kg: r.kg, delivered: 0, left: r.kg, at: place(r) }))
+    .sort((a, b) => early(a.at, b.at) ? -1 : 1);
+  if (all.length) for (const r of live) {
+    if (r.type !== 'feed_sale') continue;
+    let kg = r.kg;
+    const type = idx.current.get(r.source).feedTypeId;
+    for (const o of all) if (kg && o.left && o.clientId === r.clientId && o.feedTypeId === type && early(o.at, place(r))) { const n = Math.min(kg, o.left); o.delivered += n; o.left -= n; kg -= n; }
+  }
+  return all.filter(o => o.left).map(({ at, ...o }) => o);
+}
+
+function supply(idx, live) {
+  const lines = new Map();
+  for (const r of live) if (r.type === 'feed_line') lines.set(rootOf(r), lineRow(idx, r));
+  return { lines, sources: stockOf(idx, live, lines, allocate(lines, live.filter(r => r.type === 'feed_batch'))) };
+}
+
+/* state.feed: suppliers اللي للمورد · clients { left } الباقي على العميل من آخر قفل · lines · bills · sources · orders */
+export function deriveFeed(idx, all) {
+  const live = all.filter(isFeed), { lines, sources } = supply(idx, live), suppliers = new Map(), clients = new Map(), bills = new Map();
+  for (const r of idx.current.values()) if (r.type === 'feed_bill') bills.set(rootOf(r), { id: rootOf(r), recId: r.id, date: r.date, supplierId: r.supplierId, closed: !!r.closed, note: r.note, lines: [], total: 0, unpriced: false });
+  for (const l of lines.values()) {
+    if (l.supplierId !== OFFICE) add(suppliers, l.supplierId, l.amount);
+    const b = bills.get(l.billId);
+    if (b) { b.lines.push(l.id); b.total += l.amount; b.unpriced ||= l.unpriced; }
+  }
+  for (const b of bills.values()) b.lines.sort((x, y) => idx.order.get(x) - idx.order.get(y)); // بترتيب كتابتها، مش تاريخها
+  for (const r of live) {
+    if (r.type === 'opening_feed') add(suppliers, r.supplierId, r.amount);
+    else if (r.type === 'feed_payment') add(suppliers, r.supplierId, -r.amount);
+    else if (r.type === 'feed_close') clients.set(r.clientId, { left: 0 });
+    else if (clientDelta(idx, r)) { const c = clientOf(idx, r); clients.set(c, { left: (clients.get(c)?.left || 0) + clientDelta(idx, r) }); }
+  }
+  return { suppliers, clients, lines, bills, sources, orders: openOrders(idx, live) };
+}
+
+// مطلوب منك قد إيه من كل نوع، الأكبر الأول
+export function feedOrderTotals(state) {
+  const m = new Map();
+  for (const o of state.feed.orders) { const t = m.get(o.feedTypeId) || { kg: 0, orders: 0, who: new Set() }; t.kg += o.left; t.orders++; t.who.add(o.clientId); m.set(o.feedTypeId, t); }
+  return [...m].map(([feedTypeId, { who, ...t }]) => ({ feedTypeId, ...t, clients: who.size })).sort((a, b) => b.kg - a.kg);
+}
+
+/* الصافي = التوزيع − التوريد. التوزيع تمن العلف من غير النقل ناقص المرتجع، والتوريد كل البنود و«المكتب» معاهم.
+   stock للعلم، لحد آخر المدة: feed علف فاضل · materials بنود بالوزن لسه مادخلتش تشغيلة · making تكلفة تشغيلات لسه ماطلعتش */
+export function feedNet(state, period = {}) {
+  const live = state.live.filter(isFeed), inside = live.filter(within(period));
+  const sum = (type, f) => inside.reduce((t, r) => r.type === type ? t + f(r) : t, 0);
+  const n = { sales: sum('feed_sale', amountOf), returns: sum('feed_return', r => returnAmount(state.idx, r)), supply: 0, office: 0, freight: sum('feed_sale', r => r.freight || 0) };
+  for (const l of state.feed.lines.values()) if (within(period)(l)) { n.supply += l.amount; if (l.supplierId === OFFICE) n.office += l.amount; }
+  n.distribution = n.sales - n.returns;
+  n.net = n.distribution - n.supply;
+  const { lines, sources } = period.to ? supply(state.idx, live.filter(within({ to: period.to }))) : state.feed;
+  const stock = { feed: { kg: 0, cost: 0 }, materials: { kg: 0, cost: 0 }, making: 0, incomplete: false };
+  for (const s of sources.values()) {
+    if (s.status === 'making') stock.making += s.cost;
+    else { stock.feed.kg += Math.max(0, s.left); stock.feed.cost += s.leftCost; }
+    if (s.status !== 'done') stock.incomplete ||= s.incomplete;
+  }
+  for (const l of lines.values()) if (l.kg && l.left > 0) { stock.materials.kg += l.left; stock.materials.cost += l.leftAmount; stock.incomplete ||= l.unpriced; }
+  return { ...n, stock };
+}
+
+// سجل التوريد، الأحدث الأول. text بيدوّر في اسم البند والبيان واسم المورد · free اللي لسه ينفع يدخل تشغيلة
+export function feedSupplies(state, { supplierId, billId, text, free, ...period } = {}) {
+  const has = l => [l.name, l.note, state.idx.entities.get(l.supplierId)?.name, state.idx.entities.get(l.feedTypeId)?.name].some(v => v?.includes(text));
+  return [...state.feed.lines.values()].filter(l => within(period)(l) && (!supplierId || l.supplierId === supplierId) && (!billId || l.billId === billId) && (!text || has(l)) && (!free || (!l.feedTypeId && l.left > 0))).reverse();
+}
+
+/* كشف مورد. «المكتب» كل بند متصفّي في ساعته، فالرصيد صفر وsupplied مجموع اللي عليه.
+   رصيد البداية قبل أي حركة مهما كان يوم كتابته: أول سطر في الكشف الكامل، وجوه opening لو فيه from */
+export function feedSupplier(state, id, period = {}) {
+  const rows = [], office = id === OFFICE;
+  let after = 0, opening = 0, supplied = 0, paid = 0;
+  for (const r of startFirst(state.live)) {
+    const l = r.type === 'feed_line' && state.feed.lines.get(rootOf(r));
+    const amount = l ? (l.supplierId === id ? l.amount : null) : r.supplierId !== id ? null : isStart(r) ? r.amount : r.type === 'feed_payment' ? -r.amount : null;
+    if (amount === null || (!isStart(r) && r.date > (period.to || '9999'))) continue;
+    if (!office) after += amount;
+    if (period.from && (isStart(r) || r.date < period.from)) { opening = after; continue; }
+    if (l) supplied += amount;
+    if (r.type === 'feed_payment') paid += r.amount;
+    rows.push({ id: r.id, type: r.type, date: isStart(r) ? null : r.date, name: l?.name, billId: l?.billId, feedTypeId: l?.feedTypeId, kg: l?.kg, price: l?.price, unpriced: !!l?.unpriced, note: r.note, amount, after });
+  }
+  return { opening, rows, supplied, paid, closing: after };
+}
+
+/* حساب العميل: «أخد» قد إيه. taken بيتجمّع من أول الدورة، والخصم والدفع سطور للعلم (info) مابتغيّرهوش.
+   cycles كل دورة لحد قفلها: closedOn اتقفلت على كام، و left الباقي بأرقام النهارده، فلو اختلفوا يبقى اتصحّح فيها بعد القفل */
+const blank = () => ({ kg: 0, amount: 0, freight: 0, returnedKg: 0, returned: 0, total: 0, deducted: 0, paid: 0 });
+export function feedClient(state, id, period = {}) {
+  const { idx } = state, rows = [], totals = blank(), cycles = [], inside = within(period);
+  let c = null; // الدورة المفتوحة، بتبدأ مع أول حركة بعد القفل
+  for (const r of state.live) {
+    if (!inAccount(r) || clientOf(idx, r) !== id) continue;
+    if (!c) cycles.push(c = { start: r.date, end: null, closeId: null, closedOn: null, ...blank(), left: 0 });
+    const cycle = cycles.length - 1, base = { id: r.id, type: r.type, date: r.date, note: r.note, cycle, total: 0, info: 0 };
+    if (r.type === 'feed_close') {
+      Object.assign(c, { end: r.date, closeId: r.id, closedOn: r.amount });
+      if (inside(r)) rows.push({ ...base, info: r.amount, taken: c.total });
+      c = null;
+      continue;
+    }
+    c.left += clientDelta(idx, r);
+    const sale = r.type === 'feed_sale' ? r : idx.current.get(r.saleId), back = r.type === 'feed_return', goods = back || r.type === 'feed_sale';
+    for (const t of inside(r) ? [c, totals] : [c]) {
+      if (r.type === 'feed_sale') { t.kg += r.kg; t.amount += amountOf(r); t.freight += r.freight || 0; t.total += clientDelta(idx, r); }
+      else if (r.type === 'feed_return') { t.kg -= r.kg; t.amount -= returnAmount(idx, r); t.returnedKg += r.kg; t.returned += returnAmount(idx, r); t.total += clientDelta(idx, r); }
+      else t[r.type === 'feed_deduct' ? 'deducted' : 'paid'] += r.amount;
+    }
+    const src = goods && state.feed.sources.get(sale.source);
+    if (inside(r)) rows.push({ ...base, ...(goods ? { kg: r.kg, price: back ? returnPrice(idx, r) : r.price, amount: back ? returnAmount(idx, r) : amountOf(r), freight: r.freight || 0, total: clientDelta(idx, r), source: sale.source, feedTypeId: src?.feedTypeId, makerId: src?.makerId, driverId: r.driverId, saleId: r.saleId } : { info: r.amount, settlementId: r.settlementId }), taken: c.total });
+  }
+  return { rows, totals, cycles, left: c?.left ?? 0 };
+}
+
+/* العلف في تصفية السمك، للعلم: previous باقي من اللي فات بعد أي خصم · fresh الجديد من آخر تصفية للعميل من أي مزرعة.
+   { settlementId } لورقة تصفية متسجّلة، أو { farmId, date } لتصفية لسه هتتعمل. قفل الدورة بيصفّر الاتنين */
+export function feedAtSettlement(state, { settlementId, farmId, date }) {
+  const { idx } = state, client = idx.entities.get(settlementId ? idx.recs.get(settlementId).farmId : farmId).clientId;
+  let previous = 0, fresh = 0;
+  for (const r of state.live) {
+    if (date && (r.settlementId ? idx.recs.get(r.settlementId) : r).date > date) break;
+    if (r.id === settlementId) break;
+    if (r.type === 'settlement' && idx.entities.get(r.farmId).clientId === client) { previous += fresh; fresh = 0; }
+    else if (r.type === 'feed_close' && r.clientId === client) previous = fresh = 0;
+    else if (clientDelta(idx, r) && clientOf(idx, r) === client) { if (r.type === 'feed_deduct') previous += clientDelta(idx, r); else fresh += clientDelta(idx, r); }
+  }
+  const total = previous + fresh, deducted = settlementId ? state.live.find(r => r.type === 'feed_deduct' && r.settlementId === settlementId)?.amount || 0 : 0;
+  return { previous, fresh, total, deducted, left: total - deducted };
+}
+
+/* know للعلم · confirm محتاج من المستخدم فعل. مافيش فيهم حاجة بتمنع حفظ */
+export function feedAlerts(state) {
+  const know = [], confirm = [], limit = state.settings.feedOverPct, { sources, lines } = state.feed;
+  for (const s of sources.values()) if (s.over && s.over * 100 > limit * s.made) know.push({ kind: 'feed_over', id: s.id, over: s.over, overPct: s.overPct });
+  for (const l of lines.values()) if (l.left < 0) know.push({ kind: 'feed_line_over', id: l.id, over: -l.left, unit: l.unit });
+  const hauled = new Set([...lines.values()].filter(l => l.supplierId === OFFICE).map(l => l.date));
+  for (const r of state.live) if (r.type === 'feed_trip' && !hauled.has(r.date)) know.push({ kind: 'feed_trip_line', id: r.id, date: r.date, driverId: r.driverId, amount: r.fare });
+  for (const l of lines.values()) if (l.unpriced) confirm.push({ kind: 'feed_unpriced', id: l.id, date: l.date, supplierId: l.supplierId, name: l.name, kg: l.kg });
+  const list = items => ({ count: items.length, items });
+  return { know: list(know), confirm: list(confirm) };
+}
