@@ -1,10 +1,10 @@
 // النسخة الاحتياطية: ملف كامل، وفحص كل حركة قبل ما أي حاجة تتكتب.
 import { fail } from './errors.js';
 import { verifyChain, strip, bodyOf } from './chain.js';
-import { checkIntegrity } from './rules.js';
+import { checkIntegrity, NEWER } from './rules.js';
 import { derive } from './derive.js';
 
-const APP = 'daftar2', FORMAT = 1; // يزيد لما شكل الحركات يتغيّر
+const APP = 'daftar2', FORMAT = 2; // يزيد لما شكل الحركات يتغيّر. الأقدم بيرجع زي ما هو
 // damaged: السلسلة مكسورة. الملف بيترفع لوحده عشان مافيش حاجة تضيع، ومابيرجعش مكان سليم
 export const exportBook = (ledger, { damaged } = {}) => JSON.stringify({ app: APP, format: FORMAT, damaged, count: ledger.length, tip: ledger.at(-1)?.hash || '', ledger });
 
@@ -21,7 +21,8 @@ export async function readBook(file) {
   let f;
   try { f = JSON.parse(await unpack(file)); } catch { fail('FILE', 'الملف مش نسخة سليمة'); }
   if (f?.app !== APP || !Array.isArray(f.ledger) || f.count !== f.ledger.length) fail('FILE', 'الملف مش نسخة من دفتر السماكة ٢');
-  if (f.format !== FORMAT) fail('UPDATE', 'النسخة دي من إصدار أحدث. حدّث البرنامج الأول');
+  if (f.format > FORMAT) fail('UPDATE', NEWER);
+  if (!Number.isInteger(f.format) || f.format < 1) fail('FILE', 'الملف مش نسخة سليمة');
   if (f.damaged) fail('CHAIN', 'النسخة دي متاخدة من سجل تالف. اختار نسخة سليمة');
   const v = await verifyChain(f.ledger);
   if (!v.ok || (v.tip || '') !== f.tip) fail('CHAIN', 'السلسلة مكسورة: الملف اتلعب فيه أو ناقص');

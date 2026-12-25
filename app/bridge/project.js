@@ -1,5 +1,6 @@
 // من سجل الحسابات لشكل البيانات اللي شاشات السمك بتقراه (db و X). قراءة بس: كل رصيد من state، ومافيش حساب جديد هنا.
 import { rootOf } from '../../src/ref.js';
+import { diffOf } from '../../src/rules.js';
 import { moneyEffects, boxEffects } from '../../src/derive.js';
 import { tripSuggestions, iceMissing } from '../../src/trips.js';
 import { expenseDays } from '../../src/alerts.js';
@@ -56,7 +57,7 @@ const INSIDE = new Set(['commission_adjust', 'settlement_confirm', 'settlement_r
 
 export function project(state, ledger, { today }) {
   const { idx } = state, opOf = r => idx.recs.get(rootOf(r))?.opId || r.opId;
-  const fixes = new Set([...idx.recs.values()].filter(r => r.type === 'settlement' && r.fix).map(r => r.fix));
+  const fixes = new Set([...idx.recs.values()].filter(r => r.type === 'settlement' && r.fix).map(r => r.fix).concat([...idx.recs.values()].filter(r => r.type === 'late_cost' && r.diff).map(r => r.costRoot)));
   const base = r => ({ id: r.id, op: opOf(r), date: r.date, at: Date.parse(r.createdAt), ...(r.note ? { note: r.note } : {}) });
   const one = r => {
     if (INSIDE.has(r.type) || fixes.has(rootOf(r))) return null;
@@ -82,13 +83,13 @@ export function project(state, ledger, { today }) {
   for (const [root, st] of idx.covered) if (!inside.has(st)) inside.set(st, [root]); else inside.get(st).push(root);
   const feedCut = new Map(state.live.filter(r => r.type === 'feed_deduct').map(r => [r.settlementId, r]));
   const settle = s => {
-    const r = idx.recs.get(s.id), fix = r.fix && idx.current.get(rootOf(idx.recs.get(r.fix)));
+    const r = idx.recs.get(s.id), fix = diffOf(idx, s.id);
     // فرق كل تأكيد على مزرعة مدفوعة: adj اتحاسبوا عليه بره، وkp لسه في الرصيد، وcf التأكيدات نفسها عشان الاختيار يتغيّر
     const cf = s.confirms.filter(x => x.closed || x.kept).map(x => ({ id: x.id, date: x.date, amt: L(x.closed + x.kept), cl: x.kept ? 'keep' : 'out' }));
     const adj = s.confirms.reduce((t, x) => t + x.closed, 0), kp = s.confirms.reduce((t, x) => t + x.kept, 0);
-    const xd = fix ? (fix.type === 'expense' ? fix.amount : -fix.amount) : 0;
+    const xd = s.costDiff;
     return { ...base(r), type: 'settle', f: s.farmId, ids: (inside.get(s.id) || []).filter(x => !fix || x !== rootOf(fix)), comm: L(s.commissionNow), ...(feedCut.get(s.id) ? { fd: L(feedCut.get(s.id).amount) } : {}), base: L(s.totalNow), net: L(s.pending ? s.pending.oldNet : s.net),
-      ...(r.den === 100 ? { pc: r.num } : {}), ...(xd ? { xd: L(xd), xr: fix.note } : {}), ...(adj ? { adj: L(adj) } : {}), ...(kp ? { kp: L(kp) } : {}), ...(cf.length ? { cf } : {}), ...(s.pending ? { pnd: 1, now: L(s.net) } : {}) };
+      ...(s.den === 100 ? { pc: s.num } : {}), ...(xd ? { xd: L(xd), xr: fix.note } : {}), ...(adj ? { adj: L(adj) } : {}), ...(kp ? { kp: L(kp) } : {}), ...(cf.length ? { cf } : {}), ...(s.pending ? { pnd: 1, now: L(s.net), ...(s.pending.outside ? { out: { was: L(s.pending.outside.was), now: L(s.pending.outside.now) } } : {}) } : {}) };
   };
   const st = new Map(state.settlements.map(s => [s.id, settle(s)]));
 
@@ -133,7 +134,7 @@ export function project(state, ledger, { today }) {
   X.ice = [...live.filter(r => r.wt).map(r => ({ date: r.date, f: r.f, d: r.d })), ...iceMissing(state).map(d => ({ date: d.date, f: d.farmId, d: driver.get(d.date + d.farmId) }))];
   X.days = new Map(expenseDays(state).map(d => [d.farmId + '|' + d.date, { status: d.status, at: d.confirmedAt ? Date.parse(d.confirmedAt) : 0, n: d.items.length }]));
   X.ages = new Map([...buyerAges(state, { today })].map(([id, a]) => [id, a]));
-  X.ratio = f => { const e = idx.entities.get(f); if (e?.num && e.den) return [e.num, e.den]; const last = state.settlements.findLast(z => z.farmId === f), r = last && idx.recs.get(last.id); return r ? [r.num, r.den] : [s.num, s.den]; };
+  X.ratio = f => { const e = idx.entities.get(f); if (e?.num && e.den) return [e.num, e.den]; const r = state.settlements.findLast(z => z.farmId === f); return r ? [r.num, r.den] : [s.num, s.den]; };
   return { db, X, source };
 }
 export { boxEffects };

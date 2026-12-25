@@ -1,6 +1,7 @@
 // ترجمة اللي الشاشة غيّرته في بياناتها لعمليات الحسابات. الشاشة بتكتب بشكلها، والمقارنة هنا بتطلّع خطوات بأسامي ops.js.
 // كل خطوة دالة (state, recs): بتشوف الدفتر بعد اللي قبلها، فخطوة ممكن تكمّل على حركة لسه متعملة في نفس الحفظة.
 import { fail } from '../engine/errors.js';
+import { diffOf } from '../engine/rules.js';
 import { settleSuggestion } from '../engine/settle.js';
 import { tripSuggestions } from '../engine/trips.js';
 import { KIND, LOC, NO_ROUTE, NOTE_CUT } from './project.js';
@@ -86,10 +87,18 @@ function edit(r, old, source, state) {
   }
   if (r.type === 'settle') {
     if (r.ch) return [step('changeClose', { id: r.ch.id, keep: r.ch.cl === 'keep' })]; // «اتحاسبنا» بقت «لسه في حسابه» أو العكس
-    const st = state.settlements.find(s => s.id === id), unchanged = c(r.comm) === st?.commissionNow && c(r.xd) === c(old.xd) && r.date === old.date;
-    if (unchanged) {
-      const cut = state.live.find(x => x.type === 'feed_deduct' && x.settlementId === id), fd = c(r.fd);
-      return [...(st.pending ? [() => ({ op: 'reconfirm', input: { id }, close: r.cl })] : []), ...(fd === (cut?.amount || 0) ? [] : [!cut ? step('feedDeduct', { settlementId: id, amount: fd }) : fd ? step('edit', { id: cut.id, amount: fd }) : cancel(cut.id)])];
+    const st = state.settlements.find(s => s.id === id);
+    if (r.date === old.date) {
+      // العمولة والنسبة وفرق المصاريف بيتصلّحوا على التصفية نفسها، وبعدها التأكيد في نفس الحفظة
+      const fix = { id }, diff = diffOf(state.idx, id), cut = state.live.find(x => x.type === 'feed_deduct' && x.settlementId === id), fd = c(r.fd);
+      if (!same(r.pc, old.pc)) Object.assign(fix, r.pc ? { num: r.pc, den: 100 } : { num: state.settings.num, den: state.settings.den });
+      if (fix.num || c(r.comm) !== st.commissionNow) fix.commission = c(r.comm);
+      if (c(r.xd) !== st.costDiff) Object.assign(fix, { costTotal: st.costsNow - st.costDiff + c(r.xd), costReason: r.xr });
+      else if (diff && r.xr && r.xr !== diff.note) fix.note = r.xr;
+      const { note, ...change } = fix;
+      return [...(Object.keys(change).length > 1 ? [step('fixSettlement', change)] : []), ...(note ? [step('edit', { id: diff.id, note })] : []),
+        now => now.settlements.find(s => s.id === id).pending ? { op: 'reconfirm', input: { id }, close: r.cl } : null,
+        ...(fd === (cut?.amount || 0) ? [] : [!cut ? step('feedDeduct', { settlementId: id, amount: fd }) : fd ? step('edit', { id: cut.id, amount: fd }) : cancel(cut.id)])];
     }
     return [cancel(id), settle({ ...r, xd: r.xd || 0 })];
   }

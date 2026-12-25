@@ -16,12 +16,13 @@ export function makeTx(ledger, state, { opId, late, close, now = () => new Date(
   // ردود الأسئلة اللي ليها سؤال في الآخر، واللي مالهاش سؤال أصلاً
   function answer(e, { op, close: said }) {
     if (e.code === 'NO_CYCLE') { if (e.settled && late === undefined) return null; return e.settled && late ? { toSettled: e.settled } : { openCycle: true }; }
-    if (e.code === 'CONFIRM' && e.settlementId) { tx.touched.add(e.settlementId); return { acceptNetDelta: e.netDelta }; }
+    if (e.code === 'CONFIRM' && e.settlementId) { if (op !== 'fixSettlement') tx.touched.add(e.settlementId); return { acceptNetDelta: e.netDelta }; }
     // «اتحاسبنا» ولا «لسه في حسابه»: من الشاشة أو من السؤال. من غير اختيار الحفظة بتقف، ومافيش اختيار بيتاخد لوحده
     if (e.code === 'CONFIRM' && e.close !== undefined) {
+      if (!e.close) { tx.asks.push({ kind: 'balance', before: e.before, after: e.after }); return { acceptClose: 0 }; } // دفعة اتغيّرت بعد «اتحاسبنا»
       const pick = said || close;
       if (pick !== 'out' && pick !== 'keep') return null;
-      tx.asks.push({ kind: 'close', amount: e.close, diff: e.diff, pick });
+      tx.asks.push({ kind: 'close', amount: e.close, diff: e.diff, pick, before: e.before, after: e.after + (pick === 'keep' ? e.close : 0) });
       return pick === 'keep' ? { keepOpen: e.close } : { acceptClose: e.close };
     }
     if (e.code === 'CONFIRM' && op === 'changeClose') { tx.asks.push({ kind: 'balance', before: e.before, after: e.after }); return { acceptBalance: e.after }; }

@@ -7,6 +7,7 @@ import { FEED_SHAPES, FEED_EXTRA, checkFeedVoid, feedLinks, isParts, OFFICE } fr
 export { rootOf, OFFICE };
 
 export const WH = 'WH';
+export const NEWER = 'النسخة دي من إصدار أحدث. حدّث البرنامج الأول';
 const EXT_FROM = ['#PURCHASE', '#REPLACE', '#EXT'];
 const EXT_TO = ['#RECYCLE', '#REPLACE', '#LOSS', '#EXT'];
 const WAREHOUSE_ONLY = ['#PURCHASE', '#RECYCLE', '#REPLACE'];
@@ -44,9 +45,9 @@ const SHAPES = {
   opening_box: { loc: 'loc', intact: 'int', damaged: 'int?' },
   settlement: { farmId: 'farm', cycleId: 'text', num: 'ratio', den: 'ratio', round: 'pos', fix: 'text?', sales: 'list', total: 'pos', costs: 'roots', costTotal: 'zero', autoCommission: 'zero', commission: 'zero', reason: 'text?' },
   settlement_confirm: { settlementId: 'text', farmId: 'farm', total: 'zero', commission: 'zero', costTotal: 'zero', closed: 'int', kept: 'int?' }, // فرق اللي كان اتدفع: closed اتحاسبنا عليه بره · kept لسه في حسابه
-  commission_adjust: { settlementId: 'text', farmId: 'farm', saleRoot: 'text', amount: 'int' },
+  commission_adjust: { settlementId: 'text', farmId: 'farm', saleRoot: 'text?', amount: 'int', manual: 'int?', num: 'ratio?', den: 'ratio?', reason: 'text?' }, // saleRoot: بسبب بيعة · manual: المستخدم عدّل عمولة التصفية نفسها، والفرق عن الآلي
   settlement_reason: { settlementId: 'text', farmId: 'farm', reason: 'text' },
-  late_cost: { settlementId: 'text', farmId: 'farm', costRoot: 'text' },
+  late_cost: { settlementId: 'text', farmId: 'farm', costRoot: 'text', diff: 'bool?' }, // diff: ده بند «فرق المصاريف» بتاع التصفية
   day_confirm: { farmId: 'farm', items: 'roots' },
   day_delivery: { lastId: 'text', shape: 'shape?' }, // اتسلّم اليوم ده. lastId آخر حركة في السجل وقتها
   agreement: { entityId: 'any', lastId: 'text', amount: 'int', boxes: 'int' }, // اتفقنا مع الجهة على رصيدها لحد date
@@ -62,7 +63,7 @@ const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commissio
 const LOCK_FREE = ['entity', 'company', 'settings', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'undo'];
 
 /* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
-export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), company: {}, settings: {}, shapes: new Map(), lastId: null, lockedUntil: '', undone: new Set(), lastOp: null });
+export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), terms: new Map(), diffs: new Map(), paidFixes: [], company: {}, settings: {}, shapes: new Map(), lastId: null, lockedUntil: '', undone: new Set(), lastOp: null });
 
 const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'];
 // بداية الإعدادات. النسبة الفاضية معناها ٤ على ٩٦، و plus الفاضية معناها ترتيب الشاشة
@@ -86,6 +87,13 @@ const saleRoots = (x, st) => [...st.sales, ...(x.lateSales.get(st.id) || [])];
 // مصاريف التصفية: اللي كانت فيها، واللي اتكتبت متأخر على تطليعاتها
 const costRoots = (x, st) => [...st.costs, ...(x.lateCosts.get(st.id) || [])];
 
+// نسبة التصفية وفرق عمولتها اليدوي دلوقتي، بعد أي تعديل عليها
+export const termsOf = (x, st) => ({ num: st.num, den: st.den, manual: st.commission - st.autoCommission, ...x.terms.get(st.id), round: st.round });
+// بند فرق المصاريف بتاع التصفية، لو عايش
+export const diffOf = (x, stId) => x.current.get(x.diffs.get(stId));
+// دفعة مزرعة اتغيّر مبلغها أو مزرعتها أو اتلغت: التأكيدات اللي اتعملت وهي موجودة محتاجة تتراجع
+const paidFix = (x, t, r) => { if (['farm_payment', 'farm_collection'].includes(t?.type) && (r.amount !== t.amount || r.farmId !== t.farmId)) x.paidFixes.push({ farmId: t.farmId, root: rootOf(t), at: x.order.size }); };
+
 export function indexAdd(x, r) {
   x.recs.set(r.id, r);
   const root = rootOf(r);
@@ -101,6 +109,7 @@ export function indexAdd(x, r) {
   else if (r.type === 'void') {
     const t = x.recs.get(r.voidOf);
     x.dead.add(r.voidOf);
+    paidFix(x, t, r);
     if (t) {
       x.current.delete(rootOf(t));
       if (openingKey(t)) x.openings.delete(openingKey(t));
@@ -116,6 +125,7 @@ export function indexAdd(x, r) {
   if (r.replaces) {
     const t = x.recs.get(r.replaces);
     x.dead.add(r.replaces);
+    paidFix(x, t, r);
     if (t && openingKey(t)) x.openings.delete(openingKey(t));
   }
   x.current.set(root, r);
@@ -124,11 +134,16 @@ export function indexAdd(x, r) {
   if (r.type === 'settlement') {
     [...r.sales, ...r.costs].forEach(s => x.covered.set(s, r.id));
     x.cycles.delete(r.farmId);
+    if (r.fix) x.diffs.set(r.id, r.fix);
+  }
+  if (r.manual !== undefined) {
+    x.terms.set(r.settlementId, { num: r.num, den: r.den, manual: r.manual });
+    x.reasons.set(r.settlementId, r.reason);
   }
   if (r.type === 'sale' && r.lateTo && !r.replaces) { x.covered.set(root, r.lateTo); x.lateSales.set(r.lateTo, [...(x.lateSales.get(r.lateTo) || []), root]); }
   if (r.type === 'settlement_reason') x.reasons.set(r.settlementId, r.reason);
   if (r.type === 'day_confirm') x.dayConfirms.set(dayKey(r), r);
-  if (r.type === 'late_cost') { x.covered.set(r.costRoot, r.settlementId); x.lateCosts.set(r.settlementId, [...(x.lateCosts.get(r.settlementId) || []), r.costRoot]); }
+  if (r.type === 'late_cost') { if (r.diff) x.diffs.set(r.settlementId, r.costRoot); x.covered.set(r.costRoot, r.settlementId); x.lateCosts.set(r.settlementId, [...(x.lateCosts.get(r.settlementId) || []), r.costRoot]); }
   if (r.type === 'settlement_confirm') {
     const was = x.confirms.get(r.settlementId) || [];
     x.confirms.set(r.settlementId, r.replaces ? was.map(c => c.id === r.replaces ? r : c) : [...was, r]);
@@ -188,8 +203,10 @@ function location(x, id, key, deletedOk) {
 
 function checkShape(x, r, lax) {
   const was = r.replaces && x.recs.get(r.replaces);
-  const shape = SHAPES[r.type] || fail('TYPE', `نوع حركة مش معروف: ${r.type}`);
-  for (const k of Object.keys(r)) if (!(k in shape) && !(k in COMMON)) fail('FIELD', `حقل مش معروف: ${k}`);
+  // في ملف راجع: السلسلة سليمة، فالحاجة المجهولة من إصدار أحدث
+  const unknown = (code, text) => lax ? fail('UPDATE', NEWER) : fail(code, text);
+  const shape = Object.hasOwn(SHAPES, r.type) ? SHAPES[r.type] : unknown('TYPE', `نوع حركة مش معروف: ${r.type}`);
+  for (const k of Object.keys(r)) if (!(k in shape) && !(k in COMMON)) unknown('FIELD', `حقل مش معروف: ${k}`);
   for (const [k, spec] of [...Object.entries(COMMON), ...Object.entries(shape)]) {
     const kind = spec.replace('?', '');
     if (r[k] === undefined) { if (kind === spec && kind !== 'any') fail('FIELD', `ناقص: ${k}`); continue; }
@@ -356,11 +373,18 @@ const EXTRA = {
   settlement_reason(x, r) {
     const st = x.recs.get(r.settlementId);
     if (st?.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId || st.date !== r.date) fail('TARGET', 'التصفية مش موجودة أو اتلغت');
-    if (!st.reason) fail('SETTLE', 'عمولة التصفية دي ماتغيّرتش باليد، فمالهاش سبب');
+    if (!st.reason && !x.terms.get(st.id)?.manual) fail('SETTLE', 'عمولة التصفية دي ماتغيّرتش باليد، فمالهاش سبب');
   },
   commission_adjust(x, r) {
     const st = x.recs.get(r.settlementId);
-    if (!st || st.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId || !saleRoots(x, st).includes(r.saleRoot) || !r.amount) fail('SETTLE', 'فرق عمولة من غير تصفية');
+    if (!st || st.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId) fail('SETTLE', 'فرق عمولة من غير تصفية');
+    if (r.manual === undefined) {
+      if (!saleRoots(x, st).includes(r.saleRoot) || !r.amount || r.num || r.den || r.reason) fail('SETTLE', 'فرق عمولة من غير بيعة');
+      return;
+    }
+    const now = [...x.current.values()].reduce((t, c) => c.type === 'commission_adjust' && c.settlementId === st.id ? t + c.amount : t, st.commission) + r.amount;
+    if (r.saleRoot || !r.num || !r.den || now < 0 || now !== commissionOf(settledNow(x, st).total, r.num, r.den, st.round) + r.manual) fail('SETTLE', 'حساب العمولة مش مطابق للبيعات');
+    if (r.manual && !r.reason) fail('REASON', 'العمولة اتغيّرت باليد: اكتب السبب');
   },
   day_confirm(x, r) {
     for (const id of r.items) {
@@ -400,7 +424,7 @@ function checkVoid(x, t) {
   }
   if (t.type === 'settlement' && x.cycles.has(t.farmId)) fail('CYCLE', 'فيه دورة أجدد مفتوحة للمزرعة. لو فاضية الغيها الأول');
   const done = x.confirms.get(t.type === 'settlement' ? t.id : t.settlementId) || [];
-  if (t.type === 'settlement' && done.some(c => c.closed)) fail('SETTLE', 'التصفية دي فرقها اتحاسب بره البرنامج. الغي التأكيد الأول');
+  if (t.type === 'settlement' && done.reduce((t, c) => t + c.closed, 0)) fail('SETTLE', 'التصفية دي فرقها اتحاسب بره البرنامج. الغي التأكيد الأول');
   if (t.type === 'settlement_confirm' && done.at(-1).id !== t.id) fail('SETTLE', 'آخر تأكيد بس هو اللي يتلغي');
 }
 function checkLock(x, date) {
