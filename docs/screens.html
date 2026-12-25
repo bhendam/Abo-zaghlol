@@ -1459,6 +1459,8 @@ X2.shp=k=>H.show('reports',r=>r.open('shp',k,'screens'));
 
 fresh();S.mode=ui.mode||'';S.w??='price';S.op=NK(S.op);
 try{const k=JSON.parse(localStorage.getItem(FORM));if(k)Object.assign(S,{fm:k.F,op:k.op,og:k.og,lo:k.lo,hold:(k.H||[]).filter(d=>!d.rep||X.live.some(r=>r.id==d.rep))})}catch{}
+// مسودات النسخ اللي قبل 0.1.8: كل مبيع أو جهة لوحدها
+S.ask=0;migF();
 draw();document.fonts?.ready.then(fabAt);
 window.APP=APP;H.ready('screens',APP);
 

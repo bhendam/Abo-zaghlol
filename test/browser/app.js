@@ -47,7 +47,7 @@ export function tools(page) {
     text: async t => { await a.f.getByRole('button', { name: t }).first().click({ timeout: 5000 }); await a.quiet(); },
     // الكتابة في خانة رقم باسمها، وكل رقم بضغطة لوحده زي الكيبورد
     put: async (k, v) => { const x = a.f.locator(`${await a.f.locator('.ov').count() ? '.ov' : 'main'} [data-n="${k}"]`).first(); await x.click({ timeout: 5000 }); await page.keyboard.press('Control+A'); await page.keyboard.press('Backspace'); await page.keyboard.type(String(v)); await a.quiet(); },
-    val: async k => (await a.f.locator(`[data-n="${k}"]`).first().inputValue()).replace(/,/g, ''),
+    val: async k => (await a.f.locator(`${await a.f.locator('.ov').count() ? '.ov' : 'main'} [data-n="${k}"]`).first().inputValue()).replace(/,/g, ''),
     save: async () => { await page.waitForTimeout(470); await a.f.locator('[data-a=save]:not([disabled])').first().click({ timeout: 5000 }); await a.quiet(); },
     dlg: async v => { await page.locator(v === null ? '#dlg [data-no]' : `#dlg [data-v="${v}"]`).click({ timeout: 5000 }); await a.quiet(); },
     quiet: async () => { await page.waitForTimeout(30); await page.waitForFunction(() => !HOST.book.busy); },
