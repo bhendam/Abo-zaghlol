@@ -316,3 +316,27 @@ test('مصروف أو بيعة اتكتبوا متأخر بتاريخ التصف
   fix(b, { costTotal: EGP(200) }); answer(b);
   assert.deepEqual([b.saw.close, farm(b)], [-EGP(200), 46000]);
 });
+
+test('الاختيار اتغيّر لـ«اتحاسبنا» بعد ما الدفعة اتعدّلت: مافيش سؤال زيادة، وتعديل دفعة بعده بيسأل', () => {
+  const b = start({ paid: 92000 }); ok(b, 'edit', { id: b.x.id, amount: EGP(86400) }); answer(b, 'keepOpen');
+  const p = b.do('edit', { id: b.p.id, amount: EGP(85000) }), was = farm(b);
+  assert.equal(st(b).pending, null);
+  const c = b.do('changeClose', { id: st(b).confirms[0].id, keep: false }, { acceptBalance: EGP(was + 9200) });
+  assert.deepEqual([st(b).pending, farm(b)], [null, was + 9200]);
+  const q = b.do('edit', { id: p.id, amount: EGP(84000) });
+  assert.deepEqual(st(b).pending.outside, { was: -EGP(9200), now: -EGP(9200) });
+  b.do('edit', { id: c.id, note: 'بيان' });
+  assert.ok(st(b).pending?.outside, 'بيان بس مش إجابة');
+  answer(b); b.do('edit', { id: q.id, note: 'كاش' });
+  assert.equal(st(b).pending, null);
+});
+
+test('دفعة اتكتبت بعد التأكيد وقبل تغيير الاختيار: كانت قدامه وهو بيختار، فتعديلها بيسأل', () => {
+  const b = start({ paid: 92000 }); ok(b, 'edit', { id: b.x.id, amount: EGP(86400) }); answer(b, 'keepOpen');
+  const p = b.do('payFarm', { farmId: 'f1', amount: EGP(1000), date: '2026-12-13' });
+  b.do('changeClose', { id: st(b).confirms[0].id, keep: false }, { acceptBalance: -EGP(1000) });
+  b.do('collectFarm', { farmId: 'f1', amount: EGP(5000), date: '2026-12-14' });
+  assert.equal(st(b).pending, null);
+  b.do('cancel', { id: p.id });
+  assert.ok(st(b).pending?.outside);
+});

@@ -174,11 +174,11 @@ export const sameFigures = (a, b) => ['total', 'commission', 'costTotal'].every(
    again اللي «اتحاسبنا» عليه قبل كده، ودفعة كانت موجودة وقتها اتعدّلت أو اتلغت بعده فالحسبة بقت غير كده. البرنامج مابيرجّعوش لوحده، بيسأل عليه تاني.
    extra: زيادة في صافي التصفية لسه مانزلتش السجل */
 export function outsideNow(idx, live, st, extra = 0) {
-  const confirms = idx.confirms.get(st.id) || [], prev = i => confirms[i - 1] || idx.recs.get(st.id), order = c => idx.order.get(rootOf(c));
+  const confirms = idx.confirms.get(st.id) || [], prev = i => confirms[i - 1] || idx.recs.get(st.id), at = c => idx.at.get(c.id);
   // تأكيد بنفس أرقام اللي قبله = إجابة على سؤال الدفعة، فاللي قبله اتقفل
-  const answered = Math.max(-1, ...confirms.filter((c, i) => sameFigures(c, prev(i))).map(order));
+  const answered = Math.max(-1, ...confirms.filter((c, i) => sameFigures(c, prev(i))).map(at));
   const fixes = idx.paidFixes.filter(p => p.farmId === st.farmId && p.at > answered);
-  const hit = c => c.closed && fixes.some(p => idx.order.get(p.root) < order(c) && p.at > order(c)), from = confirms.findIndex(hit);
+  const hit = c => c.closed && fixes.some(p => idx.at.get(p.root) < at(c) && p.at > at(c)), from = confirms.findIndex(hit);
   if (!st.pending && from < 0) return { now: 0, again: 0 };
   const stages = [], seen = []; // [الباقي بعد كل تصفية وبعد المدفوعات اللي وراها]، ورقم كل تصفية
   for (const r of statement({ live }, st.farmId)) {
