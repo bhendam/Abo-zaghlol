@@ -27,7 +27,7 @@ function seed(){
  [['m1','صالة النورس'],['m2','حمدان السويفي'],['m3','صالة اللؤلؤة'],['m4','بدير المنسي'],['m5','رشوان الدالي'],['m6','صالة المرسى']].forEach(x=>e(x[0],'merch',x[1]));
  [['d1','فتحي'],['d2','رجب'],['d3','عوض'],['d4','سلامة']].forEach(x=>e(x[0],'driver',x[1]));
  e('i1','ice','مصنع القطب',{sp:50,fp:55});e('i2','ice','مصنع الندى',{sp:52,fp:55});
- e('r1','route','سروح',{sf:700,ff:800,def:1});e('r2','route','رحلة ورشة',{sf:300,ff:0});e('r3','route','نقل فارغ',{sf:450,ff:0});
+ e('r1','route','سروح',{sf:700,ff:800,def:1});e('r2','route','رحلة ورشة',{sf:300,ff:0});e('r3','route','نقل فارغ',{sf:450,ff:0});e('r4','route','توزيع قريب',{sf:350,ff:0,fk:'feed'});e('r5','route','توزيع بعيد',{sf:600,ff:0,fk:'feed'});
  add(-12,'box',{from:'#BUY',to:'WH',ok:2000,bad:0});
  [['f1',420],['f2',260],['f3',260],['f4',230],['f5',300],['f6',70]].forEach(([f,n])=>add(-10,'box',{from:'WH',to:f,ok:n,bad:0}));
  const load=(o,f,d,lines,ice,trip,lab)=>{const op='L'+(++k);lines.forEach(([m,b,a])=>add(o,'sale',{f,d,m,boxes:b,amt:a},op));

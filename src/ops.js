@@ -8,8 +8,9 @@ import { tripSuggestions } from './trips.js';
 import { pendingCosts, expenseDays, unsortedBoxes } from './alerts.js';
 import { settleSuggestion } from './settle.js';
 import { maker, filled } from './make.js';
-import { askClosed, feedAlso, ownPrice, cancelFeed, deductRec, feedBusy } from './feed-ops.js';
+import { askClosed, feedAlso, ownPrice, saleTrips, cancelFeed, deductRec, feedBusy } from './feed-ops.js';
 export * from './feed-ops.js';
+export { ignoreAlert, showAlert } from './ignore.js';
 
 const simple = (type, defaults = () => ({}), farmRule) => (state, input, ctx) => {
   const i = withFarm(state, input, farmRule);
@@ -359,7 +360,7 @@ export function edit(state, { id, ...patch }, ctx, { acceptNetDelta, openCycle, 
   if (st?.type === 'settlement' && Object.keys(patch).join() === 'reason') return [maker(ctx)('settlement_reason', { date: st.date, settlementId: id, farmId: st.farmId, reason: patch.reason?.trim() || NO_REASON })];
   const old = editTarget(state.idx, id), make = maker(ctx);
   for (const k of ZERO_IF_BLANK[old.type] || []) if (k in patch) patch[k] = patch[k] || 0;
-  const rec = revise(make, old, patch);
+  const rec = revise(make, old, old.type === 'feed_sale' ? saleTrips(state, old, patch) : patch);
   if (isFeed(old)) { const next = ownPrice(state, rec); askClosed(state, old, next, patch.note, acceptClosed); return [next, ...feedAlso(state, old, rec, make)]; }
   if (old.type === 'sale' && !state.idx.covered.has(rootOf(old))) return withCycle(state, rec, ctx, { openCycle });
   // تلج اتأكد، أو مصروف مفتوح اتنقل ليوم أو مزرعة أو سواق تطليعته متصفّية

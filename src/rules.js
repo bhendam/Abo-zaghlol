@@ -3,7 +3,7 @@ import { fail } from './errors.js';
 import { isDate } from './dates.js';
 import { commissionOf, farmCharge, ROUND_TO } from './money.js';
 import { rootOf } from './ref.js';
-import { FEED_SHAPES, FEED_EXTRA, checkFeedVoid, feedLinks, isParts, OFFICE } from './feed-rules.js';
+import { FEED_SHAPES, FEED_EXTRA, checkFeedVoid, feedLinks, isParts, isUnits, isExtras, isTrips, tripsOf, OFFICE } from './feed-rules.js';
 export { rootOf, OFFICE };
 
 export const WH = 'WH';
@@ -19,7 +19,7 @@ const SHAPES = {
   entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', farmPrice: 'zero?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', maker: 'bool?', noIce: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
   company: { name: 'text?', phone: 'any?', logo: 'any?' },
   cycle_open: { farmId: 'farm' },
-  settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?', num: 'ratio?', den: 'ratio?', boxCounts: 'counts?', iceCounts: 'counts?', farmItems: 'names?', companyItems: 'names?', discountReasons: 'names?', plus: 'names?', feedOverPct: 'ratio?', feedInSettle: 'bool?', feedItems: 'names?', feedOfficeItems: 'names?' },
+  settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?', num: 'ratio?', den: 'ratio?', boxCounts: 'counts?', iceCounts: 'counts?', farmItems: 'names?', companyItems: 'names?', discountReasons: 'names?', plus: 'names?', feedOverPct: 'ratio?', feedInSettle: 'bool?', feedItems: 'names?', feedOfficeItems: 'names?', feedUnits: 'units?' },
   sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', amount: 'zero', lateTo: 'text?' },
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
@@ -52,24 +52,25 @@ const SHAPES = {
   day_delivery: { lastId: 'text', shape: 'shape?' }, // اتسلّم اليوم ده. lastId آخر حركة في السجل وقتها
   agreement: { entityId: 'any', lastId: 'text', amount: 'int', boxes: 'int' }, // اتفقنا مع الجهة على رصيدها لحد date
   report_shape: { report: 'text', shape: 'shape' },
+  alert_ignore: { key: 'text', print: 'text?' }, // print حالة التنبيه وقتها. من غيره = إظهاره تاني
   period_lock: { until: 'any' },
   season: { name: 'text' },
   ...FEED_SHAPES,
   void: { voidOf: 'text' },
   undo: { undoOf: 'text' },
 };
-const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'commission_adjust', 'settlement_reason', 'late_cost', 'feed_close', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'void', 'undo'];
-const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'report_shape', 'period_lock', 'season', 'void', 'undo'];
-const LOCK_FREE = ['entity', 'company', 'settings', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'undo'];
+const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'commission_adjust', 'settlement_reason', 'late_cost', 'feed_close', 'day_delivery', 'agreement', 'report_shape', 'alert_ignore', 'period_lock', 'season', 'void', 'undo'];
+const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'report_shape', 'alert_ignore', 'period_lock', 'season', 'void', 'undo'];
+const LOCK_FREE = ['entity', 'company', 'settings', 'day_delivery', 'agreement', 'report_shape', 'alert_ignore', 'period_lock', 'season', 'undo'];
 
 /* ---- الفهرس: إيه عايش، وإيه متغطّي بتصفية، والقفل لحد إمتى ---- */
-export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), terms: new Map(), diffs: new Map(), paidFixes: [], at: new Map(), company: {}, settings: {}, shapes: new Map(), lastId: null, lockedUntil: '', undone: new Set(), lastOp: null });
+export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), terms: new Map(), diffs: new Map(), paidFixes: [], at: new Map(), company: {}, settings: {}, shapes: new Map(), ignored: new Map(), lastId: null, lockedUntil: '', undone: new Set(), lastOp: null });
 
 const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'];
 // بداية الإعدادات. النسبة الفاضية معناها ٤ على ٩٦، و plus الفاضية معناها ترتيب الشاشة
 const DEFAULTS = { driverDay: 4, iceDay: 5, lateDays: 7, backupWarn: 10, backupAuto: 20, num: 4, den: 96, boxCounts: [70, 84, 60], iceCounts: [60, 70, 90],
   farmItems: ['عمال', 'نثريات'], companyItems: ['إيجار', 'مرتبات', 'كهربا', 'بنزين', 'أخرى'], discountReasons: ['سماح', 'خصم بضاعة', 'فرق حساب'], plus: [],
-  feedOverPct: 2, feedInSettle: false, feedItems: ['دُرة', 'صويا', 'شكاير', 'أجرة تصنيع'], feedOfficeItems: ['نقل مكونات', 'مواصلات', 'مصاريف شخصية'] };
+  feedOverPct: 2, feedInSettle: false, feedItems: ['دُرة', 'صويا', 'شكاير', 'أجرة تصنيع'], feedOfficeItems: ['نقل مكونات', 'مواصلات', 'مصاريف شخصية'], feedUnits: [] };
 const SETTINGS = Object.keys(DEFAULTS);
 // كل حقل بآخر قيمة ليه في ترتيب السجل، مش بالساعة لأنها ممكن تكون غلط. وتغيير التليفون مايكررش اللوجو
 function latest(into, keys, r) { for (const k of keys) if (r[k] !== undefined) into[k] = r[k]; }
@@ -105,7 +106,8 @@ export function indexAdd(x, r) {
   x.lastId = r.id;
   if (r.type === 'entity') x.entities.set(r.entityId, r);
   else if (r.type === 'company') latest(x.company, COMPANY, r);
-  else if (r.type === 'report_shape') x.shapes.set(r.report, r.shape);
+  else if (r.type === 'alert_ignore') { if (r.print) x.ignored.set(r.key, r.print); else x.ignored.delete(r.key);
+  } else if (r.type === 'report_shape') x.shapes.set(r.report, r.shape);
   else if (r.type === 'settings') { latest(x.settings, SETTINGS, r);
   } else if (r.type === 'period_lock') x.lockedUntil = r.until;
   else if (r.type === 'void') {
@@ -188,6 +190,9 @@ const CHECK = {
   // شكل ورقة: كائن من الشاشة، والمحرك بيحفظه ومابيفسّروش
   shape: v => (v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length <= SHAPE_MAX) || 'شكل الورقة غلط أو كبير',
   parts: isParts,
+  units: isUnits,
+  extras: isExtras,
+  trips: isTrips,
   list: v => (Array.isArray(v) && v.length > 0 && new Set(v).size === v.length) || 'قائمة فاضية أو متكررة',
 };
 
@@ -216,6 +221,8 @@ function checkShape(x, r, lax) {
     else if (kind === 'supplier') { if (r[k] !== OFFICE) entity(x, r[k], 'feed_supplier', k, lax || (was && was[k] === r[k])); }
     else if (kind === 'loc') location(x, r[k], k, lax);
     else { const ok = CHECK[kind](r[k]); if (ok !== true) fail('FIELD', `${k}: ${ok}`); }
+    if (kind === 'trips') for (const t of r[k]) for (const [f, what] of [['driverId', 'driver'], ['routeId', 'route']])
+      if (t[f] !== undefined) entity(x, t[f], what, f, lax || (was && tripsOf(was).some(o => o[f] === t[f])));
   }
 }
 

@@ -1,8 +1,9 @@
 // عمليات العلف. كل دالة بترجّع حركات عملية واحدة، زي ops.js. التعديل والإلغاء من edit و cancel نفسهم.
 import { fail } from './errors.js';
 import { rootOf } from './ref.js';
+import { feedTrips } from './feed.js';
 import { maker, filled } from './make.js';
-import { clientDelta, clientOf, closeOver, needSource, amountOf } from './feed-rules.js';
+import { clientDelta, clientOf, closeOver, needSource, amountOf, NO_TRIP } from './feed-rules.js';
 
 const simple = type => (state, input, ctx) => [maker(ctx)(type, input)];
 export const openFeed = simple('opening_feed');
@@ -15,12 +16,52 @@ export const feedLine = (state, input, ctx) => [maker(ctx)('feed_line', { date: 
 
 const usable = e => e && !e.deleted && !e.archived;
 const defaultRoute = state => [...state.idx.entities.values()].find(e => e.kind === 'route' && e.business === 'feed' && e.isDefault && usable(e))?.entityId;
+// رحلة: النوع الافتراضي وسعره، لو ماتكتبوش
+function fare(state, t) {
+  const routeId = t.routeId ?? defaultRoute(state);
+  return filled({ routeId, freight: t.freight ?? state.idx.entities.get(routeId)?.fare });
+}
+// trips من الشاشة: القايمة الفاضية بتمسحهم، والناقص من كل رحلة بيتكمّل
+const fill = (state, trips) => Array.isArray(trips) ? trips.length ? trips.map(t => t?.driverId ? { ...filled(t), ...fare(state, filled(t)) } : t) : null : trips;
+// سواق واحد بالخانات القديمة بيتحفظ رحلة زي غيره. خانات من غير سواق بتفضل عشان القواعد ترفضها
+const ONE = ['driverId', 'routeId', 'freight'];
+const asTrip = (state, { driverId, routeId, freight, ...rest }) => driverId ? { ...rest, trips: fill(state, [{ driverId, routeId, freight }]) } : { ...rest, routeId, freight };
+/* تعديل رحلات توزيعة.
+   القديمة أجرتها محسوبة وممكن اتدفعت: طول ما هي بسواق واحد بتفضل كده. ولو بقت بكذا سواق، سواقها القديم بيتأكد معاها (feedAlso) */
+export function saleTrips(state, old, patch) {
+  if ('trips' in patch) {
+    const trips = fill(state, patch.trips), one = old.driverId && trips?.length === 1 && trips[0];
+    if (one) return { ...patch, trips: null, driverId: one.driverId, routeId: one.routeId ?? null, freight: one.freight };
+    return { driverId: null, routeId: null, freight: null, ...patch, trips };
+  }
+  if (old.driverId || !ONE.some(k => k in patch)) return patch;
+  if (old.trips?.length > 1) return patch; // خانات فاضية من شاشة قديمة مابتمسحش كذا رحلة، والمكتوبة بتترفض
+  const { kg, ...was } = old.trips?.[0] || {}, { driverId, routeId, freight, ...rest } = patch;
+  return { ...rest, trips: null, ...asTrip(state, filled({ ...was, ...Object.fromEntries(ONE.filter(k => k in patch).map(k => [k, patch[k]])) })) };
+}
 // سعر الطن من التشغيلة أو البند، وسعر النقل من نوع الرحلة. الاتنين بيتنسخوا هنا، فتغييرهم بعدين مابيلمسش القديم
 export function feedSale(state, raw, ctx) {
-  const input = filled(raw), routeId = input.routeId ?? (input.driverId ? defaultRoute(state) : undefined);
+  const { trips, ...rest } = filled(raw), input = trips === undefined ? asTrip(state, rest) : { ...rest, trips: fill(state, trips) };
   const price = input.price ?? state.feed.sources.get(input.source)?.salePrice;
   if (!price) { needSource(state.idx, input); fail('FIELD', 'اكتب سعر الطن'); }
-  return [maker(ctx)('feed_sale', { ...input, price, routeId, freight: input.freight ?? (input.driverId ? state.idx.entities.get(routeId)?.fare : undefined) })];
+  return [maker(ctx)('feed_sale', { ...input, price })];
+}
+// رحلة توزيعة. freight بيختار أنهي رحلة لو السواق ليه اتنين، ومابيغيّرش الأجرة: الأجرة بتتعدّل من التوزيعة
+const markTrip = (type, make, t) => make(type, { saleId: t.saleId, driverId: t.driverId, routeId: t.routeId, freight: t.freight, date: t.date });
+function waiting(state, { saleId, driverId, freight }) {
+  return feedTrips(state, { saleId, driverId, status: 'pending' }).find(t => !freight || t.freight === freight) || fail('NO_SUGGESTION', NO_TRIP);
+}
+export const confirmFeedTrip = (state, raw, ctx) => [{ ...markTrip('feed_sale_trip', maker(ctx), waiting(state, filled(raw))), ...noteOf(raw) }];
+export function dismissFeedTrip(state, raw, ctx) {
+  const { routeId, ...t } = waiting(state, filled(raw));
+  return [{ ...markTrip('feed_sale_trip_dismiss', maker(ctx), t), ...noteOf(raw) }];
+}
+const noteOf = raw => filled({ note: raw.note });
+// التوزيعة اتغيّرت بعد تأكيد رحلتها: الرحلة تبقى زيها، أو تتلغي لو مابقتش فيها
+export function fixFeedTrip(state, { id, note }, ctx) {
+  const t = feedTrips(state).find(t => t.id === id && ['changed', 'removed'].includes(t.status)) || fail('TARGET', 'الرحلة دي زي توزيعتها'), make = maker(ctx);
+  if (t.status === 'removed') return [make('void', { voidOf: id, note })];
+  return [again(make, state.idx.recs.get(id), filled({ date: t.date, routeId: t.routeId, freight: t.freight, note }))];
 }
 // سعر المرتجع لو هو سعر توزيعته مابيتكتبش، فبيفضل ماشي معاها
 export function ownPrice(state, r) {
@@ -64,15 +105,18 @@ export function askClosed(state, old, next, reason, accepted) {
 const followers = (state, sale) => [...state.idx.current.values()].filter(r => r.type === 'feed_return' && r.saleId === rootOf(sale) && r.price === undefined);
 function again(make, old, patch, opId) {
   const { seq, hash, prevHash, id, opId: _, createdAt, ...body } = old;
-  return { ...make(old.type, { ...body, ...patch, replaces: old.id, root: rootOf(old) }), opId };
+  const r = make(old.type, { ...body, ...patch, replaces: old.id, root: rootOf(old) });
+  return opId ? { ...r, opId } : r;
 }
 const linesOf = (state, bill) => state.feed.bills.get(rootOf(bill))?.lines.map(root => state.idx.current.get(root)) || [];
 /* حركات بتتعدّل مع الأصل في نفس العملية:
    تاريخ الفاتورة اتغيّر: بنود نفس يومها بتتنقل معاها · سعر توزيعة مقفولة اتصحّح: مرتجعها اللي في دورة تانية بيثبت على سعره، فرصيدها مايتغيّرش */
 export function feedAlso(state, old, next, make) {
   if (old.type === 'feed_bill' && old.date !== next.date) return linesOf(state, old).filter(l => l.date === old.date).map(l => again(make, l, { date: next.date }, next.opId));
-  if (old.type === 'feed_sale' && old.price !== next.price) return followers(state, old).filter(r => closeOver(state.idx, r) !== closeOver(state.idx, old)).map(r => again(make, r, { price: old.price }, next.opId));
-  return [];
+  const was = old.type === 'feed_sale' && old.driverId && next.trips?.find(t => t.driverId === old.driverId);
+  const counted = was ? [{ ...markTrip('feed_sale_trip', make, { ...was, saleId: rootOf(old), date: next.date }), opId: next.opId }] : [];
+  if (old.type === 'feed_sale' && old.price !== next.price) return [...counted, ...followers(state, old).filter(r => closeOver(state.idx, r) !== closeOver(state.idx, old)).map(r => again(make, r, { price: old.price }, next.opId))];
+  return counted;
 }
 export function cancelFeed(state, old, note, make) {
   if (old.type === 'feed_bill') return [...linesOf(state, old), old].map(r => make('void', { voidOf: r.id, note }));
@@ -84,6 +128,7 @@ export function cancelFeed(state, old, note, make) {
 
 // ليه الجهة دي ماتتحذفش من ناحية العلف، أو undefined
 export function feedBusy(state, id) {
+  if (feedTrips(state, { driverId: id, status: 'pending' }).length) return 'ليه رحلة علف مستنية تأكيد';
   const { suppliers, clients, orders, sources, lines } = state.feed;
   if (suppliers.get(id)) return 'عليها رصيد علف، أرشفها بدل الحذف';
   if (clients.get(id)?.left) return 'عليه علف، أرشفه بدل الحذف';

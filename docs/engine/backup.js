@@ -4,7 +4,7 @@ import { verifyChain, strip, bodyOf } from './chain.js';
 import { checkIntegrity, NEWER } from './rules.js';
 import { derive } from './derive.js';
 
-const APP = 'daftar2', FORMAT = 3; // يزيد لما شكل الحركات يتغيّر. الأقدم بيرجع زي ما هو
+const APP = 'daftar2', FORMAT = 4; // يزيد لما شكل الحركات يتغيّر. الأقدم بيرجع زي ما هو
 // damaged: السلسلة مكسورة. الملف بيترفع لوحده عشان مافيش حاجة تضيع، ومابيرجعش مكان سليم
 export const exportBook = (ledger, { damaged } = {}) => JSON.stringify({ app: APP, format: FORMAT, damaged, count: ledger.length, tip: ledger.at(-1)?.hash || '', ledger });
 

@@ -2,6 +2,7 @@
 import { fail } from './errors.js';
 import { farmCharge } from './money.js';
 import { settlePeriod } from './dates.js';
+import { feedTrips } from './feed.js';
 import { accountStatement } from './derive.js';
 import { isFeed, isStart } from './ref.js';
 
@@ -57,7 +58,7 @@ export const expenseCategories = state => [...new Set(state.live.filter(r => r.t
 /* حساب السواق أو مصنع التلج من آخر يوم حساب للنهارده.
    يوم الحساب نفسه بيبقى في الأسبوعين، فاللي اتسجّل قبل آخر دفع فيه خلص ويدخل في رصيد أول المدة،
    واللي بعده للأسبوع الجديد. closing هو المستحق دايماً، ومساوي لرصيده */
-const WEEK = { driver: { day: 'driverDay', earn: ['trip', 'feed_sale', 'feed_trip'], pay: 'driver_payment' }, factory: { day: 'iceDay', earn: ['ice'], pay: 'factory_payment' } };
+const WEEK = { driver: { day: 'driverDay', earn: ['trip', 'feed_sale', 'feed_sale_trip', 'feed_trip'], pay: 'driver_payment' }, factory: { day: 'iceDay', earn: ['ice'], pay: 'factory_payment' } };
 export function weekStatement(state, id, today) {
   const w = WEEK[state.idx.entities.get(id)?.kind] || fail('PARTY', 'حساب الأسبوع للسواق أو مصنع التلج بس');
   const { from, to } = settlePeriod(today, state.settings[w.day]);
@@ -68,7 +69,8 @@ export function weekStatement(state, id, today) {
 }
 // بنود حساب سواق أو مصنع من سطوره. other: سماح أو أي حاجة غير الأجرة والسلف والمدفوع، فالبنود دايماً بتقفل على closing
 function summed(state, w, list, opening, closing) {
-  const rows = list.map(r => { const { farmId, driverId, routeId, qty, clientId, kg } = state.idx.recs.get(r.id); return { ...r, farmId, driverId, routeId, qty, ...(isFeed(r) && { clientId, kg }) }; });
+  const trips = new Map(feedTrips(state).map(t => [t.id, t]));
+  const rows = list.map(r => { const { farmId, driverId, routeId, qty, clientId, kg } = state.idx.recs.get(r.id); return { ...r, farmId, driverId, routeId, qty, ...(isFeed(r) && { clientId, kg }), ...(r.type === 'feed_sale_trip' && { clientId: trips.get(r.id).clientId, kg: trips.get(r.id).kg }) }; });
   const sum = (...types) => rows.reduce((t, r) => types.includes(r.type) ? t + r.amount : t, 0);
   const earned = sum(...w.earn), advances = 0 - sum('driver_advance'), paid = 0 - sum(w.pay);
   const qty = rows.reduce((t, r) => t + (r.type === 'ice' ? r.qty : 0), 0);

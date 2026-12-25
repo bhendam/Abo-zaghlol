@@ -25,7 +25,8 @@ const MONEY = {
   forgive: r => [[r.entityId, -r.amount]],
   opening_cash: r => [[r.entityId, r.amount]],
   // العلف أرصدته لوحدها في feed.js. اللي بيلمس أرصدة السمك: أجرة السواق، والخصم من تصفية المزرعة
-  feed_sale: r => r.freight ? [[r.driverId, r.freight]] : [],
+  feed_sale: r => r.freight ? [[r.driverId, r.freight]] : [], // القديم بس. رحلات الجديد بتستنى feed_sale_trip
+  feed_sale_trip: r => [[r.driverId, r.freight]],
   feed_trip: r => [[r.driverId, r.fare]],
   feed_deduct: r => [[r.farmId, -r.amount]],
 };
@@ -49,7 +50,7 @@ export function boxEffects(r) {
   }
 }
 
-const NOT_MOVES = ['entity', 'company', 'settings', 'season', 'period_lock', 'cycle_open', 'day_delivery', 'agreement', 'report_shape', 'feed_bill', 'feed_order'];
+const NOT_MOVES = ['entity', 'company', 'settings', 'season', 'period_lock', 'cycle_open', 'day_delivery', 'agreement', 'report_shape', 'alert_ignore', 'feed_bill', 'feed_order'];
 // تسليمات كل يوم واتفاقات كل جهة، من غير الملغي. n رقم النسخة، والملغي بيفضل واخد رقمه لأن ورقته ممكن تكون خرجت
 function papers(idx) {
   const deliveries = new Map(), agreements = new Map(), n = {};

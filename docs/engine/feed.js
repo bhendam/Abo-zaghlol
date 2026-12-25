@@ -1,16 +1,17 @@
 // أرصدة العلف كلها: موردين وعملاء وبنود وتشغيلات ومخزن وطلبات وصافي. دوال نقية زي derive.js.
 import { rootOf, isFeed, isStart, startFirst } from './ref.js';
 import { shareOf } from './money.js';
-import { OFFICE, amountOf, clientDelta, clientOf, inAccount, isRest, returnAmount, returnPrice } from './feed-rules.js';
+import { knowList } from './ignore.js';
+import { OFFICE, amountOf, clientDelta, clientOf, inAccount, isRest, sizeOf, returnAmount, returnPrice, freightOf, tripsOf, matchTrips, isTripMark } from './feed-rules.js';
 
 const within = ({ from = '', to = '9999' } = {}) => r => r.date >= from && r.date <= to;
 const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
 
 // البند كامل بمورده ومبلغه. مورد بند الفاتورة هو مورد الفاتورة
 function lineRow(idx, r) {
-  const { id, name, date, billId, kg, price, feedTypeId, salePrice, note } = r;
-  return { id: rootOf(r), recId: id, date, supplierId: billId ? idx.current.get(billId).supplierId : r.supplierId, billId, name, kg, price, amount: amountOf(r), feedTypeId, salePrice, note,
-    unpriced: !!kg && !amountOf(r), unit: kg ? 'kg' : 'money', left: 0, leftAmount: 0, batches: [] };
+  const { id, name, date, billId, kg, qty, price, feedTypeId, salePrice, note } = r;
+  return { id: rootOf(r), recId: id, date, supplierId: billId ? idx.current.get(billId).supplierId : r.supplierId, billId, name, kg, qty, price, amount: amountOf(r), feedTypeId, salePrice, note,
+    unpriced: !!(kg || qty) && !amountOf(r), unit: r.unit || (kg ? 'kg' : 'money'), left: 0, leftAmount: 0, batches: [] };
 }
 
 /* توزيع البند على تشغيلاته بترتيبها: كل جزء بنصيبه من المبلغ، والجزء اللي بيقفل البند بياخد باقي القروش.
@@ -20,10 +21,10 @@ function allocate(lines, batches) {
   for (const b of batches) for (const p of b.parts) parts.set(p.line, [...(parts.get(p.line) || []), { batch: rootOf(b), p }]);
   for (const l of lines.values()) {
     if (l.feedTypeId) continue;
-    const size = l.kg || l.amount, mine = parts.get(l.id) || [], given = mine.reduce((t, { p }) => t + (p.kg || p.amount || 0), 0);
+    const size = sizeOf(l), mine = parts.get(l.id) || [], given = mine.reduce((t, { p }) => t + sizeOf(p), 0);
     let used = 0;
     for (const { batch, p } of mine) {
-      const take = isRest(p) ? Math.max(0, size - given) : p.kg || p.amount;
+      const take = isRest(p) ? Math.max(0, size - given) : sizeOf(p);
       const cost = shareOf(l.amount, used + take, size) - shareOf(l.amount, used, size);
       used += take;
       l.batches.push(batch);
@@ -41,7 +42,11 @@ function allocate(lines, batches) {
 function stockOf(idx, live, lines, costs) {
   const out = new Map(), base = r => ({ id: rootOf(r), recId: r.id, date: r.date, feedTypeId: r.feedTypeId, salePrice: r.salePrice ?? null, note: r.note, made: r.kg || 0, sold: 0, returned: 0, cleared: 0, revenue: 0 });
   for (const r of live) {
-    if (r.type === 'feed_batch') out.set(rootOf(r), { ...base(r), kind: 'batch', makerId: r.makerId, supplierId: null, parts: r.parts, cost: 0, incomplete: !r.parts.length, ...costs.get(rootOf(r)) });
+    if (r.type === 'feed_batch') {
+      const extras = (r.extras || []).map(e => ({ ...e, total: amountOf(e) })), extraCost = extras.reduce((t, e) => t + e.total, 0);
+      const { cost, incomplete } = costs.get(rootOf(r)) || { cost: 0, incomplete: !extras.length };
+      out.set(rootOf(r), { ...base(r), kind: 'batch', makerId: r.makerId, supplierId: null, parts: r.parts, extras, extraCost, cost: cost + extraCost, incomplete });
+    }
     else if (r.type === 'feed_line' && r.feedTypeId) { const l = lines.get(rootOf(r)); out.set(l.id, { ...base(r), kind: 'ready', makerId: null, supplierId: l.supplierId, cost: l.amount, incomplete: l.unpriced }); }
   }
   for (const r of live) {
@@ -108,12 +113,30 @@ export function feedOrderTotals(state) {
   return [...m].map(([feedTypeId, { who, ...t }]) => ({ feedTypeId, ...t, clients: who.size })).sort((a, b) => b.kg - a.kg);
 }
 
+// وزن كمية من بند بالجرام. piece: وزن الوحدة التقريبي، والخدمة مالهاش وزن
+const gramsOf = (l, n, piece) => ({ kg: n * 1000, kilo: n, piece: piece && n * piece })[l.unit];
+
+/* الوزن المقترح للتشغيلة من مكوناتها، والمحفوظ هو اللي المستخدم يأكّده.
+   missing: بنود بالوحدة مالهاش وزن تقريبي في الإعدادات، فمش محسوبة. batchId: التشغيلة اللي بتتعدّل، عشان ماتتخصمش من نفسها */
+export function feedBatchWeight(state, parts, { batchId } = {}) {
+  const others = [...state.feed.sources.values()].filter(s => s.kind === 'batch' && s.id !== batchId).flatMap(s => s.parts), missing = [];
+  let grams = 0;
+  for (const p of parts) {
+    const l = state.feed.lines.get(p.line);
+    if (!l || l.unit === 'money') continue;
+    const taken = others.filter(q => q.line === p.line), rest = taken.some(isRest) ? 0 : Math.max(0, sizeOf(l) - taken.reduce((t, q) => t + sizeOf(q), 0));
+    const g = gramsOf(l, isRest(p) ? rest : sizeOf(p), state.settings.feedUnits.find(u => u.name === l.name)?.grams);
+    if (g === undefined) missing.push(p.line); else grams += g;
+  }
+  return { kg: Math.round(grams / 1000), missing };
+}
+
 /* الصافي = التوزيع − التوريد. التوزيع تمن العلف من غير النقل ناقص المرتجع، والتوريد كل البنود و«المكتب» معاهم.
-   stock للعلم، لحد آخر المدة: feed علف فاضل · materials بنود بالوزن لسه مادخلتش تشغيلة · making تكلفة تشغيلات لسه ماطلعتش */
+   stock للعلم، لحد آخر المدة: feed علف فاضل · materials بنود بالكمية لسه مادخلتش تشغيلة · making تكلفة تشغيلات لسه ماطلعتش */
 export function feedNet(state, period = {}) {
   const live = state.live.filter(isFeed), inside = live.filter(within(period));
   const sum = (type, f) => inside.reduce((t, r) => r.type === type ? t + f(r) : t, 0);
-  const n = { sales: sum('feed_sale', amountOf), returns: sum('feed_return', r => returnAmount(state.idx, r)), supply: 0, office: 0, freight: sum('feed_sale', r => r.freight || 0) };
+  const n = { sales: sum('feed_sale', amountOf), returns: sum('feed_return', r => returnAmount(state.idx, r)), supply: 0, office: 0, freight: sum('feed_sale', freightOf) };
   for (const l of state.feed.lines.values()) if (within(period)(l)) { n.supply += l.amount; if (l.supplierId === OFFICE) n.office += l.amount; }
   n.distribution = n.sales - n.returns;
   n.net = n.distribution - n.supply;
@@ -124,7 +147,9 @@ export function feedNet(state, period = {}) {
     else { stock.feed.kg += Math.max(0, s.left); stock.feed.cost += s.leftCost; }
     if (s.status !== 'done') stock.incomplete ||= s.incomplete;
   }
-  for (const l of lines.values()) if (l.kg && l.left > 0) { stock.materials.kg += l.left; stock.materials.cost += l.leftAmount; stock.incomplete ||= l.unpriced; }
+  let grams = 0; // الطن والكيلو بس. الوحدة وزنها تقريبي
+  for (const l of lines.values()) if (l.unit !== 'money' && l.left > 0) { grams += gramsOf(l, l.left) || 0; stock.materials.cost += l.leftAmount; stock.incomplete ||= l.unpriced; }
+  stock.materials.kg = Math.round(grams / 1000);
   return { ...n, stock };
 }
 
@@ -147,7 +172,7 @@ export function feedSupplier(state, id, period = {}) {
     if (period.from && (isStart(r) || r.date < period.from)) { opening = after; continue; }
     if (l) supplied += amount;
     if (r.type === 'feed_payment') paid += r.amount;
-    rows.push({ id: r.id, type: r.type, date: isStart(r) ? null : r.date, name: l?.name, billId: l?.billId, feedTypeId: l?.feedTypeId, kg: l?.kg, price: l?.price, unpriced: !!l?.unpriced, note: r.note, amount, after });
+    rows.push({ id: r.id, type: r.type, date: isStart(r) ? null : r.date, name: l?.name, billId: l?.billId, feedTypeId: l?.feedTypeId, kg: l?.kg, unit: l?.unit, qty: l?.qty, price: l?.price, unpriced: !!l?.unpriced, note: r.note, amount, after });
   }
   return { opening, rows, supplied, paid, closing: after };
 }
@@ -171,12 +196,12 @@ export function feedClient(state, id, period = {}) {
     c.left += clientDelta(idx, r);
     const sale = r.type === 'feed_sale' ? r : idx.current.get(r.saleId), back = r.type === 'feed_return', goods = back || r.type === 'feed_sale';
     for (const t of inside(r) ? [c, totals] : [c]) {
-      if (r.type === 'feed_sale') { t.kg += r.kg; t.amount += amountOf(r); t.freight += r.freight || 0; t.total += clientDelta(idx, r); }
+      if (r.type === 'feed_sale') { t.kg += r.kg; t.amount += amountOf(r); t.freight += freightOf(r); t.total += clientDelta(idx, r); }
       else if (r.type === 'feed_return') { t.kg -= r.kg; t.amount -= returnAmount(idx, r); t.returnedKg += r.kg; t.returned += returnAmount(idx, r); t.total += clientDelta(idx, r); }
       else t[r.type === 'feed_deduct' ? 'deducted' : 'paid'] += r.amount;
     }
     const src = goods && state.feed.sources.get(sale.source);
-    if (inside(r)) rows.push({ ...base, ...(goods ? { kg: r.kg, price: back ? returnPrice(idx, r) : r.price, amount: back ? returnAmount(idx, r) : amountOf(r), freight: r.freight || 0, total: clientDelta(idx, r), source: sale.source, feedTypeId: src?.feedTypeId, makerId: src?.makerId, driverId: r.driverId, saleId: r.saleId } : { info: r.amount, settlementId: r.settlementId }), taken: c.total });
+    if (inside(r)) rows.push({ ...base, ...(goods ? { kg: r.kg, price: back ? returnPrice(idx, r) : r.price, amount: back ? returnAmount(idx, r) : amountOf(r), freight: freightOf(r), trips: tripsOf(r), total: clientDelta(idx, r), source: sale.source, feedTypeId: src?.feedTypeId, makerId: src?.makerId, driverId: r.driverId, saleId: r.saleId } : { info: r.amount, settlementId: r.settlementId }), taken: c.total });
   }
   return { rows, totals, cycles, left: c?.left ?? 0 };
 }
@@ -197,14 +222,26 @@ export function feedAtSettlement(state, { settlementId, farmId, date }) {
   return { previous, fresh, total, deducted, left: total - deducted };
 }
 
+/* رحلات التوزيعات وحالة كل واحدة (matchTrips). id تأكيدها أو «مافيش رحلة» · was اللي اتأكد عليه لو اتغيّر بعده
+   رحلة مؤكدة توزيعتها اتلغت بتفضل باينة هنا وفي حساب السواق لحد ما fixFeedTrip يشيلها */
+export function feedTrips(state, { driverId, clientId, saleId, status, ...period } = {}) {
+  const sales = new Map(), of = root => { if (!sales.has(root)) sales.set(root, { marks: [] }); return sales.get(root); }, out = [];
+  for (const r of state.live) if (r.type === 'feed_sale') of(rootOf(r)).sale = r; else if (isTripMark(r)) of(r.saleId).marks.push(r);
+  for (const [root, { sale, marks }] of sales) for (const { mark, status, ...t } of matchTrips(sale, marks))
+    out.push({ status, id: mark?.id, saleId: root, date: sale?.date ?? mark.date, clientId: (sale || state.idx.recs.get(root)).clientId, ...t, ...(status === 'changed' && { was: { freight: mark.freight, date: mark.date } }) });
+  return out.filter(t => (!driverId || t.driverId === driverId) && (!clientId || t.clientId === clientId) && (!saleId || t.saleId === saleId) && (!status || t.status === status) && within(period)(t));
+}
+
 /* know للعلم · confirm محتاج من المستخدم فعل. مافيش فيهم حاجة بتمنع حفظ */
 export function feedAlerts(state) {
   const know = [], confirm = [], limit = state.settings.feedOverPct, { sources, lines } = state.feed;
   for (const s of sources.values()) if (s.over && s.over * 100 > limit * s.made) know.push({ kind: 'feed_over', id: s.id, over: s.over, overPct: s.overPct });
   for (const l of lines.values()) if (l.left < 0) know.push({ kind: 'feed_line_over', id: l.id, over: -l.left, unit: l.unit });
-  const hauled = new Set([...lines.values()].filter(l => l.supplierId === OFFICE).map(l => l.date));
-  for (const r of state.live) if (r.type === 'feed_trip' && !hauled.has(r.date)) know.push({ kind: 'feed_trip_line', id: r.id, date: r.date, driverId: r.driverId, amount: r.fare });
-  for (const l of lines.values()) if (l.unpriced) confirm.push({ kind: 'feed_unpriced', id: l.id, date: l.date, supplierId: l.supplierId, name: l.name, kg: l.kg });
+  for (const { status, ...t } of feedTrips(state)) {
+    if (status === 'pending') confirm.push({ kind: 'feed_trip', ...t });
+    if (status === 'changed' || status === 'removed') confirm.push({ kind: 'feed_trip_changed', removed: status === 'removed', ...t });
+  }
+  for (const l of lines.values()) if (l.unpriced) confirm.push({ kind: 'feed_unpriced', id: l.id, date: l.date, supplierId: l.supplierId, name: l.name, kg: l.kg, unit: l.unit, qty: l.qty });
   const list = items => ({ count: items.length, items });
-  return { know: list(know), confirm: list(confirm) };
+  return { know: knowList(state, know), confirm: list(confirm) };
 }

@@ -1,7 +1,7 @@
 // رصيد المبيع مقسوم اتنين: سمك آخر ٧ أيام، والباقي من قبلهم. المجموع دايماً هو الرصيد.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { book, sale, EGP } from './helpers.js';
+import { book, sale, EGP, bare } from './helpers.js';
 import { buyerAges } from '../src/buyers.js';
 import { alerts } from '../src/alerts.js';
 
@@ -15,7 +15,7 @@ const age = (b, today = T, id = 'm1') => {
   return a;
 };
 const nums = a => [a.balance, a.recent.sold, a.recent.owed, a.older.owed].map(n => n / 100);
-const late = (b, today = T) => alerts(b.s, { today }).know.items.filter(i => i.kind === 'late_payment');
+const late = (b, today = T) => bare(alerts(b.s, { today }).know.items).filter(i => i.kind === 'late_payment');
 
 test('مبيع من غير حركة: كله صفر', () => {
   assert.deepEqual(age(book()), { balance: 0, days: 7, from: '2026-12-14', recent: { sold: 0, owed: 0 }, older: { owed: 0, since: null, days: 0 }, late: false, drafts: 0 });

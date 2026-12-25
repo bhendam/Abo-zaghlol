@@ -62,11 +62,11 @@ test('توزيع بسائق جديد من مكانه، وتشغيلة بأجرت
   assert.equal(await a.feed.locator('[data-w=drv].on').innerText(), 'سائق التجربة');
   while (await a.feed.locator('.pad:visible,[data-w=key]:visible').count()) await W('key', 'next').catch(() => {});
   const n = (await a.ledger()).length; await a.page.waitForTimeout(400); await W('save'); await a.page.waitForTimeout(100); await a.quiet();
-  let L = await a.ledger(); const d = L.slice(n).find(r => r.type === 'feed_dist' || r.driverId);
-  assert.ok(d, JSON.stringify(L.slice(n)).slice(0, 300)); assert.equal(L.find(r => r.entityId === d.driverId).name, 'سائق التجربة');
+  let L = await a.ledger(); const d = L.slice(n).find(r => r.type === 'feed_sale');
+  assert.ok(d, JSON.stringify(L.slice(n)).slice(0, 300)); assert.equal(L.find(r => r.entityId === d.trips[0].driverId).name, 'سائق التجربة');
   await W('grp', 'bat'); await W('op', 'batch'); await W('type', 'fdt1'); await W('maker', 'fds4'); await W('part', 'fdf38'); await a.type('3');
   while (await a.feed.locator('[data-w=key][data-v=next]:visible').count()) await W('key', 'next');
-  await W('act', 'fee'); await a.type('700'); await W('key', 'next');
+  await W('xadd', 'أجرة تصنيع'); await W('xm', '0'); await a.type('700'); await W('key', 'next'); await W('xfac', '0');
   while (await a.feed.locator('[data-w=key][data-v=next]:visible').count()) await W('key', 'next');
   const m = (await a.ledger()).length, bal = () => a.page.evaluate(() => HOST.engine.feedSupplier(HOST.book.state, 'fds4').closing), b0 = await bal();
   await a.page.waitForTimeout(400); await W('save'); await a.page.waitForTimeout(100); await a.quiet();
@@ -102,5 +102,57 @@ test('تقرير اليوم وتقرير التشغيلة: كل يوم وكل م
   }
   await a.F('[data-w=pdf]:visible'); await a.feed.locator('canvas').first().waitFor();
   const [f] = await Promise.all([a.page.waitForEvent('download'), a.F('[data-w=pds]:visible')]); assert.equal(fs.readFileSync(await f.path()).subarray(0, 5).toString(), '%PDF-');
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
+
+test('توزيعة علف مع سائقين: كل رحلة بتستنى التأكيد عند سائقها، وتتأكد وتتعدّل وتتلغي', { timeout: 90000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample');
+  const x = await a.page.evaluate(() => { const st = HOST.book.state, r = st.live.filter(r => r.type === 'feed_sale').at(-1), dr = [...st.idx.entities].filter(([, e]) => e.kind === 'driver' && !e.archived).slice(0, 2); return { source: r.source, clientId: r.clientId, client: st.idx.entities.get(r.clientId).name, price: r.price, dr: dr.map(([id, e]) => [id, e.name]) }; });
+  const day = await a.page.evaluate(() => new Date().toLocaleDateString('en-CA')), [[d1, n1], [d2, n2]] = x.dr, was = [await a.cash(d1), await a.cash(d2)];
+  const up = async () => (await Promise.all([a.cash(d1), a.cash(d2)])).map((v, i) => v - was[i]), row = id => a.f.locator(`#rows .rw3[data-v="${id}"]`);
+  const home = async () => { await a.page.evaluate(() => HOST.show('screens')); await a.f.locator('nav [data-v=home]').click(); };
+  const [sale] = await a.run('feedSale', { clientId: x.clientId, source: x.source, kg: 1000000, price: x.price, date: day, trips: [{ driverId: d1, freight: 51700 }, { driverId: d2, freight: 93100 }] }, {});
+  assert.deepEqual(await up(), [0, 0], 'الأجرة ماتدخلش قبل التأكيد');
+  // محتاج تأكيد: السائقين الاتنين، ومكتوب علف واسم العميل
+  await home(); await a.tap('[data-a=sec][data-v=cf]');
+  if (await a.f.locator('[data-g=trip] [data-a=mor]').count()) await a.tap('[data-g=trip] [data-a=mor]');
+  const cf = await a.f.locator('[data-g=trip] .ftw').allInnerTexts(), mine = cf.filter(t => /517|931/.test(t));
+  assert.equal(mine.length, 2, cf.join(' | ')); for (const [t, n] of [[mine.find(t => /517/.test(t)), n1], [mine.find(t => /931/.test(t)), n2]]) assert.ok(t.includes(n) && t.includes('علف') && t.includes(x.client), t);
+  // من صف السائق نفسه
+  await a.tap('[data-a=sec][data-v=driver]'); assert.match(await row(d1).innerText(), /بانتظار التأكيد [\d,]*[1-9]/);
+  await a.tap(`button.nmx[data-v="${d1}"]`); assert.match(await a.f.locator('.drw').innerText(), new RegExp(x.client));
+  await a.tap('.drw [data-a=ftq][data-v*="~51700~"][data-v$="|y"]'); assert.deepEqual(await up(), [517, 0]); assert.match(await row(d1).innerText(), /آخر رحلة اليوم/);
+  assert.match(await a.toast(), /تأكيد رحلة العلف/); await a.tap('.tin [data-a=undo]'); assert.deepEqual(await up(), [0, 0]);
+  await a.tap('.drw [data-a=ftq][data-v*="~51700~"][data-v$="|y"]'); assert.deepEqual(await up(), [517, 0]);
+  // الكشف في التقارير بنصيبه هو
+  await a.tap(`#rows [data-a=st][data-v="${d1}"]`); await a.rep.locator('.hsc').waitFor();
+  const t = await a.rep.locator('main').innerText(); assert.match(t, /517/); assert.doesNotMatch(t, /\b931\b/); assert.ok(t.includes('علف') && t.includes(x.client), t.slice(0, 700));
+  // لا يوجد: مابتزوّدش السائق ومابترجعش تسأل
+  await home(); if (!await row(d2).count()) await a.tap('[data-a=sec][data-v=driver]');
+  await a.tap(`button.nmx[data-v="${d2}"]`); await a.tap('.drw [data-a=ftq][data-v*="~93100~"][data-v$="|n"]'); assert.deepEqual(await up(), [517, 0]); assert.doesNotMatch(await row(d2).innerText(), /931/);
+  // التوزيعة اتعدّلت بعد التأكيد: الرصيد ثابت لحد ما يعتمد التعديل، وبعدها اتلغت
+  const rec = async () => (await a.page.evaluate(r => [...HOST.book.state.idx.current.values()].find(x => (x.root || x.id) === r)?.id, sale.id));
+  await a.run('edit', { id: await rec(), trips: [{ driverId: d1, freight: 60000 }] }, {}); assert.deepEqual(await up(), [517, 0]);
+  await a.page.reload(); await a.up(); await home(); if (!await a.f.locator('[data-g=trip]').count()) await a.tap('[data-a=sec][data-v=cf]');
+  if (await a.f.locator('[data-g=trip] [data-a=mor]').count()) await a.tap('[data-g=trip] [data-a=mor]');
+  assert.match((await a.f.locator('[data-g=trip] .ftw').allInnerTexts()).join('|'), /اتغيّرت التوزيعة بعد التأكيد: 517 ← 600/);
+  await a.f.locator('[data-a=ftq]', { hasText: 'اعتماد التعديل' }).click(); await a.quiet(); assert.deepEqual(await up(), [600, 0]);
+  await a.run('cancel', { id: await rec() }, {}); assert.deepEqual(await up(), [600, 0]); await a.page.reload(); await a.up(); await home(); if (!await a.f.locator('[data-g=trip]').count()) await a.tap('[data-a=sec][data-v=cf]');
+  if (await a.f.locator('[data-g=trip] [data-a=mor]').count()) await a.tap('[data-g=trip] [data-a=mor]');
+  await a.f.locator('[data-a=ftq]', { hasText: 'إلغاء الرحلة' }).click(); await a.quiet(); assert.deepEqual(await up(), [0, 0]);
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
+
+test('تجاهل تنبيه: يختفي ويفضل مختفي بعد الفتح، ويرجع بالإظهار وبالتراجع، والنسخة الاحتياطية من غير تجاهل', { timeout: 60000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample'), n = async () => +(await a.f.locator('.rwb[data-v=al] .cn0').innerText());
+  await a.f.locator('nav [data-v=home]').click(); await a.tap('.rwb[data-v=al]'); const all = await n(), sel = '[data-a=ig]', kinds = await a.f.locator(sel).evaluateAll(l => [...new Set(l.map(b => b.dataset.v.split(':')[0]))]);
+  assert.ok(kinds.length > 1, kinds.join());
+  for (const k of kinds) {
+    await a.tap(`[data-a=ig][data-v^="${k}:"]`); assert.equal(await n(), all - 1, k + ' ' + await a.toast()); await a.tap('.tin [data-a=igu]'); assert.equal(await n(), all, k);
+  }
+  await a.tap(sel); await a.page.reload(); await a.up(); await a.f.locator('nav [data-v=home]').click(); if (!await a.f.locator('[data-a=igo]').count()) await a.tap('.rwb[data-v=al]'); assert.equal(await n(), all - 1);
+  await a.tap('[data-a=igo]'); await a.tap('[data-a=igu]'); assert.equal(await n(), all);
+  assert.equal(await a.f.locator('[data-g=bkp] [data-a=ig]').count(), 0);
+  assert.equal(await a.page.evaluate(() => localStorage.getItem('samak2-ig')), null, 'مفتاح من غير اسم البرنامج');
   assert.deepEqual(a.errors, []); await a.c.close();
 });

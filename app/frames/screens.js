@@ -65,12 +65,25 @@ const asks=t=>{const A=[],n=v=>m$(v/100);
   if(q.kind=='balance'&&!(q.after!==q.before&&shown.z.includes(q.after)))A.push(`رصيد المزرعة ${n(q.before)} ويصبح ${n(q.after)}.`);
   if(q.kind=='future')A.push(`التاريخ ${dm(q.date)} بعد اليوم.`);
   if(q.kind=='pending')A.push(q.boxes?`${nW(q.boxes,'وارد واحد','واردين','واردات')} بانتظار الفرز، والجرد لا يشملها.`:`بانتظار التأكيد: ${[q.ice&&nW(q.ice,'ثلج','ثلج مرتين','مرات ثلج'),q.trips&&nW(q.trips,'رحلة','رحلتين','رحلات')].filter(Boolean).join(' و')}. لا تدخل في هذه التصفية.`)}
+ for(const r of t.recs)if(r.type=='feed_trip'&&!r.replaces&&H.engine.feedTrips(H.book.state,{driverId:r.driverId,status:'pending',from:r.date,to:r.date}).length)A.push(`${nm(r.driverId)} له رحلة توزيعة علف بانتظار التأكيد في نفس اليوم. لو هي نفسها، أكّدها بدل تسجيل رحلة جديدة.`);
  return[...new Set(A)]};
 async function finish(s){const t=tx;if(!t?.recs.length){tx=null;if(want)draw();return}
  busy=1;try{const A=asks(t);if(A.length&&!await H.ask({t:'تأكيد قبل الحفظ',x:A.join('\n'),b:[['y','حفظ']]})){busy=0;restore(s);draw();return}
   await H.book.commit(t,{from:'screens',key:FORM,form:formNow()});lastOp=t.undo?'':t.opId;tx=null;busy=0;draw()}
  catch(e){busy=0;restore(s);tell(words(e));draw()}}
 X2.undo=()=>{if(undoL){db[undoL.k]=undoL.b;undoL=null;store();toast=null;return}toast=null;if(!lastOp)return;tx=H.book.begin();tx.undo=1;tx.add([{op:'undo',input:{opId:lastOp}}]);take(tx.ledger,tx.state)};
+const runOp=(op,input)=>{tx=H.book.begin();tx.add([{op,input}]);take(tx.ledger,tx.state)};
+// رحلات التوزيعات: التأكيد و«لا يوجد» حركات في الدفتر. واللي اتغيّرت توزيعتها بعد التأكيد ليها سطر لوحدها
+X2.ftq=v=>{const i=v.lastIndexOf('|'),id=v.slice(0,i),y=v.slice(i+1)=='y',t=ftQ().find(t=>t.id==id);if(!t)return tell('الرحلة تغيّرت. راجع القائمة.');
+ if(t.chg||t.off){runOp('fixFeedTrip',{id});return say(t.off?'تم إلغاء رحلة العلف':'تم تعديل رحلة العلف')}
+ runOp(y?'confirmFeedTrip':'dismissFeedTrip',{saleId:t.sale,driverId:t.d,freight:t.fr});say(y?'تم تأكيد رحلة العلف':'تم: لا توجد رحلة')};
+{const r0=ftR;ftR=(t,me)=>!t.chg&&!t.off?r0(t,me):`<div class="wt2 ftw"><span class="tx"><b>${me?esc(nm(t.cl)):'رحلة '+esc(nm(t.d))} <i class="fdt">علف</i></b><small>${[me?'':esc(nm(t.cl)),dm(t.was.date)].filter(Boolean).join(' · ')}<br>${t.off?`لم تعد في التوزيعة. في حسابه <b class="n">${m$(t.was.amt)}</b>`:`اتغيّرت التوزيعة بعد التأكيد: <b class="n">${m$(t.was.amt)}</b> ← <b class="n">${m$(t.now)}</b>${t.was.date!=t.date?` · ${dm(t.date)}`:''}`}</small></span>${B('ftq',t.id+'|y',t.off?'إلغاء الرحلة':'اعتماد التعديل','p1')}</div>`}
+/* المتجاهَل من التنبيهات حركة في الدفتر، فبيرجع مع النسخة وبيتلغي بالتراجع. print حالة التنبيه وقتها: لو اتغيّرت بيرجع يظهر */
+let igS=null,igM;const igE=()=>{const st=H.book.state;if(igS!=st){igS=st;const k=H.engine.alerts(st,{today:today()}).know;igM=new Map([...k.items,...k.ignored].map(a=>[a.key,a]))}return igM};
+const igK=a=>{const key={late:'late_payment',dneg:'driver_damage',owe:'unpaid_settlement',neg:a.x||a.id=='WH'?'negative_boxes':'negative_cash'}[a.g]+':'+a.id,b=H.book.state.boxes.get(a.id);
+ return{key,print:igE().get(key)?.print??(key.startsWith('negative_boxes')?`${b.intact}|${b.damaged}`:String(Math.round((a.g=='neg'?-a.v:a.v)*100)))}};
+igH=a=>{const k=igK(a);return H.book.state.idx.ignored.get(k.key)===k.print};
+igSet=(k,v)=>{const a=alI().find(a=>a.k==k);if(a)runOp(v==null?'showAlert':'ignoreAlert',v==null?{key:igK(a).key}:igK(a))};
 X2.nwx=()=>{ui.nwx=1;db.nw=0;store()};
 // سطر في «إضافة عدة أسماء»: الرفض بيتكتب تحت السطر نفسه
 {const b0=blSave;blSave=i=>{const r=S.bl?.R[i];if(!r||busy)return;const was={...r},own=!acting;if(own)acting=1;try{b0(i);if(own){acting=0;flush()}}catch(e){fresh();Object.assign(r,was,{ok:0,err:words(e)})}finally{if(own)acting=0}}}
@@ -117,7 +130,8 @@ let ret='';
 APP.open=(a,v,from)=>{ret=from;toast=null;if(a!='tab'&&S.d&&!S.d.inl)S.d=null;X2[a](v);draw()};
 {const d1=draw;draw=()=>{if(ret&&!tx&&!busy&&!(S.d&&!S.d.inl)&&!S.ed&&!S.fnd&&S.tab!='st'){const to=ret,t=toast;ret='';toast=null;d1();H.show(to,r=>t?r.toast(t):0);return}d1()}}
 {const t0=X2.tab;X2.tab=v=>{ret='';if(['hand','kk','rp'].includes(v)){if(S.d?.inl&&(S.d.a||S.d.b))S.fm[okK(S.d)]=S.d;H.show('reports',r=>r.open('tab',v,''));return}t0(v)}}
-X2.st=v=>{const n=S.fnd;S.fnd=0;H.show('reports',r=>r.open('st',v,'screens'));if(n)S.fnd=n};
+const toSt=(a,v)=>{const n=S.fnd;S.fnd=0;H.show('reports',r=>r.open(a,v,'screens'));if(n)S.fnd=n};
+X2.st=v=>toSt('st',v);X2.stb=v=>toSt('stb',v); // stb: كشف البكش على طول
 {const s0=SG;SG=()=>{const L=s0();L.splice(-1,0,['shp','pdf','شكل التقارير','محتوى كل ورقة وترتيبها، والختم والتوقيع',SHAPES.map(([k,ic,t])=>['shp',k,ic,t,'',''])]);return L}}
 // رقم النسخة باين من غير فتح القسم
 {const s1=SG;SG=()=>s1().map(g=>g[0]=='lk'?[...g.slice(0,3),`${g[3]} · نسخة ${V0}`,...g.slice(4)]:g)}

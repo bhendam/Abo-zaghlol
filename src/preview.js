@@ -22,7 +22,7 @@ const by = k => (x, y) => x[k] < y[k] ? -1 : 1;
 /* شكلها متسجّلة قبل كده: بيعة بنفس اليوم والمزرعة والمبيع ونفس العدد أو المبلغ،
    أو بكش البيعة متسجّل لوحده كمان، أو تحصيل أو دفع بنفس النوع والجهة والمبلغ واليوم. تنبيه مش منع، لأن بيعتين زي بعض ممكنين */
 const PAID = { collection: 'merchantId', farm_payment: 'farmId', farm_collection: 'farmId', driver_advance: 'driverId', driver_payment: 'driverId', factory_payment: 'factoryId', feed_payment: 'supplierId', feed_collection: 'clientId' };
-const SAME = { feed_sale: ['date', 'clientId', 'source', 'kg'], feed_line: ['date', 'supplierId', 'billId', 'name', 'feedTypeId', 'kg', 'amount'], feed_trip: ['date', 'driverId', 'fare'] };
+const SAME = { feed_sale: ['date', 'clientId', 'source', 'kg'], feed_line: ['date', 'supplierId', 'billId', 'name', 'feedTypeId', 'kg', 'unit', 'qty', 'amount'], feed_trip: ['date', 'driverId', 'fare'] };
 function similar(state, rec) {
   const who = PAID[rec.type];
   if (who) return state.live.filter(r => r.type === rec.type && r.id !== rec.replaces && ['date', 'amount', who].every(k => r[k] === rec[k])).map(r => r.id);

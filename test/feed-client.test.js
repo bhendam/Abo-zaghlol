@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EGP, sale as fishSale } from './helpers.js';
+import { EGP, bare, sale as fishSale } from './helpers.js';
 import { example, feedBook, T } from './feed-helpers.js';
-import { feedNet, feedClient, feedAtSettlement, feedAlerts, feedSupplies } from '../src/feed.js';
+import { feedNet, feedClient, feedAtSettlement, feedAlerts, feedSupplies, feedTrips } from '../src/feed.js';
 import { settleSuggestion } from '../src/settle.js';
 import { weekStatement, partiesReport, months } from '../src/report.js';
 import { deliveryChanges } from '../src/papers.js';
@@ -138,25 +138,23 @@ test('عميل عليه علف أو طلب مايتحذفش، ونوع لسه م
 });
 
 test('كشف السواق: نقل العلف ورحلة المكونات أجرة، مش «غير كده»', () => {
-  const b = simple(); b.take(1, '2026-12-26', { driverId: 'd1' }); b.do('feedTrip', { driverId: 'd1', date: '2026-12-27' });
+  const b = simple(); const d = b.take(1, '2026-12-26', { driverId: 'd1' }); b.do('confirmFeedTrip', { saleId: d.id, driverId: 'd1' }); b.do('feedTrip', { driverId: 'd1', date: '2026-12-27' });
   const w = weekStatement(b.s, 'd1', '2026-12-28');
   assert.deepEqual([w.count, w.earned, w.other, w.closing], [2, EGP(1000), 0, EGP(1000)]);
-  assert.deepEqual(w.rows.map(r => [r.type, r.clientId, r.kg]), [['feed_sale', 'c1', T(1)], ['feed_trip', undefined, undefined]]);
+  assert.deepEqual(w.rows.map(r => [r.type, r.clientId, r.kg]), [['feed_sale_trip', 'c1', T(1)], ['feed_trip', undefined, undefined]]);
   assert.equal(partiesReport(b.s, 'driver', {}).totals.other, 0);
 });
 
-test('التنبيهات: زيادة عن ٢٪، وبند من غير سعر، ورحلة مكونات من غير بند في يومها', () => {
+test('التنبيهات: زيادة عن ٢٪، وبند من غير سعر، ورحلة المكونات من غير بند مابتنبّهش (كلام المالك)', () => {
   const { b, corn, batch, sell } = example(), kinds = () => { const a = feedAlerts(b.s); return [...a.know.items, ...a.confirm.items].map(x => x.kind); };
   sell({ kg: 10200, driverId: undefined });
   assert.deepEqual(kinds(), []); // ٢٪ بالظبط عادي
   const more = sell({ kg: 1, driverId: undefined });
-  assert.deepEqual(feedAlerts(b.s).know.items, [{ kind: 'feed_over', id: batch.id, over: 201, overPct: 2.01 }]);
+  assert.deepEqual(bare(feedAlerts(b.s).know.items), [{ kind: 'feed_over', id: batch.id, over: 201, overPct: 2.01 }]);
   b.do('setSettings', { feedOverPct: 5 });
   assert.deepEqual(kinds(), []);
   b.do('cancel', { id: more.id });
   b.do('feedTrip', { driverId: 'd1', date: '2026-12-09' });
-  assert.deepEqual(kinds(), ['feed_trip_line']);
-  b.do('feedLine', { supplierId: 'OFFICE', name: 'نقل مكونات', amount: EGP(500), date: '2026-12-09' });
   assert.deepEqual(kinds(), []);
   b.do('feedLine', { supplierId: 'v1', name: 'دُرة', kg: 5 });
   assert.deepEqual(kinds(), ['feed_unpriced']);
@@ -178,7 +176,7 @@ test('المعاينة بتعرض أثر العلف، وورقة تسليم ال
   const recs = feedSale(b.s, { clientId: 'c1', source: batch.id, kg: 1000, driverId: 'd1' }, b.ctx());
   const p = preview(b.ledger, recs);
   assert.deepEqual(p.feed, { clients: [{ id: 'c1', before: 0, after: EGP(16000) }], suppliers: [], sources: [{ id: batch.id, before: T(10), after: T(9) }] });
-  assert.deepEqual(p.cash, [{ id: 'd1', before: 0, after: EGP(500) }]);
+  assert.deepEqual(p.cash, []); // أجرة السواق بتستنى تأكيده
   b.do('deliver', { date: '2026-12-13' });
   const d = sell();
   assert.equal(deliveryChanges(b.ledger, b.s.deliveries.get('2026-12-13')[0]).same, true);
@@ -190,9 +188,9 @@ test('فترة مقفولة، وتراجع، وحفظة فيها كذا مصدر
   const ready = b.do('feedLine', { supplierId: 'v1', feedTypeId: 't1', kg: T(5), price: EGP(15000), salePrice: EGP(16000) });
   const steps = [{ op: 'feedSale', input: { clientId: 'c1', source: batch.id, kg: T(1), driverId: 'd1' } }, { op: 'feedSale', input: { clientId: 'c1', source: ready.id, kg: T(2) } }];
   b.ledger = appendChecked(b.ledger, plan(b.ledger, steps, b.ctx()));
-  assert.deepEqual([b.left(), b.cash('d1')], [EGP(15500 + 32000 + 500), EGP(500)]);
+  assert.deepEqual([b.left(), feedTrips(b.s).map(t => t.driverId)], [EGP(15500 + 32000 + 500), ['d1']]);
   b.do('undo', { opId: b.s.idx.lastOp });
-  assert.deepEqual([b.left(), b.cash('d1'), b.source(batch.id).left], [0, 0, T(10)]);
+  assert.deepEqual([b.left(), feedTrips(b.s).length, b.source(batch.id).left], [0, 0, T(10)]);
   b.do('lockPeriod', { until: '2026-12-15' });
   assert.throws(() => b.do('feedLine', { supplierId: 'v1', name: 'س', amount: 5, date: '2026-12-15' }), code('LOCKED'));
 });
