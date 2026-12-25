@@ -18,6 +18,7 @@ const ENC = {
   coll: r => ['collect', 'collection', { merchantId: r.m, amount: c(r.amt) }],
   disc: r => ['discount', 'discount', { merchantId: r.m, amount: c(r.amt), kind: /معدوم/.test(r.why || '') ? 'bad_debt' : 'discount', note: r.note ? (r.why || 'خصم') + NOTE_CUT + r.note : r.why }],
   payF: r => ['payFarm', 'farm_payment', { farmId: r.f, amount: c(r.amt) }],
+  colF: r => ['collectFarm', 'farm_collection', { farmId: r.f, amount: c(r.amt) }],
   payD: r => ['payDriver', 'driver_payment', { driverId: r.d, amount: c(r.amt) }],
   adv: r => ['advance', 'driver_advance', { driverId: r.d, amount: c(r.amt) }],
   payI: r => ['payFactory', 'factory_payment', { factoryId: r.i, amount: c(r.amt) }],
@@ -84,10 +85,11 @@ function edit(r, old, source, state) {
     return out;
   }
   if (r.type === 'settle') {
+    if (r.ch) return [step('changeClose', { id: r.ch.id, keep: r.ch.cl === 'keep' })]; // «اتحاسبنا» بقت «لسه في حسابه» أو العكس
     const st = state.settlements.find(s => s.id === id), unchanged = c(r.comm) === st?.commissionNow && c(r.xd) === c(old.xd) && r.date === old.date;
     if (unchanged) {
       const cut = state.live.find(x => x.type === 'feed_deduct' && x.settlementId === id), fd = c(r.fd);
-      return [...(st.pending ? [step('reconfirm', { id })] : []), ...(fd === (cut?.amount || 0) ? [] : [!cut ? step('feedDeduct', { settlementId: id, amount: fd }) : fd ? step('edit', { id: cut.id, amount: fd }) : cancel(cut.id)])];
+      return [...(st.pending ? [() => ({ op: 'reconfirm', input: { id }, close: r.cl })] : []), ...(fd === (cut?.amount || 0) ? [] : [!cut ? step('feedDeduct', { settlementId: id, amount: fd }) : fd ? step('edit', { id: cut.id, amount: fd }) : cancel(cut.id)])];
     }
     return [cancel(id), settle({ ...r, xd: r.xd || 0 })];
   }

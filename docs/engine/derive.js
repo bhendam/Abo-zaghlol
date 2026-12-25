@@ -10,6 +10,7 @@ const MONEY = {
   collection: r => [[r.merchantId, -r.amount]],
   discount: r => [[r.merchantId, -r.amount]],
   farm_payment: r => [[r.farmId, -r.amount]],
+  farm_collection: r => [[r.farmId, r.amount]],
   driver_advance: r => [[r.driverId, -r.amount]],
   driver_payment: r => [[r.driverId, -r.amount]],
   factory_payment: r => [[r.factoryId, -r.amount]],
@@ -110,6 +111,7 @@ export function derive(ledger, { asOf } = {}) {
   }
   // محتاجة تأكيد: صافيها دلوقتي غير صافي آخر تأكيد (أو التصفية نفسها لو ماتأكدتش تاني)
   for (const st of settlements.values()) {
+    st.confirms = (idx.confirms.get(st.id) || []).map(({ id, date, note, closed, kept = 0 }) => ({ id, date, note, closed, kept }));
     const base = idx.confirms.get(st.id)?.at(-1) || idx.recs.get(st.id);
     const oldNet = base.total - base.commission - base.costTotal;
     st.net = st.totalNow - st.commissionNow - st.costsNow;

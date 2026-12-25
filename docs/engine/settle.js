@@ -36,7 +36,7 @@ function leftAfter(state, farmId, date, cycle, net) {
   const last = rows.findLast(r => r.type === 'settlement')?.date || '';
   let before = 0, paid = 0;
   rows.forEach(r => {
-    if (r.type === 'farm_payment' && cycle.open && r.date >= cycle.open.date && r.date > last) paid -= r.amount;
+    if ((r.type === 'farm_payment' || r.type === 'farm_collection') && cycle.open && r.date >= cycle.open.date && r.date > last) paid -= r.amount;
     else if (!mine.has(r.id)) before += r.amount;
   });
   return { before, paid, left: before + net - paid };

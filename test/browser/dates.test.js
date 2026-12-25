@@ -43,3 +43,29 @@ test('تاريخ مختار بإيده: بيفضل للعملية اللي بع�
   await a.go('2026-10-06T00:10:00+03:00'); assert.equal(await F('300'), '2026-10-04');
   await a.go('2026-10-06T09:00:00+03:00'); assert.equal(await F('400'), '2026-10-06'); await end(a);
 });
+
+test('تصليح فاتورة مزرعة مدفوعة: «اتحاسبنا» ولا «لسه في حسابه»، والإلغاء مابيسجّلش حاجة', { timeout: 60000 }, async () => {
+  for (const [pick, left] of [['out', 0], ['keep', 3700]]) {
+    const c = await b.newContext(PHONE), a = await app(c, s.url);
+    await a.run('setEntity', { entityId: 'c1', kind: 'client', name: 'عميل', farmId: 'f1', farmName: 'بحري' }); await a.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' });
+    const day = await a.page.evaluate(() => HOST.book.begin && new Date().toLocaleDateString('en-CA'));
+    const [sale] = (await a.run('sale', { farmId: 'f1', merchantId: 'm1', boxes: 70, amount: 9600000, date: day }, { openCycle: true })).filter(r => r.type === 'sale');
+    await a.run('settle', { farmId: 'f1', num: 4, den: 96, date: day }); await a.run('payFarm', { farmId: 'f1', amount: 9215000, date: day });
+    const e = await a.page.evaluate(id => { const go = o => HOST.book.begin().add([{ op: 'edit', input: { id, amount: 10000000 }, opts: o }]); const t = go({}); return HOST.book.commit(t, { from: 'test' }).then(() => HOST.book.state.settlements[0]); }, sale.id);
+    assert.ok(e.pending); assert.equal(await a.cash('f1'), 3700);
+    const n = (await a.ledger()).length;
+    await a.f.evaluate(id => APP.open('edit', id, 'screens'), e.id); await a.f.locator('.fl [data-a=save],.fl .df').first().waitFor();
+    const press = async () => { const k = a.f.locator(`.fl [data-a=${pick}],.fl [data-v=${pick}]`); if (await k.count()) return k.first().click(); await a.save(); await a.page.locator('#dlg [data-v=out]').waitFor(); };
+    await press();
+    if (await a.page.locator('#dlg [data-v=out]').count()) {
+      assert.match(await a.page.locator('#dlg').innerText(), /3,700 للعميل/);
+      await a.dlg(null); assert.equal((await a.ledger()).length, n, 'إلغاء من غير تسجيل');
+      await press(); await a.dlg(pick);
+    }
+    await a.page.waitForFunction(() => !HOST.book.state.settlements[0].pending);
+    const v = await a.page.evaluate(() => HOST.book.state.settlements[0].confirms.map(x => [x.closed, x.kept]));
+    assert.deepEqual([v, await a.cash('f1')], [[pick === 'out' ? [370000, 0] : [0, 370000]], left]); assert.equal((await a.ledger()).length, n + 1);
+    assert.equal(await a.page.locator('#dlg button').count(), 0, 'سؤال واحد بس'); assert.deepEqual(a.errors, []);
+    await c.close();
+  }
+});

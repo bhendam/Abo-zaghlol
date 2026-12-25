@@ -1237,7 +1237,7 @@ function defs(){db.wk??={driver:4,ice:5};db.late??=7;if(S.op&&S.op!='arc')S.op=N
 const H=parent.HOST,FORM=H.key+'form',UI=H.key+'ui';
 V0=H.version;
 let ui={};try{ui=JSON.parse(localStorage.getItem(UI))||{}}catch{}
-let pj=null,base=null,tx=null,acting=0,busy=0,want=0,late,grab=null,lastOp='',shown=null;
+let pj=null,base=null,tx=null,acting=0,busy=0,want=0,late,closeAs,grab=null,lastOp='',shown=null;
 uid=()=>crypto.randomUUID();
 sum=(a,f)=>Math.round(a.reduce((t,x)=>t+f(x),0)*1e4)/1e4;
 comm=(t,n,d)=>n>0&&d>0?H.commissionOf(Math.round(t*100),Math.round(n*100)/100,d)/100:0;
@@ -1259,7 +1259,7 @@ lateQ=()=>of('merch').flatMap(e=>{const a=X.ages.get(e.id);return a?.late?[{e,b:
 {let was=null,m;has=(type,l,what)=>{if(was!=X){was=X;m=new Set();for(const r of X.live){const k=r.date+'|'+r.f;if(r.type=='trip')m.add('trip|'+k+'|'+r.d);else if(r.type=='ice')m.add('ice|'+k);else if(r.type=='no'){m.add(r.what+'|'+k+(r.what=='trip'?'|'+r.d:''))}}}return m.has(type+'|'+l.date+'|'+l.f+(type=='trip'?'|'+l.d:''))}}
 
 const take=(l,s)=>{pj=H.project(s,l,{today:today()});db=pj.db;X=pj.X;db.nw=ui.nwx||X.live.some(r=>r.type=='settle')?0:1;base={...db,L:db.L.slice(),E:db.E.map(e=>({...e})),plus:[...db.plus],wk:{...db.wk},bk:{...db.bk},co:{...db.co}};mark=db.L.length};
-const sync=()=>{const w=db.nw,st=H.stepsOf(db,base,{source:pj.source,state:tx?tx.state:H.book.state,newId:uid});if(!st.length)return;tx??=H.book.begin({opId:db.L[base.L.length]?.op,late});tx.add(st);take(tx.ledger,tx.state);if(!acting)queueMicrotask(flush)};
+const sync=()=>{const w=db.nw,st=H.stepsOf(db,base,{source:pj.source,state:tx?tx.state:H.book.state,newId:uid});if(!st.length)return;tx??=H.book.begin({opId:db.L[base.L.length]?.op,late,close:closeAs});tx.add(st);take(tx.ledger,tx.state);if(!acting)queueMicrotask(flush)};
 calc=()=>sync();
 store=()=>{sync();const m=ui.mode;ui={...ui,mode:S.mode};try{localStorage.setItem(UI,JSON.stringify(ui))}catch{}if(m!=S.mode)H.theme(S.mode||"")};
 APP.keep=t=>{if(grab)grab=[t];else if(!busy)localStorage.setItem(FORM,t)};
@@ -1284,15 +1284,19 @@ const restore=s=>{({S,toast,undoL}=structuredClone(s));fresh()};
 // اللي الشاشة قالته قبل الحفظ عن التصفية، عشان مايتسألش عليه تاني
 const said=()=>{const d=S.d;try{return{cov:d?covW(d):'',add:d?.op=='settle'&&d.rep?Math.round(sFix(d).add*100):null}}catch{return{cov:'',add:null}}};
 APP.act=fn=>{if(busy)return;redate();lastAt=Date.now();shown=said();run(fn,snap())};
-function run(fn,s,lt){acting=1;late=lt;tx=null;let er;try{fn()}catch(e){er=e}acting=0;late=undefined;if(!er)return finish(s);
+function run(fn,s,lt,cl){acting=1;late=lt;closeAs=cl;tx=null;let er;try{fn()}catch(e){er=e}acting=0;late=closeAs=undefined;if(!er)return finish(s);
  if(er.code=='NO_CYCLE'&&er.settled){const day=db.L.findLast(r=>r.type=='sale'&&r.f==er.farmId)?.date,st=H.book.state.settlements.find(x=>x.id==er.settled);restore(s);
   // في يوم التصفية نفسه الدورة خلصت، والشاشة قايلة «تفتح دورة جديدة»
-  if(day>=st.date)return run(fn,s,false);
-  busy=1;H.ask({t:'تاريخ الفاتورة داخل دورة مصفّاة',x:`دورة ${nm(er.farmId)} صُفّيت ${dm(st.date)}.`,b:[['late','فاتورة منسية من الدورة نفسها'],['new','دورة جديدة']]}).then(v=>{busy=0;if(v)run(fn,s,v=='late');else draw()});return}
+  if(day>=st.date)return run(fn,s,false,cl);
+  busy=1;H.ask({t:'تاريخ الفاتورة داخل دورة مصفّاة',x:`دورة ${nm(er.farmId)} صُفّيت ${dm(st.date)}.`,b:[['late','فاتورة منسية من الدورة نفسها'],['new','دورة جديدة']]}).then(v=>{busy=0;if(v)run(fn,s,v=='late',cl);else draw()});return}
+ // فرق على مزرعة مدفوعة، والشاشة مابعتتش الاختيار
+ if(er.code=='CONFIRM'&&er.close!==undefined&&!cl){const n=er.close;restore(s);busy=1;shown.add=n;
+  H.ask({t:'فرق بعد التصفية والدفع',x:`${m$(Math.abs(n)/100)} ${n>0?'للعميل':'على العميل'}.`,b:[['out','اتحاسبنا'],['keep','لسه في حسابه']]}).then(v=>{busy=0;if(v)run(fn,s,lt,v);else draw()});return}
  restore(s);tell(words(er));draw()}
 const asks=(t)=>{const A=[],n=v=>m$(v/100);
  for(const q of t.settled())if(!shown.cov.includes(`ويصبح ${n(q.now)}،`))A.push(`ضمن تصفية ${nm(q.farmId)} ${dm(q.date)}. صافيها كان ${n(q.was)} ويصبح ${n(q.now)}، وتحتاج تأكيدًا جديدًا.`);
- for(const q of t.asks){if(q.kind=='close'&&q.amount!==shown.add)A.push(`${n(Math.abs(q.amount))} ${q.amount>0?'للعميل':'على العميل'} تُسوّى معه خارج البرنامج.`);
+ for(const q of t.asks){if(q.kind=='close'&&q.amount!==shown.add)A.push(`${n(Math.abs(q.amount))} ${q.amount>0?'للعميل':'على العميل'} ${q.pick=='keep'?'تبقى في حسابه':'تمت تسويتها خارج البرنامج'}.`);
+  if(q.kind=='balance')A.push(`رصيد المزرعة ${n(q.before)} ويصبح ${n(q.after)}.`);
   if(q.kind=='future')A.push(`التاريخ ${dm(q.date)} بعد اليوم.`);
   if(q.kind=='pending')A.push(q.boxes?`${nW(q.boxes,'وارد واحد','واردين','واردات')} بانتظار الفرز، والجرد لا يشملها.`:`بانتظار التأكيد: ${[q.ice&&nW(q.ice,'ثلج','ثلج مرتين','مرات ثلج'),q.trips&&nW(q.trips,'رحلة','رحلتين','رحلات')].filter(Boolean).join(' و')}. لا تدخل في هذه التصفية.`)}
  return[...new Set(A)]};

@@ -9,15 +9,22 @@ const tipOf = l => l.at(-1)?.id ?? null;
 
 /* حفظة واحدة: خطوات ورا بعض برقم عملية واحد. مابتكتبش حاجة.
    اللي محتاج موافقة بيتجمّع في asks، والشاشة تسأل مرة واحدة قبل الحفظ */
-export function makeTx(ledger, state, { opId, late, now = () => new Date() } = {}) {
+export function makeTx(ledger, state, { opId, late, close, now = () => new Date() } = {}) {
   const used = opId && ledger.some(r => r.opId === opId);
   const tx = { base: ledger, was: state, after: tipOf(ledger), opId: opId && !used ? opId : uuid(), ledger, state, recs: [], asks: [], touched: new Set() };
   const at = now(), ctx = () => { let first = true; return { today: localDay(at.getTime()), now: at.toISOString(), newId: () => first ? (first = false, tx.opId) : uuid() }; };
   // ردود الأسئلة اللي ليها سؤال في الآخر، واللي مالهاش سؤال أصلاً
-  function answer(e, op) {
+  function answer(e, { op, close: said }) {
     if (e.code === 'NO_CYCLE') { if (e.settled && late === undefined) return null; return e.settled && late ? { toSettled: e.settled } : { openCycle: true }; }
     if (e.code === 'CONFIRM' && e.settlementId) { tx.touched.add(e.settlementId); return { acceptNetDelta: e.netDelta }; }
-    if (e.code === 'CONFIRM' && e.close !== undefined) { tx.asks.push({ kind: 'close', amount: e.close, diff: e.diff }); return { acceptClose: e.close }; }
+    // «اتحاسبنا» ولا «لسه في حسابه»: من الشاشة أو من السؤال. من غير اختيار الحفظة بتقف، ومافيش اختيار بيتاخد لوحده
+    if (e.code === 'CONFIRM' && e.close !== undefined) {
+      const pick = said || close;
+      if (pick !== 'out' && pick !== 'keep') return null;
+      tx.asks.push({ kind: 'close', amount: e.close, diff: e.diff, pick });
+      return pick === 'keep' ? { keepOpen: e.close } : { acceptClose: e.close };
+    }
+    if (e.code === 'CONFIRM' && op === 'changeClose') { tx.asks.push({ kind: 'balance', before: e.before, after: e.after }); return { acceptBalance: e.after }; }
     if (e.code === 'PENDING' && (op === 'settle' || op === 'audit')) { tx.asks.push({ kind: 'pending', op, ice: e.ice?.length || 0, trips: e.trips?.length || 0, boxes: e.boxes?.length || 0 }); return { acceptPending: true }; }
     if (e.code === 'FUTURE') { tx.asks.push({ kind: 'future', date: e.date }); return { acceptFuture: true }; }
     return null;
@@ -30,7 +37,7 @@ export function makeTx(ledger, state, { opId, late, now = () => new Date() } = {
       for (let i = 0; ; i++) {
         try { recs = plan(tx.ledger, [{ op: s.op, input: s.input, opts }], ctx(), tx.state); break; } catch (e) {
           if (e.code === 'EMPTY' && s.op === 'confirmDay') { recs = []; break; }
-          const more = i < 8 && answer(e, s.op);
+          const more = i < 8 && answer(e, s);
           if (!more) throw e;
           opts = { ...opts, ...more };
         }

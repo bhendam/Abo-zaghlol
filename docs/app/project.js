@@ -27,6 +27,7 @@ const REC = {
   collection: r => ({ type: 'coll', m: r.merchantId, amt: L(r.amount) }),
   discount: r => { const [why, ...x] = (r.note || '').split(NOTE_CUT); return { type: 'disc', m: r.merchantId, amt: L(r.amount), why, note: x.join(NOTE_CUT) || undefined }; },
   farm_payment: r => ({ type: 'payF', f: r.farmId, amt: L(r.amount) }),
+  farm_collection: r => ({ type: 'colF', f: r.farmId, amt: L(r.amount) }),
   driver_payment: r => ({ type: 'payD', d: r.driverId, amt: L(r.amount) }),
   driver_advance: r => ({ type: 'adv', d: r.driverId, amt: L(r.amount) }),
   factory_payment: r => ({ type: 'payI', i: r.factoryId, amt: L(r.amount) }),
@@ -77,15 +78,17 @@ export function project(state, ledger, { today }) {
     source.set(o.id, [...(source.get(o.id) || []), r]);
   }
 
-  const inside = new Map(), closed = new Map();
+  const inside = new Map();
   for (const [root, st] of idx.covered) if (!inside.has(st)) inside.set(st, [root]); else inside.get(st).push(root);
-  for (const r of state.live) if (r.type === 'settlement_confirm') closed.set(r.settlementId, (closed.get(r.settlementId) || 0) + r.closed);
   const feedCut = new Map(state.live.filter(r => r.type === 'feed_deduct').map(r => [r.settlementId, r]));
   const settle = s => {
     const r = idx.recs.get(s.id), fix = r.fix && idx.current.get(rootOf(idx.recs.get(r.fix)));
+    // فرق كل تأكيد على مزرعة مدفوعة: adj اتحاسبوا عليه بره، وkp لسه في الرصيد، وcf التأكيدات نفسها عشان الاختيار يتغيّر
+    const cf = s.confirms.filter(x => x.closed || x.kept).map(x => ({ id: x.id, date: x.date, amt: L(x.closed + x.kept), cl: x.kept ? 'keep' : 'out' }));
+    const adj = s.confirms.reduce((t, x) => t + x.closed, 0), kp = s.confirms.reduce((t, x) => t + x.kept, 0);
     const xd = fix ? (fix.type === 'expense' ? fix.amount : -fix.amount) : 0;
     return { ...base(r), type: 'settle', f: s.farmId, ids: (inside.get(s.id) || []).filter(x => !fix || x !== rootOf(fix)), comm: L(s.commissionNow), ...(feedCut.get(s.id) ? { fd: L(feedCut.get(s.id).amount) } : {}), base: L(s.totalNow), net: L(s.pending ? s.pending.oldNet : s.net),
-      ...(r.den === 100 ? { pc: r.num } : {}), ...(xd ? { xd: L(xd), xr: fix.note } : {}), ...(closed.get(s.id) ? { adj: L(closed.get(s.id)) } : {}), ...(s.pending ? { pnd: 1, now: L(s.net) } : {}) };
+      ...(r.den === 100 ? { pc: r.num } : {}), ...(xd ? { xd: L(xd), xr: fix.note } : {}), ...(adj ? { adj: L(adj) } : {}), ...(kp ? { kp: L(kp) } : {}), ...(cf.length ? { cf } : {}), ...(s.pending ? { pnd: 1, now: L(s.net) } : {}) };
   };
   const st = new Map(state.settlements.map(s => [s.id, settle(s)]));
 
