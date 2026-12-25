@@ -67,3 +67,13 @@ test('خانة اختيارية اتفضّت في التعديل بتتشال م
   const t0 = await live('trip'); assert.ok(t0.farmId); await edit('trip'); await a.tap('.ov [data-a=tf].on'); await a.save(); assert.equal((await live('trip')).farmId, undefined, 'المشوار اتشال من المزرعة');
   assert.deepEqual(a.errors, []); await c.close();
 });
+test('تغيير النسبة في تعديل تصفية بيتحفظ على التصفية ويفضل للتعديل اللي بعده', { timeout: 60000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url, { path: '/Abo-zaghlol/?sample' });
+  const st = () => a.page.evaluate(() => { const x = HOST.book.state.settlements.at(-1); return [x.num, x.den, x.commissionNow / 100, x.totalNow / 100]; });
+  const edit = async (k, v) => { await a.f.evaluate(id => APP.open('edit', id, ''), await a.page.evaluate(() => HOST.book.state.settlements.at(-1).id)); await a.put(k, v); await a.save(); };
+  await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=fish]'); await a.tap('.opc [data-v=settle]'); await a.f.locator('main .fx').getByRole('button', { name: /زهران/ }).click(); await a.quiet(); await a.save();
+  const [n, d, , total] = await st(); assert.deepEqual([n, d], [4, 96]);
+  await edit('pc', 5); assert.deepEqual((await st()).slice(0, 3), [5, 100, Math.round(total * 5 / 100 / 50) * 50]);
+  await edit('n', 5000); assert.deepEqual((await st()).slice(0, 3), [5, 100, 5000], 'المبلغ بالإيد مايغيّرش النسبة');
+  assert.deepEqual(a.errors, []); await c.close();
+});
