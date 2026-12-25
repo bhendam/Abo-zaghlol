@@ -1,6 +1,6 @@
 // العامل اللي بيفتح البرنامج من غير نت. كل نسخة ليها مخزن لوحدها، وبيتملي كله قبل ما النسخة تشتغل.
 // البرنامج القديم على نفس العنوان: مابنلمسش غير المخازن اللي اسمها بيبدأ بـ PRE.
-const VERSION = '0.1.8', BUILD = '3ec496ae7f', PRE = 'shader-app-', CACHE = PRE + VERSION + '-' + BUILD;
+const VERSION = '0.1.8', BUILD = '451ccf9d10', PRE = 'shader-app-', CACHE = PRE + VERSION + '-' + BUILD;
 const FILES = ["./","app/book.js","app/figures.js","app/files.js","app/project.js","app/sample-data.js","app/sample-feed.js","app/sample.js","app/shell.js","app/words.js","app/writer.js","engine/alerts.js","engine/backup.js","engine/buyers.js","engine/chain.js","engine/cycles.js","engine/dates.js","engine/derive.js","engine/errors.js","engine/feed-ops.js","engine/feed-rules.js","engine/feed.js","engine/ignore.js","engine/make.js","engine/money.js","engine/ops.js","engine/papers.js","engine/preview.js","engine/recover.js","engine/ref.js","engine/report.js","engine/rules.js","engine/run.js","engine/settle.js","engine/store.js","engine/trips.js","feed.html","font.css","icons/favicon-32.png","icons/icon-192.png","icons/icon-512.png","icons/mark.svg","icons/maskable-192.png","icons/maskable-512.png","manifest.json","reports.html","screens.html","shell.css"];
 const at = f => new URL(f, self.registration.scope).href;
 
