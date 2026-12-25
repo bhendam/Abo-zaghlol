@@ -14,10 +14,10 @@ export function commissionOf(total, num, den, round = ROUND_TO) {
 }
 
 // العمولة بعد ما بيعات التصفية تتغيّر: الآلي على الإجمالي الجديد + الفرق اليدوي زي ما هو.
-export function commissionTarget(settlement, total) {
+// terms: النسبة والفرق اليدوي بتوع التصفية دلوقتي، من termsOf في rules.js
+export function commissionTarget({ num, den, round, manual }, total) {
   if (total === 0) return 0;
-  const manual = settlement.commission - settlement.autoCommission;
-  return Math.max(0, commissionOf(total, settlement.num, settlement.den, settlement.round) + manual);
+  return Math.max(0, commissionOf(total, num, den, round) + manual);
 }
 
 // اللي بيتخصم من المزرعة في الدورة: مصروف وتلج ومشوار. أي حركة تانية: undefined

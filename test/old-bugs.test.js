@@ -127,7 +127,7 @@ test('استيراد: تاريخ غلط أو حقل غريب أو جهة مش م
   await assert.rejects(async () => planImport(b.ledger, await mk({ ...base, date: 'bad' })), /تاريخ/);
   await assert.rejects(async () => planImport(b.ledger, await mk({ ...base, date: '2026-02-30' })), /تاريخ/);
   await assert.rejects(async () => planImport(b.ledger, await mk({ ...base, amount: 7.5 })), /قرش/);
-  await assert.rejects(async () => planImport(b.ledger, await mk({ ...base, balance: 5 })), /balance/);
+  await assert.rejects(async () => planImport(b.ledger, await mk({ ...base, balance: 5 })), /إصدار أحدث/);
   await assert.rejects(async () => planImport(b.ledger, await mk({ ...base, merchantId: 'مين' })), /جهة/);
   await assert.rejects(async () => planImport(b.ledger, '{"ledger":[]}'), /نسخة/);
   assert.equal((await planImport(b.ledger, await mk(base))).length, 1);

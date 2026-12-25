@@ -1,8 +1,8 @@
 // العمليات: كل دالة ترجّع حركات عملية واحدة، تتحفظ كلها مع بعض. مافيش هنا حفظ ولا تعديل.
 import { fail } from './errors.js';
-import { rootOf, defaultFarmIn, editTarget, voidTarget, checkNext, inCycleOf, WH } from './rules.js';
-import { commissionTarget, farmCharge, outsidePart, ROUND_TO } from './money.js';
-import { statement, accountStatement } from './derive.js';
+import { rootOf, defaultFarmIn, editTarget, voidTarget, checkNext, inCycleOf, termsOf, diffOf, WH } from './rules.js';
+import { commissionOf, commissionTarget, farmCharge, ROUND_TO } from './money.js';
+import { accountStatement, outsideNow } from './derive.js';
 import { isFeed } from './ref.js';
 import { tripSuggestions } from './trips.js';
 import { pendingCosts, expenseDays, unsortedBoxes } from './alerts.js';
@@ -58,11 +58,11 @@ function withCycle(state, rec, ctx, { openCycle, toSettled, acceptNetDelta } = {
 function lateSale(state, rec, now, make, accepted) {
   if (!now) fail('SETTLE', 'تاريخ البيعة بره مدة دورة التصفية دي');
   if (!rec.amount) fail('DRAFTS', 'دي تصفية خلصت، فاكتب سعر البيعة الأول');
-  return saleFix(state.idx.recs.get(now.id), now, rec, rec.amount, make, accepted);
+  return saleFix(state, now, rec, rec.amount, make, accepted);
 }
 // فرق عمولة وصافي التصفية لما بيعة فيها تزيد أو تنقص
-function saleFix(st, now, rec, totalDelta, make, accepted) {
-  const commissionDelta = commissionTarget(st, now.totalNow + totalDelta) - now.commissionNow, netDelta = totalDelta - commissionDelta;
+function saleFix(state, now, rec, totalDelta, make, accepted) {
+  const st = state.idx.recs.get(now.id), commissionDelta = commissionTarget(termsOf(state.idx, st), now.totalNow + totalDelta) - now.commissionNow, netDelta = totalDelta - commissionDelta;
   if (!netDelta && !commissionDelta) return [];
   if (accepted !== netDelta) askSettled(now, commissionDelta, netDelta);
   return commissionDelta ? [{ ...make('commission_adjust', { settlementId: st.id, farmId: st.farmId, saleRoot: rootOf(rec), amount: commissionDelta }), opId: rec.opId }] : [];
@@ -236,6 +236,7 @@ export function settle(state, raw, ctx, { acceptPending } = {}) {
     fail('PENDING', `فيه ${what} مستني تأكيد، وتكلفته مش داخلة التصفية`, { ice: waiting, trips });
   }
   const g = settleSuggestion(state, { ...input, date }), make = maker(ctx);
+  if (costTotal !== undefined && !(costTotal >= 0)) fail('FIELD', 'مجموع المصاريف مايبقاش سالب');
   const fix = costFix(g, costTotal, { farmId: input.farmId, date, note: costReason }, make);
   const changed = input.commission !== undefined && input.commission !== g.commission;
   const st = make('settlement', { num: g.num, den: g.den, round: ROUND_TO, commission: g.commission, ...input, reason: input.reason?.trim() || (changed ? NO_REASON : undefined), fix: fix[0]?.id, cycleId: rootOf(cycle.open), sales: open.map(rootOf), total: g.total,
@@ -247,7 +248,6 @@ export function settle(state, raw, ctx, { acceptPending } = {}) {
 const DIFF = 'فرق مصاريف';
 function costFix(g, wanted, fields, make) {
   if (wanted === undefined || wanted === g.costTotal) return [];
-  if (!(wanted >= 0)) fail('FIELD', 'مجموع المصاريف مايبقاش سالب');
   const diff = wanted - g.costTotal;
   return [make(diff > 0 ? 'expense' : 'expense_cut', { ...fields, category: diff > 0 ? DIFF : undefined, note: fields.note?.trim() || DIFF, amount: Math.abs(diff) })];
 }
@@ -256,11 +256,55 @@ function costFix(g, wanted, fields, make) {
 function settledFix(state, old, next, make, accepted, opId = next?.opId) {
   const stId = state.idx.covered.get(rootOf(old));
   if (!stId) return [];
-  const st = state.idx.recs.get(stId), now = state.settlements.find(s => s.id === stId);
-  if (old.type === 'sale') return saleFix(st, now, next || { ...old, opId }, (next?.amount || 0) - old.amount, make, accepted);
-  const netDelta = farmCharge(old) - ((next && farmCharge(next)) || 0);
+  const now = state.settlements.find(s => s.id === stId);
+  if (old.type === 'sale') return saleFix(state, now, next || { ...old, opId }, (next?.amount || 0) - old.amount, make, accepted);
+  const costs = now.costsNow - farmCharge(old) + ((next && farmCharge(next)) || 0);
+  if (costs < 0 && next?.type === 'expense_cut') fail('FIELD', 'مجموع المصاريف مايبقاش سالب');
+  const netDelta = now.costsNow - Math.max(0, costs);
   if (netDelta && accepted !== netDelta) askSettled(now, 0, netDelta);
-  return [];
+  return lowerCut(state, stId, costs, make);
+}
+// التنازل مايعدّيش المصاريف اللي فاضلة: لو المجموع نزل تحت الصفر، ينزل هو بالفرق
+function lowerCut(state, stId, costs, make) {
+  const cut = costs < 0 && diffOf(state.idx, stId);
+  if (cut?.type !== 'expense_cut') return [];
+  return [cut.amount + costs > 0 ? revise(make, cut, { amount: cut.amount + costs }) : make('void', { voidOf: cut.id })];
+}
+// نسخة جديدة من حركة، برقم أصلها
+function revise(make, old, patch) {
+  const { seq, hash, prevHash, id, opId, createdAt, ...body } = old;
+  return make(old.type, { ...body, ...patch, replaces: old.id, root: rootOf(old) });
+}
+
+/* تعديل العمولة أو النسبة أو مجموع المصاريف على تصفية محفوظة: تصحيح على نفس التصفية، حتى لو فيه دورة أحدث مفتوحة.
+   المبعوت بس هو اللي بيتغيّر. بيسأل بالفرق زي تعديل أي حركة متصفّية، وبعده reconfirm بيسأل «اتحاسبنا / لسه في حسابه».
+   فرق المصاريف بند واحد للتصفية: بيتعدّل هو، مش بيتزوّد عليه بند تاني */
+export function fixSettlement(state, raw, ctx, { acceptNetDelta } = {}) {
+  const { id, costTotal = undefined, reason, costReason, ...input } = filled(raw), st = state.idx.recs.get(id), now = state.settlements.find(s => s.id === id);
+  if (!now) fail('TARGET', 'التصفية مش موجودة');
+  if (!input.num !== !input.den) fail('FIELD', 'النسبة محتاجة الرقمين');
+  if (input.commission < 0) fail('FIELD', 'العمولة ماتبقاش سالب');
+  if (costTotal < 0) fail('FIELD', 'مجموع المصاريف مايبقاش سالب');
+  const terms = termsOf(state.idx, st), num = input.num ?? terms.num, den = input.den ?? terms.den, ratio = num !== terms.num || den !== terms.den;
+  const auto = commissionOf(now.totalNow, num, den, st.round), commission = input.commission ?? (ratio ? auto : now.commissionNow), amount = commission - now.commissionNow;
+  const make = maker(ctx), fields = { settlementId: id, farmId: st.farmId }, recs = [];
+  if (amount || ratio) recs.push({ ...make('commission_adjust', { ...fields, num, den, manual: commission - auto, reason: commission === auto ? undefined : reason?.trim() || now.reason || NO_REASON }), amount });
+  if (commission && !now.totalNow) fail('SETTLE', 'التصفية مابقاش فيها بيع، فمالهاش عمولة');
+  const costs = costTotal ?? now.costsNow;
+  if (costs !== now.costsNow) recs.push(...moveDiff(state, st, now.costDiff + costs - now.costsNow, costReason, make));
+  if (!recs.length) fail('EMPTY', 'مافيش حاجة اتغيّرت');
+  const netDelta = now.costsNow - costs - amount;
+  if (netDelta && acceptNetDelta !== netDelta) askSettled(now, amount, netDelta);
+  return recs;
+}
+// بند فرق المصاريف يبقى wanted (بالسالب = تنازل)
+function moveDiff(state, st, wanted, note, make) {
+  const old = diffOf(state.idx, st.id), type = wanted > 0 ? 'expense' : 'expense_cut', amount = Math.abs(wanted);
+  if (old?.type === type && wanted) return [revise(make, old, { amount, ...(note && { note }) })];
+  const recs = old ? [make('void', { voidOf: old.id })] : [];
+  if (!wanted) return recs;
+  const [rec] = costFix({ costTotal: 0 }, wanted, { farmId: st.farmId, date: st.date, note }, make);
+  return [...recs, rec, make('late_cost', { settlementId: st.id, farmId: st.farmId, costRoot: rec.id, diff: true })];
 }
 
 /* مصروف اتكتب على تطليعة متصفّية بيتحسب في تصفيتها هي، بنفس تنبيه التعديل.
@@ -283,17 +327,20 @@ function lateFix(state, recs, ctx, { acceptNetDelta } = {}) {
 export function reconfirm(state, { id, note }, ctx, { acceptClose, keepOpen } = {}) {
   const st = state.settlements.find(s => s.id === id) || fail('TARGET', 'التصفية مش موجودة');
   if (!st.pending) fail('TARGET', 'التصفية دي مش محتاجة تأكيد');
-  const stages = []; // [الباقي بعد كل تصفية وبعد المدفوعات اللي وراها]
-  for (const r of statement(state, st.farmId)) {
-    if (r.id === id || (stages.length && r.type === 'settlement')) stages.push(r.after);
-    else if (stages.length && r.settlementId) stages[stages.length - 1] = r.after;
-    else if (stages.length && (r.type === 'farm_payment' || r.type === 'farm_collection')) stages[stages.length - 1] += r.amount;
-  }
-  const closed = outsidePart(st.pending.diff, stages);
+  // دفتر قديم وقف على مصاريف بالسالب: التنازل ينزل لحد الصفر مع التأكيد نفسه
+  const make = maker(ctx), up = Math.min(0, st.costsNow), repair = lowerCut(state, id, st.costsNow, make), costTotal = st.costsNow - up;
+  const { was, now, moved } = outsideNow(state.idx, state.live, st, up);
   if (acceptClose !== undefined && keepOpen !== undefined) fail('FIELD', 'اختار واحد: اتحاسبنا، أو لسه في حسابه');
-  if (closed && acceptClose !== closed && keepOpen !== closed) fail('CONFIRM', 'الفرق ده اتحاسبتوا عليه بره البرنامج، ولا لسه في حسابه؟', { close: closed, ...st.pending });
-  const kept = closed && keepOpen === closed ? closed : undefined;
-  return [maker(ctx)('settlement_confirm', { settlementId: id, farmId: st.farmId, total: st.totalNow, commission: st.commissionNow, costTotal: st.costsNow, closed: kept ? 0 : closed, kept, note })];
+  if ((now || moved) && acceptClose !== now && keepOpen !== now) {
+    const before = state.cash.get(st.farmId) || 0, p = { ...st.pending, newNet: st.pending.newNet + up, diff: st.pending.diff + up };
+    // before وafter: رصيد المزرعة لو «اتحاسبنا». لو «لسه في حسابه» يبقى after + close
+    fail('CONFIRM', now ? 'الفرق ده اتحاسبتوا عليه بره البرنامج، ولا لسه في حسابه؟' : 'الدفعة اتغيّرت بعد «اتحاسبنا»، فالفرق هيرجع لرصيد المزرعة', { close: now, ...p, before, after: before + up + was - now });
+  }
+  const confirm = fields => make('settlement_confirm', { settlementId: id, farmId: st.farmId, total: st.totalNow, commission: st.commissionNow, costTotal, note, ...fields });
+  // اللي كان متقفل بره بيرجع الأول، وبعده الاختيار الجديد لوحده، فيفضل ينفع يتغيّر
+  const back = moved && was ? [confirm({ closed: -was })] : [];
+  if (!now && back.length) return [...repair, ...back];
+  return [...repair, ...back, confirm(keepOpen !== undefined && now ? { closed: 0, kept: now } : { closed: now })];
 }
 // تغيير الاختيار بعدين. id رقم التأكيد. الرصيد بيتحرّك بالفرق، فالمستخدم يشوفه قبل وبعد ويوافق
 export function changeClose(state, { id, keep, note }, ctx, { acceptBalance } = {}) {
@@ -312,9 +359,8 @@ export function edit(state, { id, ...patch }, ctx, { acceptNetDelta, openCycle, 
   const st = state.idx.recs.get(id);
   if (st?.type === 'settlement' && Object.keys(patch).join() === 'reason') return [maker(ctx)('settlement_reason', { date: st.date, settlementId: id, farmId: st.farmId, reason: patch.reason?.trim() || NO_REASON })];
   const old = editTarget(state.idx, id), make = maker(ctx);
-  const { seq, hash, prevHash, id: _, opId, createdAt, ...body } = old;
   for (const k of ZERO_IF_BLANK[old.type] || []) if (k in patch) patch[k] = patch[k] || 0;
-  const rec = make(old.type, { ...body, ...patch, replaces: old.id, root: rootOf(old) });
+  const rec = revise(make, old, patch);
   if (isFeed(old)) { const next = ownPrice(state, rec); askClosed(state, old, next, patch.note, acceptClosed); return [next, ...feedAlso(state, old, rec, make)]; }
   if (old.type === 'sale' && !state.idx.covered.has(rootOf(old))) return withCycle(state, rec, ctx, { openCycle });
   // تلج اتأكد، أو مصروف مفتوح اتنقل ليوم أو مزرعة أو سواق تطليعته متصفّية
@@ -333,7 +379,7 @@ export function cancel(state, { id, note }, ctx, { acceptNetDelta, acceptClosed 
   if (isFeed(old)) { askClosed(state, old, null, note, acceptClosed); return cancelFeed(state, old, note, make); }
   const rec = make('void', { voidOf: id, note });
   // فرق المصاريف اتعمل مع التصفية، فبيتلغي معاها
-  const fix = old.type === 'settlement' && old.fix && state.idx.current.get(old.fix);
+  const fix = old.type === 'settlement' && diffOf(state.idx, old.id);
   if (fix) return [rec, make('void', { voidOf: fix.id, note })];
   return [rec, ...settledFix(state, old, null, make, acceptNetDelta, rec.opId)];
 }
