@@ -121,8 +121,8 @@ test('رصيد المورد: بداية وتوريد ودفع، وكشفه بي�
   const p = b.do('payFeedSupplier', { supplierId: 'v3', amount: EGP(1200), date: '2026-12-05' });
   assert.equal(b.owed('v3'), EGP(300));
   const st = feedSupplier(b.s, 'v3', { from: '2026-12-03', to: '2026-12-31' });
-  assert.deepEqual([st.opening, st.supplied, st.paid, st.closing], [EGP(500), 0, EGP(1200), EGP(300)]); // البداية متسجّلة بتاريخ ٢٠
-  assert.deepEqual(st.rows.map(r => [r.type, r.amount, r.after]), [['feed_payment', -EGP(1200), -EGP(700)], ['opening_feed', EGP(1000), EGP(300)]]);
+  assert.deepEqual([st.opening, st.supplied, st.paid, st.closing], [EGP(1500), 0, EGP(1200), EGP(300)]);
+  assert.deepEqual(st.rows.map(r => [r.type, r.amount, r.after]), [['feed_payment', -EGP(1200), EGP(300)]]);
   b.do('edit', { id: p.id, amount: EGP(1500) });
   assert.equal(b.owed('v3'), 0);
   assert.deepEqual([feedNet(b.s, {}).supply, monthSummary(b.s, '2026-12').net], [EGP(500), 0]);
@@ -306,4 +306,24 @@ test('مرتجع بصفر بيبان في حساب العميل بكميته', (
   b.do('feedReturn', { saleId: d.id, kg: 100, price: 0 });
   const c = feedClient(b.s, 'c1');
   assert.deepEqual([c.rows.length, c.totals.returnedKg, c.totals.total], [2, 100, EGP(39250)]);
+});
+
+test('كشف المورد: رصيد البداية قبل كل حاجة، حتى لو اتكتب بعد فواتير أقدم منه', () => {
+  const b = feedBook('2026-12-25'), L = (date, n) => b.do('feedLine', { supplierId: 'v3', name: 'دُرة', amount: EGP(n), date });
+  b.do('setEntity', { entityId: 'v3', kind: 'feed_supplier', name: 'مورد تالت' });
+  L('2026-12-10', 100); L('2026-12-12', 200);
+  b.do('payFeedSupplier', { supplierId: 'v3', amount: EGP(50), date: '2026-12-12' });
+  const o = b.do('openFeed', { supplierId: 'v3', amount: EGP(1000) }), get = p => { const s = feedSupplier(b.s, 'v3', p); return [s.opening, ...s.rows.map(r => r.after), s.closing].map(v => v / 100); };
+  // من غير بداية مدة: سطر رصيد البداية أول الكشف، وبعده الحركات
+  assert.deepEqual(feedSupplier(b.s, 'v3').rows.map(r => r.type), ['opening_feed', 'feed_line', 'feed_line', 'feed_payment']);
+  assert.deepEqual(get(), [0, 1000, 1100, 1300, 1250, 1250]);
+  assert.deepEqual(feedSupplier(b.s, 'v3').rows.map(r => r.date), [null, '2026-12-10', '2026-12-12', '2026-12-12']); // يوم كتابته مش بداية الكشف
+  // أي مدة: جوه أول المدة، حتى لو المدة كلها قبل يوم كتابته أو هو جواها
+  assert.deepEqual(get({ from: '2026-12-12', to: '2026-12-31' }), [1100, 1300, 1250, 1250]);
+  assert.deepEqual(get({ from: '2026-12-01', to: '2026-12-10' }), [1000, 1100, 1100]);
+  assert.deepEqual(get({ from: '2026-12-01', to: '2026-12-05' }), [1000, 1000]);
+  assert.deepEqual(get({ to: '2026-12-10' }), [0, 1000, 1100, 1100]);
+  b.do('edit', { id: o.id, amount: -EGP(300) });
+  assert.deepEqual(get(), [0, -300, -200, 0, -50, -50]);
+  assert.equal(b.owed('v3'), -EGP(50));
 });

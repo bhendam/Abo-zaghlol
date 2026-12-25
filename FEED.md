@@ -41,7 +41,7 @@
 - `feedNet(state, { from, to })` ← `{ sales, returns, distribution, supply, office, net, freight, stock: { feed, materials, making, incomplete } }`. **`stock` يتعرض جنب الصافي في نفس المكان**: من غيره شهر الشراء بيبان خسارة
 - `feedOrderTotals(state)` المطلوب لكل نوع
 - `feedSupplies(state, { supplierId, billId, text, free, from, to })` سجل التوريد، و`free` اللي لسه ينفع يدخل تشغيلة
-- `feedSupplier(state, id, { from, to })` كشف المورد أو `OFFICE`
+- `feedSupplier(state, id, { from, to })` كشف المورد أو `OFFICE`. رصيد البداية أول سطر في الكشف الكامل ومن غير تاريخ، ومع `from` بيبقى جوه `opening` من غير سطر. ماترتّبش السطور بالتاريخ من جديد
 - `feedClient(state, clientId, { from, to })` ← `{ rows, totals, cycles, left }`. `taken` هو «أخد» بعد كل سطر. سطور الخصم والدفع والقفل مبلغها في `info` ومابيتجمعش
 - `feedAtSettlement(state, { farmId, date } أو { settlementId })` ← `{ previous, fresh, total, deducted, left }`. نفسها في `settleSuggestion().feed`
 - `feedAlerts(state)` ← `know` (`feed_over` `feed_line_over` `feed_trip_line`) و`confirm` (`feed_unpriced`)

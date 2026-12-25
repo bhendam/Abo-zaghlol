@@ -134,19 +134,21 @@ export function feedSupplies(state, { supplierId, billId, text, free, ...period 
   return [...state.feed.lines.values()].filter(l => within(period)(l) && (!supplierId || l.supplierId === supplierId) && (!billId || l.billId === billId) && (!text || has(l)) && (!free || (!l.feedTypeId && l.left > 0))).reverse();
 }
 
-// كشف مورد. «المكتب» كل بند متصفّي في ساعته، فالرصيد صفر وsupplied مجموع اللي عليه
+/* كشف مورد. «المكتب» كل بند متصفّي في ساعته، فالرصيد صفر وsupplied مجموع اللي عليه.
+   رصيد البداية قبل أي حركة مهما كان يوم كتابته: أول سطر في الكشف الكامل، وجوه opening لو فيه from */
 export function feedSupplier(state, id, period = {}) {
   const rows = [], office = id === OFFICE;
   let after = 0, opening = 0, supplied = 0, paid = 0;
-  for (const r of state.live) {
+  const first = r => r.type === 'opening_feed';
+  for (const r of [...state.live.filter(first), ...state.live.filter(r => !first(r))]) {
     const l = r.type === 'feed_line' && state.feed.lines.get(rootOf(r));
-    const amount = l ? (l.supplierId === id ? l.amount : null) : r.supplierId !== id ? null : r.type === 'opening_feed' ? r.amount : r.type === 'feed_payment' ? -r.amount : null;
-    if (amount === null || r.date > (period.to || '9999')) continue;
+    const amount = l ? (l.supplierId === id ? l.amount : null) : r.supplierId !== id ? null : first(r) ? r.amount : r.type === 'feed_payment' ? -r.amount : null;
+    if (amount === null || (!first(r) && r.date > (period.to || '9999'))) continue;
     if (!office) after += amount;
-    if (period.from && r.date < period.from) { opening = after; continue; }
+    if (period.from && (first(r) || r.date < period.from)) { opening = after; continue; }
     if (l) supplied += amount;
     if (r.type === 'feed_payment') paid += r.amount;
-    rows.push({ id: r.id, type: r.type, date: r.date, name: l?.name, billId: l?.billId, feedTypeId: l?.feedTypeId, kg: l?.kg, price: l?.price, unpriced: !!l?.unpriced, note: r.note, amount, after });
+    rows.push({ id: r.id, type: r.type, date: first(r) ? null : r.date, name: l?.name, billId: l?.billId, feedTypeId: l?.feedTypeId, kg: l?.kg, price: l?.price, unpriced: !!l?.unpriced, note: r.note, amount, after });
   }
   return { opening, rows, supplied, paid, closing: after };
 }
