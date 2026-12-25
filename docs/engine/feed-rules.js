@@ -5,15 +5,20 @@ import { rootOf } from './ref.js';
 
 export const OFFICE = 'OFFICE'; // «المكتب»: مورد ثابت في العلف بس، دايماً متصفّي
 
+/* وحدات غير الطن: qty بالجرام للكيلو، وبالعدد للوحدة، والسعر للكيلو أو للوحدة. الرقم = كام من qty في السعر الواحد */
+const PER = { kilo: 1000, piece: 1 };
+export const isUnits = v => (Array.isArray(v) && v.length <= 100 && new Set(v.map(u => u?.name)).size === v.length && v.every(u => u && typeof u.name === 'string' && u.name.trim() && Object.hasOwn(PER, u.unit)
+  && Object.keys(u).every(k => ['name', 'unit', 'grams'].includes(k)) && (u.grams === undefined || (u.unit === 'piece' && Number.isSafeInteger(u.grams) && u.grams > 0)))) || 'قايمة وحدات غلط';
+
 /* الكمية بالكيلو، والسعر للطن بالقروش. line و source و saleId و billId أرقام أصل الحركة (root)، فالتعديل مابيقطعش الربط.
-   parts: بنود التشغيلة. kg من بند بالوزن، أو amount من خدمة، أو من غيرهم = الباقي كله */
+   parts: بنود التشغيلة. kg من بند بالطن، أو qty من بند بالكيلو أو الوحدة، أو amount من خدمة، أو من غيرهم = الباقي كله */
 export const FEED_SHAPES = {
   opening_feed: { supplierId: 'feed_supplier', amount: 'int' },
   feed_bill: { supplierId: 'supplier', closed: 'bool?' },
-  feed_line: { billId: 'text?', supplierId: 'supplier?', name: 'text?', kg: 'pos?', price: 'pos?', amount: 'pos?', feedTypeId: 'feed_type?', salePrice: 'pos?' },
+  feed_line: { billId: 'text?', supplierId: 'supplier?', name: 'text?', kg: 'pos?', unit: 'text?', qty: 'pos?', price: 'pos?', amount: 'pos?', feedTypeId: 'feed_type?', salePrice: 'pos?' },
   feed_payment: { supplierId: 'feed_supplier', amount: 'pos' },
-  feed_batch: { makerId: 'feed_supplier?', feedTypeId: 'feed_type', kg: 'pos?', salePrice: 'pos?', parts: 'parts' },
-  feed_sale: { clientId: 'client', source: 'text', kg: 'pos', price: 'pos', driverId: 'driver?', routeId: 'route?', freight: 'pos?' },
+  feed_batch: { makerId: 'feed_supplier?', feedTypeId: 'feed_type', kg: 'pos?', salePrice: 'pos?', parts: 'parts', extras: 'extras?' }, // extras بنود حرة: تكلفة التشغيلة بس، بره التوريد والصافي وأرصدة الموردين
+  feed_sale: { clientId: 'client', source: 'text', kg: 'pos', price: 'pos', driverId: 'driver?', routeId: 'route?', freight: 'pos?', trips: 'trips?' }, // سواق واحد، أو trips لكذا سواق. الاتنين مابيتجمعوش
   feed_return: { saleId: 'text', kg: 'pos', price: 'zero?' }, // من غير سعر = سعر توزيعته
   feed_clear: { source: 'text', kg: 'pos' },
   feed_order: { clientId: 'client', feedTypeId: 'feed_type', kg: 'pos' },
@@ -22,19 +27,34 @@ export const FEED_SHAPES = {
   feed_close: { clientId: 'client', amount: 'int' }, // اتحاسبنا بره البرنامج. amount الباقي وقتها
   feed_deduct: { settlementId: 'text', farmId: 'farm', amount: 'pos' }, // خصم من تصفية سمك
 };
+const DIMS = ['kg', 'qty', 'amount'];
 export const isParts = v => (Array.isArray(v) && new Set(v.map(p => p?.line)).size === v.length && v.every(p => p && typeof p.line === 'string'
-  && Object.keys(p).every(k => ['line', 'kg', 'amount'].includes(k)) && [p.kg, p.amount].every(n => n === undefined || (Number.isSafeInteger(n) && n > 0)) && !(p.kg && p.amount))) || 'بنود التشغيلة غلط أو متكررة';
+  && Object.keys(p).every(k => ['line', ...DIMS].includes(k)) && DIMS.every(k => p[k] === undefined || (Number.isSafeInteger(p[k]) && p[k] > 0)) && DIMS.filter(k => p[k]).length <= 1)) || 'بنود التشغيلة غلط أو متكررة';
 
-export const isRest = p => !p.kg && !p.amount;
+// بند حر: مبلغ، أو سعر للطن × كمية بالكيلو
+export const isExtras = v => (Array.isArray(v) && v.length <= 100 && v.every(e => e && typeof e.name === 'string' && e.name.trim() && Object.keys(e).every(k => ['name', 'amount', 'kg', 'price'].includes(k))
+  && ['amount', 'kg', 'price'].every(k => e[k] === undefined || (Number.isSafeInteger(e[k]) && e[k] > 0)) && (e.amount ? !e.kg && !e.price : e.kg && e.price))) || 'بنود التكلفة الحرة غلط';
+
+/* رحلات التوزيعة: كل سواق بأجرته، ونقل العميل مجموعهم. kg معلومة بس. نفس السواق ممكن يتكرر.
+   الحركة بسواق واحد من غير trips بتتقرا بنفس الشكل */
+export const isTrips = v => (Array.isArray(v) && v.length > 0 && v.length <= 20 && v.every(t => t && typeof t.driverId === 'string' && Object.keys(t).every(k => ['driverId', 'routeId', 'freight', 'kg'].includes(k))
+  && Number.isSafeInteger(t.freight) && t.freight > 0 && (t.kg === undefined || (Number.isSafeInteger(t.kg) && t.kg > 0)))) || 'كل رحلة محتاجة سواق وسعر نقل';
+export const tripsOf = r => r.trips || (r.driverId ? [{ driverId: r.driverId, ...(r.routeId && { routeId: r.routeId }), freight: r.freight }] : []);
+export const freightOf = r => tripsOf(r).reduce((t, x) => t + x.freight, 0);
+
+// بند أو جزء منه بيتقاس بإيه، وقد إيه. جزء من غير مقاس = الباقي كله
+const dimOf = r => DIMS.find(k => r[k]);
+export const sizeOf = r => r[dimOf(r)] || 0;
+export const isRest = p => !dimOf(p);
 
 /* ---- حساب مشترك بين القواعد والأرصدة ---- */
-export const amountOf = r => r.price === undefined ? r.amount || 0 : shareOf(r.price, r.kg, 1000);
+export const amountOf = r => r.price === undefined ? r.amount || 0 : shareOf(r.price, r.qty || r.kg, PER[r.unit] || 1000);
 // المرتجع ماشي مع سعر توزيعته، فتصحيحها بيصحّحه، إلا لو سعره اتكتب باليد
 export const returnPrice = (x, r) => r.price ?? x.current.get(r.saleId).price;
 export const returnAmount = (x, r) => shareOf(returnPrice(x, r), r.kg, 1000);
 
 /* أثر الحركة على الباقي على العميل. التوزيع بالنقل، والمرتجع من غيره */
-const DELTA = { feed_sale: r => amountOf(r) + (r.freight || 0), feed_return: (r, x) => -returnAmount(x, r), feed_collection: r => -r.amount, feed_deduct: r => -r.amount };
+const DELTA = { feed_sale: r => amountOf(r) + freightOf(r), feed_return: (r, x) => -returnAmount(x, r), feed_collection: r => -r.amount, feed_deduct: r => -r.amount };
 export const clientDelta = (x, r) => DELTA[r.type]?.(r, x) ?? 0;
 export const inAccount = r => r.type in DELTA || r.type === 'feed_close';
 export function clientOf(x, r) {
@@ -92,36 +112,41 @@ function sameCycle(x, r) {
   if (was !== at) locked(closes[Math.min(was, at)].r);
 }
 
+const SPLIT = { kg: 'البند ده بيتقسم بالوزن', qty: 'البند ده بيتقسم بوحدته', amount: 'الخدمة بتتقسم بالمبلغ' };
 export const FEED_EXTRA = {
   feed_line(x, r) {
     if (!r.billId === !r.supplierId) fail('FIELD', 'البند محتاج مورد أو فاتورة، مش الاتنين');
     if (r.billId) find(x, r.billId, 'feed_bill', 'الفاتورة');
     if (!r.name && !r.feedTypeId) fail('FIELD', 'اكتب اسم البند');
-    if (r.price && r.amount) fail('FIELD', 'اكتب سعر الطن أو الإجمالي، مش الاتنين');
-    if (!r.kg && !r.amount) fail('FIELD', 'اكتب الوزن، أو مبلغ الخدمة');
-    if (!r.kg && (r.price || r.feedTypeId)) fail('FIELD', 'اكتب الوزن');
+    if (r.price && r.amount) fail('FIELD', 'اكتب السعر أو الإجمالي، مش الاتنين');
+    if (r.unit && !Object.hasOwn(PER, r.unit)) fail('FIELD', 'الوحدة كيلو أو بالعدد، ومن غيرها طن');
+    if (!r.unit !== !r.qty || (r.unit && r.kg)) fail('FIELD', 'اكتب الكمية بوحدة البند');
+    if (r.unit && r.feedTypeId) fail('FIELD', 'العلف الجاهز بالطن');
+    if (!r.kg && !r.qty && !r.amount) fail('FIELD', 'اكتب الوزن، أو مبلغ الخدمة');
+    if (!r.kg && !r.qty && (r.price || r.feedTypeId)) fail('FIELD', 'اكتب الوزن');
     if (r.salePrice && !r.feedTypeId) fail('FIELD', 'سعر البيع للعلف الجاهز بس');
     if (!r.replaces) return;
     const inside = batchesOf(x, r.root), parts = inside.map(b => b.parts.find(p => p.line === r.root));
     if (!r.feedTypeId) used('العلف ده اتوزّع منه، فلازم يفضل علف جاهز', movesOf(x, r.root));
-    if (r.feedTypeId || (parts.some(p => p.kg) && !r.kg) || (parts.some(p => p.amount) && r.kg)) used('البند داخل تشغيلة، فشكله مايتغيّرش', inside);
+    if (r.feedTypeId || parts.some(p => !isRest(p) && (dimOf(p) !== dimOf(r) || (p.qty && r.unit !== x.recs.get(r.replaces).unit)))) used('البند داخل تشغيلة، فشكله مايتغيّرش', inside);
   },
   feed_batch(x, r) {
     const had = new Set(r.replaces ? x.recs.get(r.replaces).parts.map(p => p.line) : []);
     for (const p of r.parts) {
       const l = find(x, p.line, 'feed_line', 'البند');
       const others = batchesOf(x, p.line).filter(b => rootOf(b) !== rootOf(r)).map(b => b.parts.find(q => q.line === p.line));
-      const gone = others.some(isRest) ? isRest(p) || !had.has(p.line) : isRest(p) && !had.has(p.line) && others.reduce((t, q) => t + (q.kg || q.amount), 0) >= (l.kg || l.amount);
-      const bad = l.feedTypeId ? 'ده علف جاهز، في المخزن على طول' : p.kg && !l.kg ? 'الخدمة بتتقسم بالمبلغ' : p.amount && l.kg ? 'البند ده بيتقسم بالوزن' : gone && 'البند ده متاخد كله';
+      const gone = others.some(isRest) ? isRest(p) || !had.has(p.line) : isRest(p) && !had.has(p.line) && others.reduce((t, q) => t + sizeOf(q), 0) >= sizeOf(l);
+      const bad = l.feedTypeId ? 'ده علف جاهز، في المخزن على طول' : !isRest(p) && dimOf(p) !== dimOf(l) ? SPLIT[dimOf(l)] : gone && 'البند ده متاخد كله';
       if (bad) fail('PARTS', `${l.name || 'علف'}: ${bad}`, { line: p.line });
     }
     if (!r.kg && r.replaces) used('اتوزّع من التشغيلة دي، فلازم الكمية اللي طلعت', movesOf(x, r.root));
   },
   feed_sale(x, r) {
     needSource(x, r);
+    if (r.trips && (r.driverId || r.freight || r.routeId)) fail('FIELD', 'اكتب السواقين في الرحلات بس');
     if (!r.driverId !== !r.freight) fail('FIELD', 'السواق وسعر النقل مع بعض');
     if (r.routeId && !r.driverId) fail('FIELD', 'المشوار محتاج سواق');
-    feedRoute(x, r);
+    for (const t of tripsOf(r)) feedRoute(x, t);
     if (r.replaces) {
       const back = returnsOf(x, r.root), ids = back.map(b => b.id), no = why => fail('RETURN', `التوزيعة عليها مرتجع: ${why}`, { ids });
       if (back.length && r.clientId !== x.recs.get(r.replaces).clientId) no('العميل مايتغيّرش');

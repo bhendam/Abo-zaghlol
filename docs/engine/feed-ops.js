@@ -15,12 +15,24 @@ export const feedLine = (state, input, ctx) => [maker(ctx)('feed_line', { date: 
 
 const usable = e => e && !e.deleted && !e.archived;
 const defaultRoute = state => [...state.idx.entities.values()].find(e => e.kind === 'route' && e.business === 'feed' && e.isDefault && usable(e))?.entityId;
+// رحلة: النوع الافتراضي وسعره، لو ماتكتبوش
+function fare(state, t) {
+  const routeId = t.routeId ?? defaultRoute(state);
+  return filled({ routeId, freight: t.freight ?? state.idx.entities.get(routeId)?.fare });
+}
+// trips من الشاشة: القايمة الفاضية بتمسحهم، والناقص من كل رحلة بيتكمّل
+export function saleTrips(state, input) {
+  if (!Array.isArray(input.trips)) return input;
+  return { ...input, trips: input.trips.length ? input.trips.map(t => t?.driverId ? { ...filled(t), ...fare(state, filled(t)) } : t) : null };
+}
+// في التعديل: trips مكان السواق الواحد، والعكس لازم يمسح trips الأول
+export const withTrips = (state, patch) => 'trips' in patch ? { driverId: null, routeId: null, freight: null, ...saleTrips(state, patch) } : patch;
 // سعر الطن من التشغيلة أو البند، وسعر النقل من نوع الرحلة. الاتنين بيتنسخوا هنا، فتغييرهم بعدين مابيلمسش القديم
 export function feedSale(state, raw, ctx) {
-  const input = filled(raw), routeId = input.routeId ?? (input.driverId ? defaultRoute(state) : undefined);
+  const input = saleTrips(state, filled(raw));
   const price = input.price ?? state.feed.sources.get(input.source)?.salePrice;
   if (!price) { needSource(state.idx, input); fail('FIELD', 'اكتب سعر الطن'); }
-  return [maker(ctx)('feed_sale', { ...input, price, routeId, freight: input.freight ?? (input.driverId ? state.idx.entities.get(routeId)?.fare : undefined) })];
+  return [maker(ctx)('feed_sale', { ...input, price, ...(input.driverId && fare(state, input)) })];
 }
 // سعر المرتجع لو هو سعر توزيعته مابيتكتبش، فبيفضل ماشي معاها
 export function ownPrice(state, r) {
