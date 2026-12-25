@@ -14,7 +14,10 @@ import * as ops from './ops.js';
 import { plan } from './run.js';
 
 const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
-const finished = tx => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.onabort = () => no(tx.error?.name === 'QuotaExceededError' ? new BookError('SPACE', 'مساحة الموبايل خلصت، ومافيش حاجة اتحفظت. فضّي مساحة وجرّب تاني') : tx.error || new Error('الحفظ اتلغى')); });
+// خطأ المتصفح بالإنجليزي ومابيتغيّرش نصه، فبيتبدّل برسالة بتاعتنا. الموبايل المليان ممكن يقفل الاتصال من غير ما يقول «المساحة»
+const known = e => typeof e?.code === 'string' ? e : e?.name === 'QuotaExceededError' ? new BookError('SPACE', 'مساحة الموبايل خلصت، ومافيش حاجة اتحفظت. فضّي مساحة وجرّب تاني')
+  : new BookError('WRITE', 'ماتحفظش: مساحة الموبايل خلصت أو التخزين واقف. فضّي مساحة وجرّب تاني', { cause: e });
+const finished = tx => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.onabort = () => no(known(tx.error)); });
 
 // خطوة لكل إصدار من القاعدة، بالترتيب. خطوة نزلت مابتتغيّرش، والجديد يتزاد في الآخر
 const UPGRADES = [
@@ -25,7 +28,7 @@ async function openDB(name) {
   r.onupgradeneeded = e => UPGRADES.slice(e.oldVersion).forEach(step => step(r.result, r.transaction));
   try { return await req(r); } catch (e) {
     if (e.name === 'VersionError') fail('UPDATE', 'البيانات على إصدار أحدث من البرنامج ده. اقفله وافتحه تاني عشان يتحدّث');
-    throw e;
+    throw new BookError('OPEN', 'الدفتر مافتحش. فضّي مساحة على الموبايل وافتح البرنامج تاني', { cause: e });
   }
 }
 const today = () => localDay(Date.now());
@@ -39,7 +42,16 @@ const newCtx = () => ({ today: today(), now: new Date().toISOString(), newId: ()
 
 // name: القاعدة والقفل والقناة بنفس الاسم، فدفتر التجربة منفصل خالص عن الأصلي
 export async function openStore({ name: DB = 'daftar2' } = {}) {
-  const db = await openDB(DB);
+  let db = await openDB(DB);
+  // المتصفح بيقفل الاتصال لوحده لما المساحة تخلص. أول حفظة بعدها بتفتحه من جديد
+  async function begin(stores, mode, opts) {
+    try { return db.transaction(stores, mode, opts); } catch (e) {
+      if (e.name !== 'InvalidStateError' || st.closed) throw known(e);
+      try { db = await openDB(DB); } catch (x) { throw x.code === 'OPEN' ? known(x.cause) : x; }
+      watch();
+      return db.transaction(stores, mode, opts);
+    }
+  }
   const bus = new BroadcastChannel(DB);
   const listeners = new Set();
   let marks = {}, forms = [], queue = Promise.resolve(), release, epoch = 0; // epoch: السجل اتبدّل كله، فأي فحص بدأ قبلها ملوش لازمة
@@ -69,7 +81,7 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
     verify: () => verifyChain(st.ledger),
 
     async reload() {
-      const tx = db.transaction(['ledger', 'meta']);
+      const tx = await begin(['ledger', 'meta']);
       const [ledger, mark, saved] = await Promise.all([req(tx.objectStore('ledger').getAll()), req(tx.objectStore('meta').get('backups')), req(tx.objectStore('meta').get('forms'))]);
       st.ledger = ledger; marks = mark || {}; forms = saved || [];
       try { st.state = derive(ledger); st.broken = false; } catch { st.state = derive([]); st.broken = true; }
@@ -116,7 +128,7 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
       });
     },
     // السجلات اللي اتشالت باستبدال، وكل واحد بنص نسخته عشان يتشارك أو يرجع
-    async asides() { return (await req(db.transaction('meta').objectStore('meta').get('asides')) || []).map(({ at, ledger, lost = [], missing = 0 }) => ({ at, count: ledger.length, lost, missing, text: exportBook(ledger) })); },
+    async asides() { return (await req((await begin('meta')).objectStore('meta').get('asides')) || []).map(({ at, ledger, lost = [], missing = 0 }) => ({ at, count: ledger.length, lost, missing, text: exportBook(ledger) })); },
     // file مضغوط، وبيتفحص قبل ما يخرج. التالف باسم متعلّم وملف لوحده، ومابيشيلش نسخة سليمة
     async prepareBackup() {
       const ledger = st.ledger, damaged = !(await check()).ok, at = new Date().toISOString();
@@ -141,13 +153,13 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
   // العمليات واحدة ورا التانية، عشان ضغطتين سريعتين مايتداخلوش
   const putForms = change => putMeta('forms', () => change(forms), next => { forms = next; });
   function inLine(f) {
-    const job = queue.then(() => { mustWrite(); return f(); });
+    const job = queue.then(() => { mustWrite(); return f(); }).catch(e => { throw e instanceof DOMException ? known(e) : e; });
     queue = job.catch(() => {});
     return job;
   }
   function putMeta(key, change, keep) {
     return inLine(async () => {
-      const next = change(), tx = db.transaction('meta', 'readwrite'), done = finished(tx);
+      const next = change(), tx = await begin('meta', 'readwrite'), done = finished(tx);
       tx.objectStore('meta').put(next, key);
       await done;
       keep(next);
@@ -166,7 +178,7 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
   // السجل كله يتبدّل، والقديم على جنب، في transaction واحدة
   async function swap(list, extra) {
     const rows = await chain('', list);
-    const tx = db.transaction(['ledger', 'meta'], 'readwrite', { durability: 'strict' }), done = finished(tx);
+    const tx = await begin(['ledger', 'meta'], 'readwrite', { durability: 'strict' }), done = finished(tx);
     try {
       const store = tx.objectStore('ledger'), meta = tx.objectStore('meta');
       await checkTip(store);
@@ -190,7 +202,7 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
     const last = st.ledger.at(-1), tip = last?.hash || '';
     let seq = last?.seq || 0;
     const rows = (await chain(tip, recs)).map(r => ({ ...r, seq: ++seq }));
-    const tx = db.transaction(['ledger', 'meta'], 'readwrite', { durability: 'strict' }), done = finished(tx);
+    const tx = await begin(['ledger', 'meta'], 'readwrite', { durability: 'strict' }), done = finished(tx);
     try {
       const store = tx.objectStore('ledger');
       await checkTip(store);
@@ -216,7 +228,8 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
     if (data === 'swapped') { await check(); listeners.forEach(f => f()); }
   };
   const never = new Promise(ok => { release = ok; }); // القفل يفضل معانا لحد ما التبويب يتقفل، أو إصدار أحدث يفتح
-  db.onversionchange = () => { db.close(); release(); st.closed = true; st.canWrite = false; listeners.forEach(f => f()); };
+  function watch() { db.onversionchange = () => { db.close(); release(); st.closed = true; st.canWrite = false; listeners.forEach(f => f()); }; }
+  watch();
   st.canWrite = await new Promise(ok => navigator.locks.request(DB, { ifAvailable: true }, lock => { ok(!!lock); return lock ? never : undefined; }));
   if (!st.canWrite) navigator.locks.request(DB, async () => { if (st.closed) return; await st.reload(); st.canWrite = true; listeners.forEach(f => f()); return never; });
   await st.reload();

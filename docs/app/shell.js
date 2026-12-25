@@ -20,6 +20,30 @@ const ops = n => n === 1 ? 'حركة واحدة' : n === 2 ? 'حركتين' : `$
 const day = at => { const d = new Date(at); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
 const box = { get: k => localStorage.getItem(k === 'wal' ? KEY + 'wal' : k), set: (k, v) => { k = k === 'wal' ? KEY + 'wal' : k; v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } };
 
+// آخر حفظة وصلت الدفتر، بره قاعدة البيانات: من غيرها القص من الآخر أو قاعدة فاضية مايبانوش عند الفتح
+const TIP = KEY + 'tip', LOST = KEY + 'lost';
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const write = (k, v) => { try { box.set(k, v && JSON.stringify(v)); } catch { /* علامة بس، والدفتر نفسه محفوظ */ } };
+let checked = false;
+const holds = m => st.ledger.some(r => r.hash === m.hash);
+function mark() {
+  if (!checked || !st.canWrite || st.broken) return;
+  const l = st.ledger.at(-1), lost = read(LOST);
+  if (lost && holds(lost)) write(LOST, null);
+  if (read(TIP)?.hash !== l?.hash) write(TIP, l ? { n: st.ledger.length, hash: l.hash, at: Date.now() } : null);
+}
+// عند الفتح: اللي كان محفوظ آخر مرة لسه موجود؟ لو لأ، يتقال قبل أي تسجيل فوقه
+async function missing() {
+  const m = read(TIP);
+  while (m && !st.broken && !holds(m)) {
+    const empty = !st.ledger.length;
+    const v = await ask({ t: empty ? 'الدفتر غير موجود على الهاتف' : 'حركات ناقصة من الدفتر', x: `آخر حفظ ${day(m.at)} كان فيه ${ops(m.n)}، و${empty ? 'الدفتر الآن فارغ' : `الموجود الآن ${ops(st.ledger.length)}`}.\nاسترجع آخر نسخة محفوظة قبل أي تسجيل جديد.`, b: [['file', 'استرجاع نسخة'], ['go', empty ? 'البدء بدفتر فارغ' : 'المتابعة بدونها', 'no']], no: '' });
+    if (v === 'go') { write(LOST, m); break; }
+    if (v === 'file') try { const f = await pickFile($('#file')), was = st.ledger.at(-1)?.hash; if (f) { await restoreText(/\.gz$/i.test(f.name) ? f : await f.text()); if (st.ledger.at(-1)?.hash !== was) { if (!holds(m)) write(LOST, m); break; } } } catch (e) { console.error(e); await tellUser('لم تتم العملية', formal(e.message)); }
+  }
+  checked = true; mark();
+}
+
 let st, book, update = null, offline = null, persisted = false, asideN = 0;
 
 /* ---- الأسئلة: حاجة واحدة قدام المستخدم. b: [قيمة، كلام، شكل]. الإلغاء بيرجّع null ---- */
@@ -90,6 +114,7 @@ const backupNow = once(async () => {
   if (!how) return;
   let sent = how === 'share' ? await shareFile(file) : 'no';
   if (sent === 'off') return;
+  if (sent === 'ok' && !await ask({ t: 'هل وصل الملف؟', x: `تأكد من وجود «${file.name}» في Drive أو في محادثة واتساب.`, b: [['y', 'نعم، وصل']], no: 'لا' })) return;
   if (sent === 'no') {
     download(file);
     if (!await ask({ t: 'هل نزل الملف؟', x: `${how === 'share' ? 'المشاركة غير متاحة هنا، فنزل الملف على الهاتف.\n' : ''}تأكد من وجود «${file.name}» في التنزيلات.`, b: [['y', 'نعم، الملف موجود']], no: 'لا' })) return;
@@ -139,10 +164,15 @@ function strip() {
   if (st.closed) R.push(['bad', 'فُتحت نسخة أحدث من البرنامج. أغلق هذه وافتحه من جديد.', 'reload', 'فتح']);
   else if (!st.canWrite) R.push(['', 'البرنامج مفتوح في مكان آخر. هذه للقراءة فقط.']);
   if (broken()) R.push(['bad', st.broken ? 'الدفتر تالف ولا يُقرأ. استرجع آخر نسخة.' : 'جزء من الدفتر تالف. التسجيل مستمر.', 'fix', 'إصلاح']);
+  if (checked && read(LOST)) R.push(['bad', 'توجد حركات مفقودة من الدفتر.', 'lost', 'استرجاع']);
   if (sample) R.push(['', 'دفتر تجربة، بيانات متخيّلة', 'real', 'خروج']);
   $('#strip').innerHTML = R.map(([c, t, a, l]) => `<div class="${c}" role="status"><span>${t}</span>${a ? `<button data-a="${a}">${l}</button>` : ''}</div>`).join('');
 }
-$('#strip').onclick = e => ({ reload: () => location.reload(), real: () => openSample(false), fix: once(async () => {
+$('#strip').onclick = e => ({ reload: () => location.reload(), real: () => openSample(false), lost: once(async () => {
+  const m = read(LOST), v = await ask({ t: 'حركات مفقودة من الدفتر', x: `حفظ ${day(m.at)} كان فيه ${ops(m.n)}.`, b: [['file', 'استرجاع نسخة'], ['hide', 'لا توجد نسخة، إخفاء التنبيه', 'no']] });
+  if (v === 'hide') { write(LOST, null); strip(); }
+  if (v === 'file') { const f = await pickFile($('#file')); if (f) { await restoreText(/\.gz$/i.test(f.name) ? f : await f.text()); strip(); } }
+}), fix: once(async () => {
   const how = await ask({ t: 'إصلاح الدفتر', x: 'الأفضل إصلاحه بآخر نسخة محفوظة.', b: [['file', 'اختيار نسخة محفوظة'], ...(st.broken ? [] : [['self', 'إصلاح بدون نسخة']])] });
   if (how === 'self') return recoverWith();
   if (how === 'file') { const f = await pickFile($('#file')); if (f) return recoverWith(/\.gz$/i.test(f.name) ? f : await f.text()); }
@@ -154,7 +184,7 @@ const HOST = window.HOST = {
   engine: { ...derive, ...feed, ...money }, figures, ask, show, backup, backupNow, restore, asides, openSample, api: n => views[n]?.api, guard: arm, shareFile, download, theme,
   loaded: load, // شاشة تجهز من غير ما تظهر
   words: e => formal(e.message),
-  run: async (steps, from) => { try { return await book.run(steps, { from }); } catch (e) { e.message = formal(e.message || ''); throw e; } },
+  run: async (steps, from) => { try { return await book.run(steps, { from }); } catch (e) { if (typeof e.code !== 'string') { console.error(e); throw Object.assign(new Error('لم تُحفظ العملية. حاول مرة أخرى.'), { code: 'WRITE' }); } e.message = formal(e.message || ''); throw e; } },
   get book() { return book; }, get store() { return st; },
   info: () => ({ persisted, update: !!update, offline, asides: asideN }),
   update: () => { if (book.busy) return; update?.postMessage('update'); },
@@ -174,10 +204,11 @@ async function boot() {
   st = await openStore({ name: DB });
   book = makeBook(st, box);
   if (sample && !st.ledger.length && st.canWrite) { $('#sp').textContent = 'تجهيز دفتر التجربة'; const { fillSample } = await import('./sample.js'); await fillSample(st, stepsOf); }
+  if (st.canWrite) await missing();
   const r = await book.recover();
   book.onChange(({ from }) => { strip(); refreshAll(from); });
   let was = ''; // أي تغيير في حالة الدفتر نفسها، مش حركة
-  st.onChange(() => { const s = [st.canWrite, st.closed, st.broken, st.health?.ok, st.backup.at, st.shared.at].join(); if (s !== was) { was = s; strip(); if (!book.busy) refreshAll(); } });
+  st.onChange(() => { if (st.canWrite && !checked && !closeDlg) missing().then(strip); mark(); const s = [st.canWrite, st.closed, st.broken, st.health?.ok, st.backup.at, st.shared.at].join(); if (s !== was) { was = s; strip(); if (!book.busy) refreshAll(); } });
   strip();
   st.persisting.then(v => { persisted = v; });
   st.asides().then(L => { asideN = L.length; });

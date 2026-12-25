@@ -53,6 +53,9 @@ export function sinceAgreement(ledger, agreement, { to } = {}) {
   const state = derive(ledger), old = stateAt(ledger, agreement.lastId);
   const keyed = (s, until) => new Map(accountStatement(s, id, { to: until }).rows.map(r => [rootOf(s.idx.recs.get(r.id)), r]));
   const was = keyed(old, date), now = keyed(state, to), rows = [], changes = [];
+  // اتفاق على مدة قبل يوم كتابة رصيد البداية، من إصدار ماكانش بيحسبه فيها: يفضل سطر جديد بعد الاتفاق
+  const start = [...was].find(([, r]) => r.type === 'opening_cash' && r.date > date);
+  if (start && [...was.values()].reduce((t, r) => t + r.amount, 0) !== amount) was.delete(start[0]);
   const base = r => ({ id: r.id, type: r.type, date: r.date, note: r.note, draft: r.draft });
   const day = root => { // يوم التصحيح: آخر حاجة اتعملت في الحركة
     let at = agreement.createdAt;

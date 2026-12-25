@@ -3,7 +3,7 @@ import { fail } from './errors.js';
 import { farmCharge } from './money.js';
 import { settlePeriod } from './dates.js';
 import { accountStatement } from './derive.js';
-import { isFeed } from './ref.js';
+import { isFeed, isStart } from './ref.js';
 
 const monthOf = r => r.date.slice(0, 7);
 
@@ -62,7 +62,7 @@ export function weekStatement(state, id, today) {
   const w = WEEK[state.idx.entities.get(id)?.kind] || fail('PARTY', 'حساب الأسبوع للسواق أو مصنع التلج بس');
   const { from, to } = settlePeriod(today, state.settings[w.day]);
   const { rows: all, closing } = accountStatement(state, id, { to });
-  const paidOn = all.findLastIndex(r => r.date === from && r.type === w.pay), first = all.findIndex(r => r.date >= from);
+  const paidOn = all.findLastIndex(r => r.date === from && r.type === w.pay), first = all.findIndex(r => r.date >= from && !isStart(r));
   const start = paidOn >= 0 ? paidOn + 1 : first < 0 ? all.length : first;
   return { from, to, ...summed(state, w, all.slice(start), start ? all[start - 1].after : 0, closing) };
 }

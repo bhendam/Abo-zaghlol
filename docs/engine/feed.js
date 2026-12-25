@@ -1,5 +1,5 @@
 // أرصدة العلف كلها: موردين وعملاء وبنود وتشغيلات ومخزن وطلبات وصافي. دوال نقية زي derive.js.
-import { rootOf, isFeed } from './ref.js';
+import { rootOf, isFeed, isStart, startFirst } from './ref.js';
 import { shareOf } from './money.js';
 import { OFFICE, amountOf, clientDelta, clientOf, inAccount, isRest, returnAmount, returnPrice } from './feed-rules.js';
 
@@ -139,16 +139,15 @@ export function feedSupplies(state, { supplierId, billId, text, free, ...period 
 export function feedSupplier(state, id, period = {}) {
   const rows = [], office = id === OFFICE;
   let after = 0, opening = 0, supplied = 0, paid = 0;
-  const first = r => r.type === 'opening_feed';
-  for (const r of [...state.live.filter(first), ...state.live.filter(r => !first(r))]) {
+  for (const r of startFirst(state.live)) {
     const l = r.type === 'feed_line' && state.feed.lines.get(rootOf(r));
-    const amount = l ? (l.supplierId === id ? l.amount : null) : r.supplierId !== id ? null : first(r) ? r.amount : r.type === 'feed_payment' ? -r.amount : null;
-    if (amount === null || (!first(r) && r.date > (period.to || '9999'))) continue;
+    const amount = l ? (l.supplierId === id ? l.amount : null) : r.supplierId !== id ? null : isStart(r) ? r.amount : r.type === 'feed_payment' ? -r.amount : null;
+    if (amount === null || (!isStart(r) && r.date > (period.to || '9999'))) continue;
     if (!office) after += amount;
-    if (period.from && (first(r) || r.date < period.from)) { opening = after; continue; }
+    if (period.from && (isStart(r) || r.date < period.from)) { opening = after; continue; }
     if (l) supplied += amount;
     if (r.type === 'feed_payment') paid += r.amount;
-    rows.push({ id: r.id, type: r.type, date: first(r) ? null : r.date, name: l?.name, billId: l?.billId, feedTypeId: l?.feedTypeId, kg: l?.kg, price: l?.price, unpriced: !!l?.unpriced, note: r.note, amount, after });
+    rows.push({ id: r.id, type: r.type, date: isStart(r) ? null : r.date, name: l?.name, billId: l?.billId, feedTypeId: l?.feedTypeId, kg: l?.kg, price: l?.price, unpriced: !!l?.unpriced, note: r.note, amount, after });
   }
   return { opening, rows, supplied, paid, closing: after };
 }
