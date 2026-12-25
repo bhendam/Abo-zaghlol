@@ -1,7 +1,7 @@
 // ---- أول يوم: الدفتر فاضي. كارت بخطوات تقدر تسيبها، وصفحة سطور لكل نوع ----
 const BLK={merch:['المبايع','مبيع'],client:['العملاء ومزارعهم','عميل'],driver:['السائقين','سائق'],ice:['مصانع الثلج','مصنع']};
 const nOf=k=>k=='client'?of('client').length:of(k).length;
-const startC=()=>{if(!db.nw)return'';const R=[['ed','co|','اسم الشركة ورقمها',db.co.name?esc(db.co.name):''],['ed','wh|','بكش المخزن',opV('WH')?`${m$(opV('WH').boxes)} سليم`:''],...Object.entries(BLK).map(([k,[t]])=>['blk',k,k=='merch'?'المبايع وأرصدتهم':k=='client'?'العملاء وبكشهم':t,nOf(k)?`تم تسجيل ${m$(nOf(k))}`:''])];return`<section class="cd stc">${B('bkrs','',`<span class="tx">لديك نسخة محفوظة؟</span><b>استرجاع</b>`,'stv')}<h2>بدء الدفتر</h2><p>يمكن إضافة الأسماء أثناء التسجيل.</p>${R.map(([a,v,t,x])=>B(a,v,`<i class="${x?'dn1':''}">${x?I('ok'):''}</i><span class="tx"><b>${t}</b>${x?`<small>${x}</small>`:''}</span>${I('fw')}`,'str')).join('')}${B('nwx','','تم، إخفاء البطاقة','itb')}</section>`};
+const startC=()=>{if(!db.nw)return'';const R=[['ed','co|','اسم الشركة ورقمها',db.co.name?esc(db.co.name):''],['ed','wh|','بكش المخزن',opV('WH')?`${m$(opV('WH').boxes)} سليم${opV('WH').bad?`، ${m$(opV('WH').bad)} تالف`:''}`:''],...Object.entries(BLK).map(([k,[t]])=>['blk',k,k=='merch'?'المبايع وأرصدتهم':k=='client'?'العملاء وبكشهم':t,nOf(k)?`تم تسجيل ${m$(nOf(k))}`:''])];return`<section class="cd stc">${B('bkrs','',`<span class="tx">لديك نسخة محفوظة؟</span><b>استرجاع</b>`,'stv')}<h2>بدء الدفتر</h2><p>يمكن إضافة الأسماء أثناء التسجيل.</p>${R.map(([a,v,t,x])=>B(a,v,`<i class="${x?'dn1':''}">${x?I('ok'):''}</i><span class="tx"><b>${t}</b>${x?`<small>${x}</small>`:''}</span>${I('fw')}`,'str')).join('')}${B('nwx','','تم، إخفاء البطاقة','itb')}</section>`};
 // سطر لكل اسم. بيتحفظ أول ما تسيبه، فالقفل مايضيّعش اللي فات
 const blE=k=>k=='client'?of('farm').filter(live):of(k).filter(live);
 const blNew=k=>({id:'',name:'',oa:'',os:'1',ob:'',or:'',sp:'',fp:''});
@@ -18,13 +18,14 @@ function blSave(i){const{k,R}=S.bl,r=R[i];if(!r)return;const n=r.name.trim().rep
  const base=k=='client'?'client':k,own=r.id&&(k=='client'?X.E[r.id].c:r.id);if(!r.lk&&of(base).some(e=>e.id!=own&&nr0(e.name)==nr0(n))){r.err='الاسم مسجّل من قبل.';return}
  if(k=='ice'&&!(ar(r.sp)&&ar(r.fp))){r.err='اكتب السعرين: شراء وعلى العميل.';return}
  if(!r.id){const e={id:uid(),kind:base,name:n};db.E.push(e);r.id=e.id;if(k=='client'){const f={id:uid(),kind:'farm',name:n,c:e.id,def:1};db.E.push(f);r.id=f.id}}else if(!r.lk){X.E[r.id].name=n;if(k=='client')X.E[X.E[r.id].c].name=n}
- calc();const e=X.E[r.id];if(k=='ice')Object.assign(e,{sp:ar(r.sp),fp:ar(r.fp)});setOp(r.id,r);calc();bkAuto();store();r.ok=1}
+ calc();const e=X.E[r.id];if(k=='ice')Object.assign(e,{sp:ar(r.sp),fp:ar(r.fp)});const ov=r.os!='-1'&&ar(r.or||0)>ar(r.oa||0);setOp(r.id,ov?{...r,or:''}:r);calc();bkAuto();store();r.ok=ov?0:1;if(ov)r.err='«آخر 7 أيام» أكبر من المبلغ. صحّح الرقم.'}
 const blAct=i=>{const r=S.bl.R[i];blSave(i);const q=$(`.blr[data-r="${i}"]`);if(!q)return;q.querySelector(".bok").innerHTML=r.ok&&!r.err?I('ok'):'';const w=q.querySelector('.wn');if(w)w.remove();if(r.err)q.insertAdjacentHTML('beforeend',`<p class="wn" role="alert">${r.err}</p>`)};
 document.addEventListener('input',e=>{const b=e.target.dataset?.b;if(!b||!S.bl)return;const[i,f]=b.split('|'),R=S.bl.R;if(f!='name')blFmt(e.target);R[+i][f]=e.target.value;R[+i].ok=0;R[+i].dt=1;if(+i==R.length-1&&R[+i].name.trim()){R.push(blNew());$('#blk').insertAdjacentHTML('beforeend',blRow(R.at(-1),R.length-1))}$('#blt').innerHTML=blTot()});
 document.addEventListener('focusout',e=>{const q=e.target.closest?.('.blr');if(!q||!S.bl||q.contains(e.relatedTarget))return;const i=+q.dataset.r;if(S.bl.R[i]?.dt){S.bl.R[i].dt=0;blAct(i)}});
 document.addEventListener('keydown',e=>{if(e.key!='Enter'||!e.target.dataset?.b)return;e.preventDefault();const A=[...document.querySelectorAll('#blk input:not([readonly])')];A[A.indexOf(e.target)+1]?.focus()});
-addEventListener('pagehide',()=>S.bl?.R.forEach((r,i)=>r.dt&&(r.dt=0,blSave(i))));
 const blFl=()=>S.bl?.R.forEach((r,i)=>r.dt&&(r.dt=0,blSave(i)));
+// أندرويد ممكن يقفل البرنامج وهو ورا من غير ما يقول: كل اللي مكتوب يتحفظ أول ما الصفحة تختفي
+const hideF=()=>{blFl();keepF()};addEventListener('pagehide',hideF);document.addEventListener('visibilitychange',()=>document.hidden&&hideF());
 Object.assign(X2,{blk(k){go('blk');S.bl={k,R:[...blE(k).map(e=>blOf(k,e)),blNew()]};S.foc=0;S.blf=1},bls(i){const r=S.bl.R[+i];r.os=r.os=='-1'?'1':'-1';r.dt=0;if(r.name.trim())blSave(+i)},nwx(){db.nw=0;store()},
  // للتجربة بس: دفتر فاضي، والدفتر اللي قبله بيستنى مكانه
  emp0(){try{localStorage.setItem('samak2-prev',JSON.stringify(db))}catch{}db={...seed(),L:[],nw:1,co:{name:'',phone:'',logo:''}};db.E=db.E.filter(e=>e.kind=='route');fresh0()},

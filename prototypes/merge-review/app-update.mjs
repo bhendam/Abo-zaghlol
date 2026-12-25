@@ -6,7 +6,7 @@ const last=new Date(L.map(r=>r.createdAt).sort().at(-1)),ctx=async()=>{const c=a
 const set=async a=>{await a.f.locator('nav [data-v=set]').click();if(!await a.f.locator('.bkf').count())await a.act('sg','lk')};
 const put=async(a,buf)=>{await set(a);const[ch]=await Promise.all([a.page.waitForEvent('filechooser'),a.f.locator('[data-a=bkin]').first().click()]);await ch.setFiles({name:'n.txt',mimeType:'text/plain',buffer:buf})};
 const c=await ctx();let a=await A.app(c,s.url,{errors:errs});await a.page.waitForFunction(()=>HOST.info().offline);
-await put(a,Buffer.from(await exportBook(L)));await a.dlg('y');await a.dlg('ok');const raw=()=>a.page.evaluate(()=>JSON.stringify(HOST.store.ledger)),r0=await raw(),v0=await a.page.evaluate(()=>HOST.version);assert.equal(JSON.parse(r0).length,L.length);
+await put(a,Buffer.from((await exportBook(L)).replace('"format":2','"format":1')));await a.dlg('y');await a.dlg('ok');const raw=()=>a.page.evaluate(()=>JSON.stringify(HOST.store.ledger)),r0=await raw(),v0=await a.page.evaluate(()=>HOST.version);assert.equal(JSON.parse(r0).length,L.length);
 // عملية ناقصة قبل التحديث
 await a.f.locator('nav [data-v=ops]').click();await a.f.locator('.og5 [data-v=cash]').click();await a.f.locator('.opc [data-v=coll]').click();await a.f.locator('[data-a=party]').first().click();await a.keys('4321');
 for(const f of fs.readdirSync(dir))fs.rmSync(path.join(dir,f),{recursive:true});fs.cpSync(d2,dir,{recursive:true});

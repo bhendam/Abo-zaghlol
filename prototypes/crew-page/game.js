@@ -2,7 +2,7 @@
 {
   const box0 = $('game'), g = $('gcv'), c = g.getContext('2d'); let on = false, w = 0, h = 0, k = 1, me = .5, foe = .5, ball, score, rival = 'القطة', msg = '', pause = 0, keys = 0, last = 0;
   const ar = n => n.toLocaleString('ar-EG'), serve = dir => { ball = { x: .5, y: .5, vx: (Math.random() - .5) * .5, vy: .55 * dir }; pause = .8; };
-  function start() { score = [0, 0]; msg = ''; const free = Object.keys(crew).filter(id => crew[id].state === 'done'); rival = free.length ? crew[free[Math.floor(Math.random() * free.length)]].name : 'القطة'; me = foe = .5; serve(1); tell(); $('gagain').hidden = true; }
+  function start() { score = [0, 0]; msg = ''; const free = Object.keys(crew).filter(id => crew[id].state === 'done' && !crew[id].gone); rival = free.length ? crew[free[Math.floor(Math.random() * free.length)]].name : 'القطة'; me = foe = .5; serve(1); tell(); $('gagain').hidden = true; }
   const tell = () => $('gscore').textContent = msg || `إنت ${ar(score[0])}، ${rival} ${ar(score[1])}`;
   function fit() { const b = g.getBoundingClientRect(); k = Math.min(2, devicePixelRatio || 1); w = b.width; h = b.height; g.width = w * k; g.height = h * k; }
   window.game = () => { inRoom = 'rest'; follow = null; box0.hidden = false; on = true; window.sfx?.start(); fit(); start(); last = 0; requestAnimationFrame(tick); $('gclose').focus({ preventScroll: true }); window.show(); };

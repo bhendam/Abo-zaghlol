@@ -12,7 +12,7 @@ root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else __file__ and pathlib.P
 found = seen = 0
 for f in sorted(root.rglob('*')):
     if not f.is_file() or (f.name in SKIP and 'crew-page' not in str(f) or f.name == 'three.min.js'): continue
-    if f.suffix not in {'.js', '.mjs', '.py', '.sh', '.css', '.md', '.json', '.html', '.svg', '.xml', ''}:
+    if f.suffix not in {'.js', '.mjs', '.py', '.sh', '.css', '.md', '.json', '.html', '.svg', '.xml', '.tpl', ''}:
         old = HERE / f.relative_to(root)
         if f.suffix == '.png' and (os.environ.get('SEEN') or old.is_file() and old.read_bytes() == f.read_bytes()): continue
         print('ملف مش نص، لازم حد يبص عليه:', f); found += 1; continue

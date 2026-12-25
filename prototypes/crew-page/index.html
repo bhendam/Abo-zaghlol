@@ -14,7 +14,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--peach);outline-offset:2px}
 #scene{position:relative;height:max(300px,calc(100svh - var(--head,56px) - var(--dock,60px)));overflow:hidden;background:#08202a;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}
-body:not([data-tab=place]) #scene,body:not([data-tab=place]) #foot,body:not([data-tab=day]) #day,body:not([data-tab=write]) #write,body:not([data-tab=props]) #props{display:none}#day,#write,#props{min-height:calc(100svh - var(--head,56px) - var(--dock,60px))}
+body:not([data-tab=place]) #scene,body:not([data-tab=place]) #foot,body:not([data-tab=day]) #day,body:not([data-tab=write]) #write,body:not([data-tab=fresh]) #fresh,body:not([data-tab=props]) #props{display:none}#day,#write,#props,#fresh{min-height:calc(100svh - var(--head,56px) - var(--dock,60px))}
 #change{margin-inline-start:auto;min-height:44px}
 .sign{position:absolute;left:0;top:0;z-index:1;padding:0 9px 1px;min-height:28px;border:0;border-radius:6px;background:#fdf1e3;color:#2a1a1c;font:400 17px/26px Lalezar,Cairo,sans-serif;white-space:nowrap;box-shadow:0 2px 0 #0005}.sign:hover{background:var(--peach)}
 #tools .btn.main{background:var(--peach);color:#2a120a}#acts{position:absolute;z-index:3;inset:66px max(12px,2vw) auto;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}#acts .btn{pointer-events:auto;background:#fdf1e3;color:#2a1a1c;border-color:#fdf1e3}#acts .btn:hover{background:var(--peach);border-color:var(--peach)}
@@ -78,8 +78,8 @@ td{white-space:nowrap}td small{color:#4a6165;font-size:13px}td.a{font-weight:800
 #plist{list-style:none;margin:10px 0 0;padding:0}#plist li{display:grid;grid-template-columns:120px minmax(0,1fr) minmax(0,260px);gap:2px 20px;padding:12px 4px;border-bottom:1px solid #29525a}#plist .from{color:var(--soft);font-weight:600}#plist .fate{font-weight:800;color:var(--rest)}#plist .accepted .fate,#plist .done .fate{color:var(--go)}#plist .rejected .fate{color:#ff9384}#plist small{grid-column:2/-1;color:var(--soft);font-size:14px}
 @media(max-width:700px){#plist li{grid-template-columns:minmax(0,1fr)}#plist small{grid-column:1}}
 #dock{position:fixed;inset:auto 0 0;z-index:12;background:#08202a;border-top:2px solid #29525a;padding:4px max(10px,2vw) calc(4px + env(safe-area-inset-bottom))}
-#groups{max-width:1500px;margin:auto;display:flex;flex-wrap:wrap;gap:0 18px}.grp{display:flex;align-items:center;gap:2px}.cnt{min-height:44px;padding:0 6px;border:0;border-radius:6px;background:none;font-size:15px;font-weight:800;white-space:nowrap;color:var(--c)}.cnt span{display:inline-block;min-width:26px;padding:0 6px;margin-inline-start:6px;border-radius:6px;text-align:center;color:#08202a;background:var(--c)}
-.g-on{--c:var(--go)}.g-wait{--c:var(--rest)}.g-fin{--c:var(--fin)}.g-off{--c:#ff9384}
+#dline{max-width:1500px;margin:auto;display:flex;align-items:flex-start;gap:8px}#ref{flex:none;min-height:44px;padding:4px 16px;margin-inline-start:auto}#ref[aria-busy=true],#ragain[aria-busy=true]{opacity:.6}#groups{flex:1;display:flex;flex-wrap:wrap;gap:0 18px}.grp{display:flex;align-items:center;gap:2px}.cnt{min-height:44px;padding:0 6px;border:0;border-radius:6px;background:none;font-size:15px;font-weight:800;white-space:nowrap;color:var(--c)}.cnt span{display:inline-block;min-width:26px;padding:0 6px;margin-inline-start:6px;border-radius:6px;text-align:center;color:#08202a;background:var(--c)}
+.g-on{--c:var(--go)}.g-wait{--c:var(--rest)}.g-fin{--c:var(--fin)}.g-home{--c:#d8b4f0}.g-off{--c:#ff9384}
 .names{display:flex;flex-wrap:wrap}.names button{min-height:36px;padding:2px 7px;border:0;border-radius:6px;background:none;font-size:15px;font-weight:600;white-space:nowrap}.names button:not([aria-pressed=true]):hover{background:#143d46}.names [aria-expanded=true]{background:var(--ink);color:#16282c}
 .names small{font-size:13px;font-weight:400;opacity:.8;margin-inline-start:5px}.names .old small{color:var(--rest);opacity:1;font-weight:800}.names [aria-expanded=true] small{color:inherit}
  .names [aria-pressed=true]{background:var(--ink);color:#16282c}.names [aria-pressed=true] small{color:inherit}
@@ -98,6 +98,12 @@ td{white-space:nowrap}td small{color:#4a6165;font-size:13px}td.a{font-weight:800
 #pfil{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#pfil [aria-pressed=true]{background:var(--ink);color:#16282c;border-color:var(--ink)}
 @media(max-width:1500px){.names button:not(.old) small{display:none}}@media(max-width:860px){header{column-gap:8px}h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}nav button{padding:0 9px}#groups{gap:0 6px}.grp{flex-wrap:wrap}.grp.open{flex:1 0 100%;order:9}.grp:not(.open) .names{display:none}.names button{min-height:44px}.cnt{padding:0 4px}}@media(max-width:700px){#opts{inset:auto 0 0;width:100%;height:58%}#acts{inset-inline:8px}#acts .btn{padding:4px 10px;font-size:15px}#change{position:absolute;z-index:4;inset:calc(var(--head,48px) + 8px) auto auto 8px;padding:4px 14px}.far #tools{left:128px}#tools{top:8px;left:8px}.sign{font-size:15px;line-height:22px;min-height:24px;padding:0 7px}body:not([data-tab=place]) #change,.show #change,.one #change,.inroom #change{display:none}}
 @media(max-width:700px){header{padding:0 4px}h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}nav{gap:0;width:100%}nav button{flex:1 1 auto;padding:0 4px;font-size:15px;min-height:48px}#pbody{grid-template-columns:minmax(0,1fr);max-height:38svh}#pname{font-size:24px}}
+#fresh{max-width:1240px;margin:auto;padding:18px max(16px,4vw) 32px}#fresh h2{font:400 32px/1.2 Lalezar,Cairo,sans-serif;margin:0}#fresh h3{font:400 22px/1.2 Lalezar,Cairo,sans-serif;margin:24px 0 6px}#fresh p{margin:4px 0;max-width:70ch}#fresh ul{margin:0;padding-inline-start:20px}#fresh li{margin-block:5px}#fresh a:not(.btn){color:var(--peach);font-weight:600}
+#napps{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px!important}#napps .btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}#napps .main{color:#2a120a}#ncols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:0 44px}
+#fresh #nnow,#fresh #nlog{list-style:none;padding:0}#fresh #nnow li{margin:0;border-bottom:1px solid #29525a}#nnow button{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:2px 16px;align-items:baseline;width:100%;min-height:52px;padding:8px 4px;border:0;background:none;text-align:start}#nnow button:hover{background:#143d46}#nnow small{color:var(--soft);font-size:14px}#nlog li{display:grid;grid-template-columns:150px minmax(0,1fr);gap:0 16px;margin:0!important;padding:8px 4px;border-bottom:1px solid #29525a}#nlog time{color:var(--soft)}
+@media(max-width:700px){#nnow button{grid-template-columns:minmax(0,1fr) auto}#nnow span{grid-column:1/-1;grid-row:2}#nlog li{grid-template-columns:minmax(0,1fr)}#nlog time{font-size:14px}}.unread::after{content:"";display:inline-block;width:8px;height:8px;margin-inline-start:5px;border-radius:50%;background:var(--peach);vertical-align:middle}
+.sheet{width:min(620px,calc(100vw - 20px));max-height:calc(100dvh - 40px);overflow:auto;border:2px solid #3d6a70;border-radius:12px;padding:16px 20px 20px;background:var(--deep);color:var(--ink)}.sheet::backdrop{background:#04121ad0}.shead{display:flex;align-items:center;justify-content:space-between;gap:12px}.sheet h2{font:400 28px/1.2 Lalezar,Cairo,sans-serif;margin:0}.sheet h3{font:400 21px/1.2 Lalezar,Cairo,sans-serif;margin:18px 0 4px}#rwhen{margin:8px 0 0;font-weight:600}#rold{margin:8px 0 0;padding:8px 14px;border-radius:8px;background:#ffd9a8;color:#2a120a;font-weight:600}
+.sheet ul,.sheet ol{list-style:none;margin:0;padding:0}.sheet li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;padding:8px 0;border-bottom:1px solid #29525a}.sheet li small{grid-column:1;color:var(--soft);font-size:14px}.sheet li em{grid-column:2;grid-row:1;font-style:normal;font-weight:800;color:var(--soft);white-space:nowrap}.sheet .s-done em{color:var(--fin)}.sheet .s-now em{color:var(--go)}.sheet .s-now b{color:var(--go)}.sheet b{font-weight:600}#ragain,#lagain{margin-top:14px;width:100%}
 #foot{max-width:1240px;margin:auto;padding:4px max(16px,4vw) 40px;color:var(--soft);font-size:15px}
 @media(min-width:900px){#crew{gap:0 28px}}
 @media(prefers-reduced-motion:reduce){i{animation:none!important}}
@@ -105,7 +111,7 @@ td{white-space:nowrap}td small{color:#4a6165;font-size:13px}td.a{font-weight:800
 </head>
 <body>
 <main>
-<header><h1>فريق الشغل</h1><nav aria-label="أقسام الصفحة"><button id="whole">المكان</button><button id="goday">أيام المجرّب</button><button id="gowrite">اكتب السيناريو</button><button id="goprops">الاقتراحات</button></nav><button class="btn main" id="change" aria-expanded="false" aria-controls="opts">غيّر الشكل</button><p id="strip"></p><p id="news" role="status">بجيب آخر خبر…</p></header>
+<header><h1>فريق الشغل</h1><nav aria-label="أقسام الصفحة"><button id="whole">المكان</button><button id="gofresh">الجديد</button><button id="goday">التجارب</button><button id="gowrite">السيناريو</button><button id="goprops">الاقتراحات</button></nav><button class="btn main" id="change" aria-expanded="false" aria-controls="opts">غيّر الشكل</button><p id="strip"></p><p id="news" role="status">بجيب آخر خبر…</p></header>
 <div id="scene">
   <canvas id="cv" aria-hidden="true"></canvas>
   <p id="demo"></p>
@@ -121,7 +127,14 @@ td{white-space:nowrap}td small{color:#4a6165;font-size:13px}td.a{font-weight:800
     <dl id="rows"></dl>
   </div>
 </div>
-<section id="day"><div id="dhead"><h2 id="dtitle">أيام المجرّب</h2><button class="btn main" id="see" hidden>شوف العملية دي في السوق</button><button class="btn" id="towrite">اكتب سيناريو جديد</button></div>
+<section id="fresh"><h2 id="ntitle">بجيب الجديد…</h2><p id="ntext"></p>
+  <p id="napps" hidden><a class="btn main" id="napp" target="_blank" rel="noopener">افتح البرنامج</a><a class="btn" id="ntry" target="_blank" rel="noopener">افتحه ببيانات متخيّلة</a></p>
+  <div><h3>جداد، مايعرفوش البرنامج</h3><ul id="nnow"></ul></div>
+  <div id="ncols"><div hidden><h3>ناقص لسه</h3><ul id="nmiss"></ul></div><div hidden><h3>اتضاف في البرنامج</h3><ul id="nadd"></ul></div></div>
+  <div hidden><h3>على جيت هاب</h3><ul id="nprs"></ul></div>
+  <div hidden><h3>حصل إيه وإمتى</h3><ul id="nlog"></ul></div>
+</section>
+<section id="day"><div id="dhead"><h2 id="dtitle">التجارب</h2><button class="btn main" id="see" hidden>شوف العملية دي في السوق</button><button class="btn" id="towrite">اكتب سيناريو جديد</button></div>
   <div id="days" role="group" aria-label="اختار اليوم" hidden></div>
   <p id="kind">بجيب عمليات المجرّب…</p>
   <div id="body" hidden>
@@ -154,7 +167,16 @@ td{white-space:nowrap}td small{color:#4a6165;font-size:13px}td.a{font-weight:800
 <aside id="dock" aria-label="مين شغّال ومين مستنّي ومين خلّص"><section id="who" aria-live="polite" hidden>
   <div id="pbar" dir="ltr"><button id="pleft"><span aria-hidden="true">‹</span><b dir="rtl"></b></button><button id="pback" dir="rtl">ارجع للكل</button><button id="pright"><b dir="rtl"></b><span aria-hidden="true">›</span></button></div>
   <div id="pbody"><div><h2 id="pname"></h2> <span id="pst"></span> <small id="prole"></small><p id="pnow"></p><small id="pago"></small><p id="pacts"><a class="btn main" id="plink" target="_blank" rel="noopener" hidden></a><button class="btn" id="pgo" hidden></button><button class="btn" id="ptea">ابعتله شاي</button><button class="btn" id="phi">سلّم عليه</button></p></div><div><div id="pdress"></div><div id="pres"><h3>آخر نتايجه</h3><ul id="plres"></ul></div></div></div>
-</section><div id="groups"></div></aside>
+</section><div id="dline"><div id="groups"></div><button class="btn main" id="ref">حدّث</button></div></aside>
+<dialog id="left" class="sheet" aria-labelledby="ltitle"><div class="shead"><h2 id="ltitle"></h2><button class="btn" id="lclose">اقفل</button></div><ul id="llist"></ul>
+  <p class="hint">الظرف رسمة، مافيش فلوس بتتحوّل. شغلهم وتقاريرهم محفوظين، ولو احتجنا حد فيهم يرجع.</p><button class="btn main" id="lagain">ودّعهم تاني</button></dialog>
+<dialog id="reach" class="sheet" aria-labelledby="rtitle"><div class="shead"><h2 id="rtitle">الشغل وصل لإيه</h2><button class="btn" id="rclose">اقفل</button></div>
+  <p id="rwhen" role="status"></p><p id="rold" hidden></p>
+  <div id="rdiff" hidden><h3>جديد من آخر مرة دوست</h3><ul id="rnew"></ul></div>
+  <div id="rst" hidden><h3 id="rsth"></h3><ol id="rsteps"></ol></div>
+  <div id="rno" hidden><h3>شغّالين دلوقتي</h3><ul id="rnow"></ul></div>
+  <p class="hint">كل واحد خبره بيتكتب هنا لما يخلّص خطوة. الزرار بيجيب آخر حاجة اتكتبت، ومابيسألش حد.</p>
+  <button class="btn main" id="ragain">حدّث تاني</button></dialog>
 <script src="scene.js"></script>
 <script src="sound.js"></script>
 <script src="look.js"></script>

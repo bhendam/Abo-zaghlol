@@ -4,7 +4,7 @@
 {
 const AT = { store: 'المخزن', farm: 'المزرعة', buyer: 'المشتري', office: 'المكتب' };
 const BASE = [{ log: 'log', plan: 'plan', name: 'اليوم الأول: مزرعة واحدة' }, { log: 'log2', plan: 'plan2', name: 'اليوم التاني: مزرعتين والتليفون' }];
-let DAYS = BASE, docs = {}, day = 0, chosen = false, farms = [];
+let DAYS = BASE, docs = {}, notes = {}, day = 0, chosen = false, farms = [];
 let ops = [], plan = true, i = 0, playing = false, held = 0;
 const ar = v => typeof v === 'number' || val(v) !== null ? val(v).toLocaleString('ar-EG') : v === null || v === undefined || v === '' ? '' : String(v);
 const flat = v => v === null || v === undefined || v === '' ? [] : Array.isArray(v) ? v.flatMap(flat) : typeof v === 'object' ? Object.entries(v).map(([k, x]) => k + ': ' + flat(x).join('، ')) : [ar(v)];
@@ -44,7 +44,7 @@ function draw() {
   if (!ops.length) { $('kind').textContent = 'المجرّب لسه ماسجّلش أي عملية.'; return; }
   const bad = ops.filter(o => result(o) === 'bad').length, good = ops.filter(o => result(o) === 'ok').length, bait = ops.filter(o => result(o) === 'bait').length, un = ops.length - bad - good - bait, hes = ops.filter(doubt).length;
   $('kind').textContent = plan ? 'دي خطة اليوم، لسه ماحصلتش. الأرقام حساب إيد، والأسامي متخيّلة. لما المجرّب يشتغل، شغله الحقيقي هيظهر هنا مكانها.'
-    : `المجرّب سجّل ${opsWord(ops.length)}. مظبوطة: ${ar(good)}، مش مظبوطة: ${ar(bad)}${bait ? `، غلطة مقصودة: ${ar(bait)}` : ''}${un ? `، مالهاش مقارنة: ${ar(un)}` : ''}، اتردد في: ${ar(hes)}. البيانات متخيّلة.`;
+    : `المجرّب سجّل ${opsWord(ops.length)}. مظبوطة: ${ar(good)}، مش مظبوطة: ${ar(bad)}${bait ? `، غلطة مقصودة: ${ar(bait)}` : ''}${un ? `، مالهاش مقارنة: ${ar(un)}` : ''}، اتردد في: ${ar(hes)}. البيانات متخيّلة. ${notes[DAYS[day].log] || ''}`;
   const o = ops[i], res = plan ? '' : result(o);
   const st = farms.length > 1 ? standing() : []; $('both').hidden = !st.length; $('bothh').textContent = plan ? 'كل مزرعة المفروض تبقى فين بعد العملية دي' : 'كل مزرعة واقفة فين بعد العملية دي';
   $('bothb').replaceChildren(...st.map(r => { const tr = document.createElement('tr'), th = document.createElement('th'), td = document.createElement('td'); th.scope = 'row'; th.textContent = r[1]; td.className = 'a'; td.textContent = r[2]; tr.append(th, td); return tr; }));
@@ -100,7 +100,7 @@ function load(fresh) {
 }
 window.dayFrom = db => db.collection('day').onSnapshot(s => {
   window.requests?.(s.docs, db); const extra = {};
-  docs = {}; for (const x of s.docs) { const v = x.data(); if (v && Array.isArray(v.ops)) docs[x.id] = v.ops.filter(o => o && typeof o === 'object'); const k = /^(?:log|plan)(\d+)$/.exec(x.id); if (k && +k[1] > 2 && docs[x.id]) extra[k[1]] = extra[k[1]] || (typeof v.name === 'string' && v.name) || 'سيناريو رقم ' + ar(+k[1]); }
+  docs = {}; notes = {}; for (const x of s.docs) { const v = x.data(); if (v && Array.isArray(v.ops)) docs[x.id] = v.ops.filter(o => o && typeof o === 'object'), notes[x.id] = typeof v.note === 'string' ? v.note : ''; const k = /^(?:log|plan)(\d+)$/.exec(x.id); if (k && +k[1] > 2 && docs[x.id]) extra[k[1]] = extra[k[1]] || (typeof v.name === 'string' && v.name) || 'سيناريو رقم ' + ar(+k[1]); }
   DAYS = [...BASE, ...Object.keys(extra).sort((a, b) => a - b).map(n => ({ log: 'log' + n, plan: 'plan' + n, name: extra[n] }))]; // day 3 onward: day/log3, day/plan3 = {name, ops}
   const newest = DAYS.reduce((a, d, k) => docs[d.log]?.length || docs[d.plan]?.length ? k : a, 0), move = !chosen && !T.preview && newest !== day; if (move) day = newest; load(move);
 }, () => { if (!ops.length) $('kind').textContent = 'مش قادر أجيب عمليات المجرّب دلوقتي. افتح الصفحة تاني.'; });

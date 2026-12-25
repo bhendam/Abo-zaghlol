@@ -3,7 +3,7 @@ const X2={dir:v=>{S.dir=v;store()},mode(){S.mode={'':'light',light:'dark',dark:'
  edit,sure(){S.d.sure=1},void(id){mark=db.L.length;db.L.push({id:uid(),op:uid(),type:'void',void:id,date:today()});calc();store();S.d=null;say('أُلغيت، وتبقى في السجل')},
  undo(){db.L.length=mark;if(db.bk.i>mark)db.bk.i=mark;calc();store();toast=null},node(v){S.tab='box';S.who2=v=='wh'?'all':v;S.sel=v=='wh'?'WH':of(v).sort((a,b)=>bx(b.id)-bx(a.id))[0].id},
  seg:v=>S.seg=v,who:v=>S.who=v,who2(v){S.who2=v},flt:v=>S.flt=v,acc:v=>S.acc=v,sel:v=>S.sel=S.sel==v?null:v,sel2:v=>S.sel=v,
- tq(v){const[i,y]=v.split('|'),t=tripQ()[i],r=of('route').find(r=>r.def);mark=db.L.length;db.L.push({id:uid(),op:uid(),...t,...(y=='y'?{type:'trip',r:r.id,sf:r.sf,ff:r.ff}:{type:'no',what:'trip'})});calc();store();say(y=='y'?'تم تأكيد الرحلة':'تم: لا توجد رحلة')}};
+ tq(v){const[i,y]=v.split('|'),t=tripQ()[i],r=rt0();if(y=='y'&&!r.id)return X2.ed('route|');mark=db.L.length;db.L.push({id:uid(),op:uid(),...t,...(y=='y'?{type:'trip',r:r.id,sf:r.sf,ff:r.ff}:{type:'no',what:'trip'})});calc();store();say(y=='y'?'تم تأكيد الرحلة':'تم: لا توجد رحلة')}};
 // ضغطتين ورا بعض على «احفظ»: التانية ماتفتحش حاجة من الشاشة اللي تحت
 let lastS=[0,0,0];
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(Date.now()-lastS[0]<450&&Math.hypot(e.clientX-lastS[1],e.clientY-lastS[2])<24)return;if(!b||b.disabled)return;const{a,v}=b.dataset;if(!b.closest('.tin'))toast=null;if(a=='key')return key(v);if(a=='save'){lastS=[Date.now(),e.clientX,e.clientY];return save(v)}

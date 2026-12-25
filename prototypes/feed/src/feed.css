@@ -63,3 +63,9 @@
 /* اختيار الفاتح والغامق من البرنامج يكسب إعداد الموبايل */
 html[data-m=dark]{color-scheme:dark}html[data-m=light]{color-scheme:light}
 .feed .dyn{display:flex;align-items:center;gap:8px;padding-bottom:4px}.feed .dyn label{flex:1;position:relative;min-height:44px;display:grid;place-items:center;border-radius:10px;box-shadow:inset 0 0 0 1px var(--bo)}.feed .dyn input{position:absolute;inset:0;width:100%;height:100%;opacity:0}.feed .dyn input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto}.feed .dyn label:focus-within{outline:2px solid var(--g)}.feed .dyn button:disabled{opacity:.35}
+/* رقم بعيد عن المعتاد */
+.feed .far{flex:none;display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:14px;line-height:1.4;background:light-dark(#fff1cf,#3a2b0c);color:var(--wa);z-index:4}.feed .far .i{width:18px;height:18px}.feed .far b{font-weight:700}.feed .fd.od,.feed .fr>.fd.od{box-shadow:inset 0 0 0 2px light-dark(#c96a00,#ffb14a)!important}
+.feed .nwm{font-size:14px;color:var(--mu);padding-bottom:6px}.feed .nwp{width:100%;margin-bottom:10px;white-space:normal}
+.feed .ofr{min-height:40px;margin-top:-1px}.feed .ofr span{flex:1}.feed .vd{color:var(--mu)}.feed .vd b{font-weight:500}
+.feed .pl~#w-t>div{inset-inline-end:82px}
+.feed .uns .ust b.n{font-size:22px;font-weight:700}.feed .uns .ust .fl{color:var(--mu);font-size:14px}

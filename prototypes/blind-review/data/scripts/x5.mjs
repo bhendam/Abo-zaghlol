@@ -1,0 +1,12 @@
+import {open,serve,run,seedSteps,D,sf,fs,PORT} from './base.mjs';const dir='/tmp/rev/px5'+PORT;fs.rmSync(dir,{recursive:true,force:true});const s=await serve(PORT);const{c,p}=await open(dir);await run(p,seedSteps());const f=sf(p);
+await run(p,[{op:'openCycle',input:{farmId:'f1',date:D(-20)}},{op:'sale',input:{farmId:'f1',merchantId:'m1',boxes:10,amount:9600000,date:D(-20)}}]);
+await run(p,[{op:'settle',input:{farmId:'f1',date:D(-15)}}]);await run(p,[{op:'payFarm',input:{farmId:'f1',amount:9200000,date:D(-14)}}]);
+const g=()=>p.evaluate(()=>{const s=HOST.book.state,z=s.settlements[0];return{bal:s.cash.get('f1')/100,net:z.net/100,pending:!!z.pending}});
+const ids=await p.evaluate(()=>HOST.book.state.live.map(r=>[r.id,r.type]));const id=t=>ids.findLast(x=>x[1]===t)[0];
+const pay=ids[ids.length-1];console.log('قبل',await g(),pay);
+console.log('تعديل:',await p.evaluate(async i=>{const t=HOST.book.begin();t.add([{op:'edit',input:{id:i,amount:8640000}}]);try{await HOST.book.commit(t);return 'ok'}catch(e){return [e.name,e.code,e.message]}},id('sale')));console.log('بعد تعديل البيعة',await g());
+const z=await p.evaluate(()=>HOST.book.state.settlements[0].id);
+await f.evaluate(i=>APP.run('edit',i),z);await p.waitForTimeout(300);await p.screenshot({path:'x5a.png'});await f.click('button[data-a=save]');await p.waitForTimeout(700);console.log('بعد التأكيد من الشاشة',await g(),await p.evaluate(()=>document.getElementById('dlg').innerText));
+await f.evaluate(i=>APP.run('edit',i),pay[0]);await p.waitForTimeout(300);await p.screenshot({path:'x5b.png'});
+for(let i=0;i<8;i++)await f.click('button[data-a=key][data-v=back]').catch(()=>{});for(const k of['5','0','000'])await f.click(`button[data-a=key][data-v="${k}"]`);await p.screenshot({path:'x5c.png'});await f.click('button[data-a=save]');await p.waitForTimeout(700);console.log('بعد تصحيح الدفعة لـ50,000 من الشاشة',await g(),await p.evaluate(()=>document.getElementById('dlg').innerText));
+await c.close();s.close();

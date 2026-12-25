@@ -11,7 +11,15 @@ const crew = {                           // x = position, state/now/place/at/mod
   fullstack:  { hat: 'none', name: 'الفل ستاك', job: 'بيحكم: يوافق على المفيد ويردّ على الباقي', x: 3250, shirt: '#34489c', pants: '#2b2b33', skin: '#a9744e' },
   'feed-tester':   { hat: 'none', name: 'مجرّب العلف', chip: 'العلف', job: 'هيجرّب شغل العلف كتاجر', x: 3611, shirt: '#d9a33a', pants: '#31424f', skin: '#a8704a' },
   'feed-designer': { hat: 'none', name: 'مصمّم العلف', chip: 'العلف', job: 'بيرسم شاشات العلف', x: 3930, shirt: '#c96a8e', pants: '#3a3350', skin: '#c08a62' },
-  builder:    { hat: 'none', name: 'المركّب', job: 'بيجمّع كله في برنامج واحد يتثبّت على الموبايل', x: 4529, shirt: '#b8733a', pants: '#2f3a40', skin: '#b98560' }
+  builder:    { hat: 'none', name: 'المركّب', job: 'بيجمّع كله في برنامج واحد يتثبّت على الموبايل', x: 4529, shirt: '#b8733a', pants: '#2f3a40', skin: '#b98560' },
+  // Three who had never seen the app.
+  'blind-fish':  { hat: 'cap', name: 'مبتدئ السمك', chip: 'مبتدئ السمك', job: 'بيجرّب يوم سمك زحمة، ومايعرفش حاجة عن البرنامج', x: 4600, shirt: '#2fa39a', pants: '#31424f', skin: '#b67f58' },
+  'blind-feed':  { hat: 'cap', name: 'مبتدئ العلف', chip: 'مبتدئ العلف', job: 'بيجرّب موسم علف، ومايعرفش حاجة عن البرنامج', x: 4640, shirt: '#d9a33a', pants: '#3a3330', skin: '#c08a62' },
+  'blind-first': { hat: 'cap', name: 'المستعجل', chip: 'المستعجل', job: 'بيجرّب أول يوم لتاجر مستعجل، ومايعرفش حاجة عن البرنامج', x: 4680, shirt: '#d94f86', pants: '#2f3440', skin: '#a8704a' },
+  // Specialists from outside the crew, and the one who judges them.
+  'eyes-data':   { hat: 'glasses', name: 'داتا من بره', chip: 'داتا من بره', job: 'بيراجع داتا البرنامج بعين جديدة', x: 4700, shirt: '#3c8f5c', pants: '#2b3a4d', skin: '#b67f58' },
+  'eyes-design': { hat: 'glasses', name: 'تصميم من بره', chip: 'تصميم من بره', job: 'بيراجع تصميم البرنامج بعين جديدة', x: 4720, shirt: '#8e5bc9', pants: '#3a3350', skin: '#c48f68' },
+  'eyes-judge':  { hat: 'glasses', name: 'حكم من بره', chip: 'حكم من بره', job: 'هيقيّم شغل الاتنين ويقبل أو يرفض', x: 4740, shirt: '#34489c', pants: '#2b2b33', skin: '#a9744e' }
 };
 // The offices, each named for its work with one line on what it does. at = [left, back] corner on the ground, size = [width, depth], in metres.
 const TEAMS = [
@@ -20,7 +28,9 @@ const TEAMS = [
   { id: 'trial', name: 'التجربة', line: 'بيستخدموا البرنامج زي التاجر', color: '#a5532c', at: [10.2, .2], size: [5, 2.5], who: ['tester', 'feed-tester'] },
   { id: 'feed', name: 'بناء العلف', line: 'بيعملوا شاشات العلف', color: '#5b7a2c', at: [16.4, .2], size: [5, 6.1], who: ['feed-designer'] },
   { id: 'install', name: 'التركيب والتثبيت', line: 'بيجمّع كله في برنامج واحد يتثبّت على الموبايل', color: '#6b4a86', at: [10.2, 4.3], size: [5, 2.4], who: ['builder'] },
-  { id: 'rest', name: 'أوضة الراحة', line: 'للي خلّص شغله', color: '#8a3f5c', at: [10.2, 7.8], size: [11.2, 4.6], who: [] }
+  { id: 'blind', name: 'أول مرة', line: 'بيجرّبوا البرنامج ومايعرفوش عنه حاجة', color: '#2f6a6a', at: [10.2, 5], size: [5, 2.4], who: ['blind-fish', 'blind-feed', 'blind-first'] },
+  { id: 'eyes', name: 'عين جديدة', line: 'متخصصين من بره الفريق، بيراجعوا من الأول', color: '#5a5f2c', at: [10.2, 6], size: [5, 2.4], who: ['eyes-data', 'eyes-design', 'eyes-judge'] },
+  { id: 'rest', name: 'أوضة الراحة', line: 'سرير وكنبة وشاي ولعب، للي خلّص ولسه ممكن نحتاجه', color: '#8a3f5c', at: [10.2, 7.8], size: [11.2, 4.6], who: [] }
 ];
 const $ = id => document.getElementById(id);
 const scene = $('scene');
@@ -55,8 +65,9 @@ const HATS = { // what someone wears on the head, drawn around the head's centre
   glasses: ['نضّارة', c => { c.strokeStyle = '#1b1614'; c.lineWidth = 2.5; c.beginPath(); c.arc(12, -1, 8, 0, TAU); c.moveTo(4, -2); c.lineTo(-10, -4); c.stroke(); }],
   crown: ['تاج', c => { poly(c, '#ffc93c', -20, -14, -22, -38, -11, -26, -1, -42, 9, -26, 20, -38, 18, -14); oval(c, -1, -20, 3, 3, '#d84a3a'); }]
 };
+const staff = r => r.who.filter(id => !crew[id].gone); // gone = finished for good, paid and went home
 function man(c, x, y, dir, m, p) {
-  c.save(); c.translate(x, y); oval(c, 0, 4, 40, 7, '#0005'); c.scale(dir, 1);
+  c.save(); c.translate(x, y); if (p.flat) c.rotate(-Math.PI / 2); else oval(c, 0, 4, 40, 7, '#0005'); c.scale(dir, 1);
   const hip = -Math.max(...p.legs.map(l => drop(...l))) - 7, dark = '#0002';
   const leg = ([a, b], shade) => { const [fx, fy] = limb(c, 0, hip, a, 40, -b, 38, 19, m.pants); line(c, '#20262b', 13, fx, fy, fx + 11, fy + 2); if (shade) line(c, dark, 19, 0, hip, Math.sin(a) * 40, hip + Math.cos(a) * 40); };
   const up = () => { c.translate(0, hip); c.rotate(p.lean); c.translate(0, -hip); };
@@ -67,7 +78,7 @@ function man(c, x, y, dir, m, p) {
   poly(c, '#0001', -15, hip + 6, -19, hip - 30, -13, hip - 58, -4, hip - 40, -3, hip + 6);
   const hy = hip - 86, tilt = p.nod || 0; line(c, m.skin, 13, 0, hip - 60, 3, hip - 72);
   c.save(); c.translate(3, hy); c.rotate(tilt);
-  oval(c, 0, 0, 21, 23, m.skin); oval(c, 20, 4, 6, 5, m.skin); oval(c, -4, 3, 4, 6, '#0002'); oval(c, 11, -2, 2.6, 3.2, '#1b1614');
+  oval(c, 0, 0, 21, 23, m.skin); oval(c, 20, 4, 6, 5, m.skin); oval(c, -4, 3, 4, 6, '#0002'); p.flat ? line(c, '#1b1614', 2.5, 8, -2, 14, -1) : oval(c, 11, -2, 2.6, 3.2, '#1b1614');
   c.fillStyle = '#231a18'; c.beginPath(); c.arc(-1, -4, 23, 2.5, 5.9); c.quadraticCurveTo(4, -12, -10, -4); c.closePath(); c.fill();
   if (m === crew.tester) box(c, 12, 8, 13, 4, '#231a18', 2);
   HATS[m.hat]?.[1](c);
@@ -179,6 +190,7 @@ function panelArt(c, m, id, t) {
   else if (on && id === 'uiux') { for (const [x, f] of [[12, '#b9aca4'], [60, '#8e5bc9']]) { box(c, x, 22, 34, 66, '#24313a', 5); box(c, x + 3, 26, 28, 58, '#fff', 3); for (let i = 0; i < (x < 20 ? 6 : 3); i++) box(c, x + 6, 30 + i * (x < 20 ? 9 : 17), 22, x < 20 ? 5 : 12, f, 2); } oval(c, 77 + 6 * Math.sin(t * 1.7), 55 + 16 * Math.sin(t * 1.1), 5, 5, '#e8663c'); }
   else if (on && id === 'backend') { for (let i = 2; i >= 0; i--) { const y = 26 + i * 26; box(c, 26, y, 54, 20, '#3c8f5c'); oval(c, 53, y + 20, 27, 8, '#3c8f5c'); oval(c, 53, y, 27, 8, Math.floor(t * 1.5) % 3 === i ? '#ffd34d' : '#8fd0a6'); } }
   else if (on && id === 'builder') { const k = (t * .5) % 1; box(c, 18, 60, 70, 40, '#b8733a', 4); box(c, 14, 54, 78, 10, '#d99b5e', 3); box(c, 42, 74, 22, 7, '#fdf6ea', 2); if (k < .8) box(c, 39, 12 + k * 40, 28, 30 - Math.max(0, k * 40 - 12), '#1c9c92', 2); }
+  else if (on && id.startsWith('blind')) { box(c, 30, 8, 46, 100, '#24313a', 8); box(c, 34, 14, 38, 88, '#fff', 4); const k = Math.floor(t * .7) % 5; for (let i = 0; i < 4; i++) box(c, 38, 20 + i * 15, 30, 10, i < k ? m.shirt : '#d9d0ca', 2); c.fillStyle = '#d84a3a'; c.font = '800 24px Cairo, sans-serif'; c.textAlign = 'center'; if (k === 4) c.fillText('؟', 53, 98); }
   else if (on && id === 'fullstack') { const n = (window.PROPS || []).filter(p => p.state !== 'new'); line(c, '#8a7a76', 2, 53, 12, 53, 104); line(c, '#2f8a5b', 6, 17, 18, 24, 26, 37, 11); line(c, '#d84a3a', 6, 70, 11, 84, 25); line(c, '#d84a3a', 6, 84, 11, 70, 25); let a = 0, b = 0; for (const p of n) { const no = p.state === 'rejected', k = no ? b++ : a++; if (k < 7) box(c, no ? 60 : 12, 36 + k * 10, 34, 6, no ? '#e3aaa0' : '#a9d8bd', 2); } }
   else if (on) { const n = Math.floor(t * .8) % 6; for (let i = 0; i < 5; i++) { box(c, 14, 16 + i * 18, 52, 6, '#b9aca4', 3); if (i < n) line(c, i % 3 == 1 ? '#d84a3a' : '#2f8a5b', 5, 76, 19 + i * 18, 81, 24 + i * 18, 91, 12 + i * 18); } }
   else if (st === 'done') line(c, '#2f6f55', 11, 32, 60, 48, 76, 78, 38);
@@ -189,6 +201,7 @@ function deskPose(m, id, t) {
   if (on) {
     if (id === 'designer' || id === 'reports' || id === 'feed-designer') { p.lean = .14; p.nod = .12; p.arms = [[.85 + .16 * Math.sin(t * 5), .75 + .2 * Math.cos(t * 3.3)], [.6, .8]]; p.hold = 'pencil'; p.item = (c, h) => line(c, '#ffd34d', 6, h[0] - 4, h[1] - 10, h[0] + 14, h[1] + 16); }
     else if (id === 'accountant' || id === 'backend' || id === 'builder') { p.lean = .1; p.nod = .14; p.arms = [[.65, .95 + .16 * Math.sin(t * 17)], [.7, .85 + .16 * Math.sin(t * 13 + 1)]]; }
+    else if (id.startsWith('blind')) { const q = Math.sin(t * 1.1 + m.x); p.lean = .16; p.nod = .22 + .05 * q; p.arms = [[.8, 1.15 + .12 * Math.max(0, Math.sin(t * 6 + m.x))], q > .5 ? [1.2, 2.2] : [.6, .9]]; p.item = (c, h) => { box(c, h[0] - 5, h[1] - 24, 17, 30, '#14191c', 3); box(c, h[0] - 3, h[1] - 21, 13, 23, '#dff4f2', 1); }; }
     else { const q = Math.sin(t * 1.5); p.lean = .22; p.nod = .2 + .08 * q; p.arms = [[.75 + .22 * q, .8], [.6, .8]]; p.hold = 'lens'; p.item = (c, h) => { line(c, '#3b2a22', 6, h[0], h[1], h[0] + 12, h[1] - 8); c.strokeStyle = '#f5e2b8'; c.lineWidth = 5; c.fillStyle = '#c9f3f566'; c.beginPath(); c.arc(h[0] + 24, h[1] - 14, 15, 0, TAU); c.fill(); c.stroke(); }; }
   } else if (st === 'done') { p.lean = -.16; p.nod = -.05 + .02 * Math.sin(t); p.arms = [[.5, 1.75], [.1, .4]]; p.hold = 'tea'; p.item = (c, h) => tea(c, h[0] + 6, h[1] + 4, t); }
   else { p.lean = .2 + .012 * Math.sin(t * 1.4); p.nod = .16 + .06 * Math.sin(t * .5); p.arms = [[.85, 2.05], [.8, .7]]; p.legs = [[1.42, 1.4 - .12 * Math.max(0, Math.sin(t * 7)) * (Math.sin(t * .6) > 0)], SIT.legs[1]]; }

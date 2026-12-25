@@ -13,7 +13,7 @@ const shot=B=>({
  src:B.sources().map(x=>[x.id,x.k,x.date,x.type,m(x.maker),x.made,x.cost,x.sale,x.per,x.out,x.ret,x.clr,x.rev,x.left,x.over,x.uc,!!x.np]),
  dist:B.dists().map(x=>[x.id,x.date,x.cl,x.src,x.kg,x.price,x.feed,x.fr||0,x.drv||'',x.trip||'',x.back,x.type]),ret:B.rets().map(x=>[x.id,x.dist,x.kg,x.price,x.amt,x.cl]),
  ord:B.orders().filter(o=>o.left).map(o=>[o.id,o.cl,o.type,o.kg,o.left,o.got]),needs:B.needs().map(o=>[o.type,o.kg,o.n,o.have]).sort(),haul:B.hauls().map(x=>[x.id,x.drv,x.amt]),
- log:B.log().map(x=>x.id),free:B.free().map(x=>[x.id,x.left]),
+ log:B.log().map(x=>x.id),voids:B.voids().map(x=>JSON.stringify([x.t,x.date,x.kind||'',x.item||'',x.type||'',x.sup||'',x.cl||'',x.kg,x.price,x.amt])).sort(),free:B.free().map(x=>[x.id,x.left]),
  cl:B.clients().map(c=>[c.id,c.kg,c.feed,c.fr,c.back,c.pay,c.cut,c.total,c.left,c.rows.map(x=>[x.t,x.id,x.kg,x.feed,x.fr,x.after]),c.cycles.map(y=>[y.total,y.left,y.on,y.closed])]).sort(),
  sp:B.suppliers().map(c=>[c.id,c.total,c.paid||0,c.bal,c.rows.map(x=>[x.t,x.amt,c.id=='OFFICE'?0:x.after])]).sort(),al:B.alerts().map(a=>[a.k,a.id,a.t,a.x]).sort()});
 const same=(P,E)=>{const a=shot(P),b=shot(E);for(const k in a)eq(b[k],a[k],k)};

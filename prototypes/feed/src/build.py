@@ -2,7 +2,7 @@
 import os,re,sys
 H=os.path.dirname(os.path.abspath(__file__));P=os.environ.get('PF','/mnt/project-files')
 R=lambda p:open(os.path.join(H,p),encoding='utf8').read();Q=lambda p:open(os.path.join(P,p),encoding='utf8').read()
-js='const Feed=(()=>{\n'+''.join(R(f)+'\n' for f in('util.js','book.js','engine-book.js','seed.js','ui.js','forms.js','pages.js','papers.js'))+'})();\n'
+js='const Feed=(()=>{\n'+''.join(R(f)+'\n' for f in('util.js','book.js','engine-book.js','seed.js','ui.js','far.js','forms.js','pages.js','papers.js'))+'})();\n'
 out=os.environ.get('OUT',H)
 open(os.path.join(out,'feed.js'),'w',encoding='utf8').write(js)
 paper=Q('reports/src/font.js')+'\nconst sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);\n'+Q('reports/src/pdf.js')+"\nPC.feed=['#8f431b','#fbeadf'];\n"

@@ -1,0 +1,12 @@
+const L=await import('./lib14.mjs');const {B,P,T}=L;import * as ops from '/tmp/app14/src/ops.js';import {appendChecked} from '/tmp/app14/src/rules.js';
+import {settleSuggestion} from '/tmp/app14/src/settle.js';
+T('5 keepOpen',()=>{const b=B();b.do('openCycle',{farmId:'f1',date:'2026-03-01'});const s=b.do('sale',{farmId:'f1',merchantId:'m1',boxes:10,amount:P(96000),date:'2026-03-01'});
+ b.do('settle',{farmId:'f1',date:'2026-03-05'});const pay=b.do('payFarm',{farmId:'f1',amount:P(92000),date:'2026-03-06'});
+ b.do('edit',{id:s.find(x=>x.type=='sale').id,amount:P(86400)});const st=b.s.settlements[0];
+ b.L=appendChecked(b.L,ops.reconfirm(b.s,{id:st.id},{today:b.today,now:new Date().toISOString(),newId:()=>'k'+Math.random()},{keepOpen:-920000}));
+ const a=b.cash('f1');b.do('edit',{id:pay[0].id,amount:P(50000)});return {afterConfirm:a,afterPayFix:b.cash('f1')}});
+T('10 ratio',()=>{const b=B();b.do('openCycle',{farmId:'f1',date:'2026-03-01'});b.do('sale',{farmId:'f1',merchantId:'m1',boxes:10,amount:P(96000),date:'2026-03-01'});b.do('settle',{farmId:'f1',date:'2026-03-05'});
+ b.do('setSettings',{num:5,den:95});b.do('sale',{farmId:'f1',merchantId:'m1',boxes:10,amount:P(95000),date:'2026-03-10'});
+ const g=settleSuggestion(b.s,{farmId:'f1',date:'2026-03-12'});
+ b.do('sale',{farmId:'f2',merchantId:'m1',boxes:10,amount:P(95000),date:'2026-03-10'});const g2=settleSuggestion(b.s,{farmId:'f2',date:'2026-03-12'});
+ return {settledFarm:[g.num,g.den,g.commission/100],freshFarm:[g2.num,g2.den,g2.commission/100]}});
