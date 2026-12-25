@@ -26,10 +26,12 @@ test('دفعة لمورد من شاشة العلف: تتسجّل وتتلغي ب
 test('خصم علف في تصفية السمك من الشاشة، وتعديل خصمه', async () => {
   const a = await open('/Abo-zaghlol/?sample'), f = () => a.page.evaluate(() => { const s = HOST.book.state.live.findLast(r => r.type === 'feed_deduct'); return s?.amount || 0; });
   await a.f.locator('nav button', { hasText: 'العمليات' }).click(); await a.tap('.opc [data-v=settle]');
-  await a.f.locator('#ppl').getByRole('button', { name: /زهران/ }).click();
+  await a.f.locator('main .fx').getByRole('button', { name: /زهران/ }).click();
   assert.equal(await a.f.locator('.stt tr', { hasText: /^علف (من السابق|جديد)\s*0$/ }).count(), 0, 'سطر علف بصفر');
-  await a.tap('.fd[data-v=fe]'); await a.keys('5'); await a.tap('.pad [data-v="000"]'); await a.save();
+  const left = () => a.f.locator('.stt .lft b').innerText().then(t => +t.replace(/,/g, '')), l0 = await left();
+  await a.put('fe', 5000); assert.equal(await a.val('fe'), '5000'); assert.equal(await left(), l0 - 5000); await a.save();
   assert.equal(await f(), 500000);
+  const id = await a.page.evaluate(() => HOST.book.state.live.findLast(r => r.type === 'settlement').id); await a.f.evaluate(id => APP.open('edit', id, ''), id); await a.put('fe', 3000); await a.save(); assert.equal(await f(), 300000);
   assert.deepEqual(a.errors, []); await a.c.close();
 });
 

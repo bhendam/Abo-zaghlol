@@ -17,7 +17,7 @@ test('الكشف بنفس رصيد الدفتر، وتعديل حركة منه �
   assert.equal(+shown, await a.cash(id));
   await row.click(); await a.R('[data-a=go][data-v^="coll"]');
   await a.f.locator('.fl').waitFor(); assert.equal(await a.on(), 'screens');
-  await a.keys('500'); await a.save();
+  await a.put('n', 500); await a.save();
   await a.rep.locator('.t-st').waitFor(); assert.equal(await a.on(), 'reports');
   assert.equal(await a.cash(id), +shown - 500);
   await a.R('[data-a=undoS]'); await a.quiet(); await a.page.waitForTimeout(300);

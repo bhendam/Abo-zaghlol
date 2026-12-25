@@ -72,9 +72,9 @@ test('التبويب اتقفل قبل ما التخزين يرد: العملي�
 
 test('التخزين رفض: الشاشة بتقول، والفورم يفضل، ومافيش رصيد بيتغيّر', { timeout: 60000 }, async () => {
   const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url, { path: P + '?sample' }), was = await a.cash('m1'), n = (await a.ledger()).length;
-  await a.f.locator('nav [data-v=ops]').click(); await a.f.locator('.og5 [data-v=cash]').click(); await a.f.locator('.opc [data-v=coll]').click(); await a.f.locator('.pp').getByRole('button', { name: /النورس/ }).first().click();
-  await a.keys('750'); await a.page.evaluate(() => { const real = HOST.store.append; HOST.store.append = async () => { HOST.store.append = real; throw Object.assign(new Error('مساحة الهاتف امتلأت'), { code: 'SPACE' }); }; });
-  await a.save(); assert.match(await a.toast(), /مساحة الهاتف امتلأت/); assert.match(await a.f.locator('.t-ops .fd.on,.t-ops .fd').first().innerText(), /750/);
+  await a.f.locator('nav [data-v=ops]').click(); await a.f.locator('.og5 [data-v=cash]').click(); await a.f.locator('.opc [data-v=coll]').click(); await a.f.locator('main .fx').getByRole('button', { name: /النورس/ }).first().click();
+  await a.put('n', 750); await a.page.evaluate(() => { const real = HOST.store.append; HOST.store.append = async () => { HOST.store.append = real; throw Object.assign(new Error('مساحة الهاتف امتلأت'), { code: 'SPACE' }); }; });
+  await a.save(); assert.match(await a.toast(), /مساحة الهاتف امتلأت/); assert.equal(await a.val('n'), '750');
   assert.deepEqual([await a.cash('m1'), (await a.ledger()).length], [was, n]);
   await a.save(); assert.equal(await a.cash('m1'), was - 750); await c.close();
 });
@@ -88,14 +88,14 @@ test('تحديث فوق دفتر موجود: زرار التحديث، والد�
   await a.page.reload(); await a.up(); await a.page.waitForFunction(() => HOST.info().update);
   assert.notEqual(await a.page.evaluate(() => HOST.version), '9.9.9', 'مابيتحدّثش من نفسه');
   // السطر في الرئيسية بس. عملية مفتوحة مابتتقطعش، واللي اتكتب فيها بيرجع بعد التحديث
-  await a.f.locator('.upl').waitFor(); await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=cash]'); await a.tap('.opc [data-v=coll]'); await a.f.locator('[data-a=party]').first().click(); await a.keys('4321');
+  await a.f.locator('.upl').waitFor(); await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=cash]'); await a.tap('.opc [data-v=coll]'); await a.f.locator('[data-a=party]').first().click(); await a.put('n', 4321);
   assert.equal(await a.f.locator('.upl').count(), 0); await a.page.waitForTimeout(300); assert.notEqual(await a.page.evaluate(() => HOST.version), '9.9.9');
-  if (await a.f.locator('.pad .kn').count()) await a.tap('.pad .kn'); await a.f.locator('nav [data-v=set]').click(); await a.act('sg', 'lk'); assert.equal(await a.f.locator('[data-a=upd]').count(), 1);
+  await a.f.locator('nav [data-v=set]').click(); await a.act('sg', 'lk'); assert.equal(await a.f.locator('[data-a=upd]').count(), 1);
   assert.ok((await a.f.locator('#app').innerText()).includes('· نسخة ' + await a.page.evaluate(() => HOST.version)));
   await a.f.locator('nav [data-v=home]').click(); await a.f.locator('.upl [data-a=upd]').click();
   await a.page.waitForFunction(() => window.HOST?.version === '9.9.9', null, { timeout: 20000 }); await a.up();
   assert.deepEqual((await a.ledger()).map(r => r.name), ['قبل التحديث']);
-  assert.equal(await a.f.locator('.upl').count(), 0); await a.f.locator('nav [data-v=ops]').click(); assert.match(await a.f.locator('#app').innerText(), /4,321/);
+  assert.equal(await a.f.locator('.upl').count(), 0); await a.f.locator('nav [data-v=ops]').click(); assert.equal(await a.val('n'), '4321');
   const k = await a.page.evaluate(() => caches.keys()); assert.ok(k.includes('fish-ledger-5.0.2')); assert.equal(k.filter(x => x.startsWith('shader-app-')).length, 1);
   await c.close(); await s2.close();
 });
