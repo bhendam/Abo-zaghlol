@@ -8,7 +8,7 @@ const DN=['الأحد','الاثنين','الثلاثاء','الأربعاء','�
 const dn=s=>DN[dt(s).getDay()],dm=s=>{const[,m,d]=s.split('-');return`${d}/${m}`};
 const friday=s=>plus(s,-((dt(s).getDay()+2)%7));
 const nf=new Intl.NumberFormat('en-US',{maximumFractionDigits:2});
-const m$=v=>nf.format(v),N=v=>`<span class="n">${v<0?'−'+nf.format(-v):nf.format(v)}</span>`;
+const m$=v=>nf.format(v+0),N=v=>`<span class="n">${v<0?'−'+nf.format(-v):nf.format(v)}</span>`;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);

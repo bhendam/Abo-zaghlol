@@ -1,6 +1,7 @@
 // التقارير جوه البرنامج: الأرقام من الدفتر، والرجوع لمكانه، والتسليم والملف
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { PHONE, app, buildTo, launch, serve, tmp } from './app.js';
 let s, b, dir;
@@ -74,4 +75,26 @@ test('ورقة التصفية من صفحة المصفّاة: PDF بيفتح و�
   await a.f.locator('[data-a=swa]').click(); await a.page.waitForFunction(() => window.sent);
   const [n, t, z] = await a.page.evaluate(() => sent); assert.match(n, /^تصفية .*\.pdf$/); assert.equal(t, 'application/pdf'); assert.ok(z > 5000); assert.equal(await a.on(), 'screens');
   clean(a); await a.c.close();
+});
+
+test('دفتر من غير رحلات، ومزرعة وردت بكش أكتر من اللي عندها: كل تبويبات الحسابات بتفتح، والبكش «له» على الشاشة والورقة', async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url), R = async (sel, n = 0) => a.rep.locator(sel).nth(n).click({ timeout: 5000 });
+  for (const [entityId, kind, name, x] of [['c1', 'client', 'عميل ألف', { farmId: 'f1', farmName: 'بحري' }], ['m1', 'merchant', 'مبيع ألف'], ['m2', 'merchant', 'مبيع باء']]) await a.run('setEntity', { entityId, kind, name, ...x });
+  await a.run('openBox', { loc: 'f1', intact: 20 }); await a.run('sale', { farmId: 'f1', merchantId: 'm1', boxes: 70, amount: 9600000 }, { openCycle: true });
+  await a.run('box', { from: 'm2', to: 'WH', intact: 5, damaged: 0 });
+  assert.deepEqual([await a.boxes('f1'), await a.boxes('m1'), await a.boxes('m2')], [-50, 70, -5]);
+  await a.f.locator('nav button', { hasText: 'التقارير' }).click(); await a.rep.locator('.t-hand').waitFor(); await R('[data-a=tab][data-v=kk]');
+  for (const t of await a.rep.locator('.tabs [data-a=kk]').evaluateAll(l => l.map(x => x.dataset.v))) { await R(`.tabs [data-a=kk][data-v="${t}"]`); await a.page.waitForTimeout(40); assert.equal(await a.rep.locator(`.tabs [data-v="${t}"].on`).count(), 1, t); }
+  assert.deepEqual(a.errors, []);
+  for (const [id, n] of [['f1', 50], ['m2', 5]]) {
+    await a.page.evaluate(id => HOST.show('reports', r => r.open('st', id, '')), id); await a.rep.locator('.t-st').waitFor(); await a.page.waitForTimeout(80);
+    const text = (await a.rep.locator('main').innerText()).replace(/[\u200e\u200f\u2066-\u2069]/g, '').replace(/\s+/g, ' ');
+    assert.match(text, new RegExp(`ل[هك]( عندنا)? ${n}(?!\\d)`), id); assert.doesNotMatch(text, new RegExp(`علي[هك] ${n}(?!\\d)`), id);
+    await a.rep.locator('[data-a=spf]').first().click(); await a.rep.locator('#pvs canvas').first().waitFor();
+    const [d] = await Promise.all([a.page.waitForEvent('download'), R('[data-a=psv]')]);
+    const paper = execFileSync('pdftotext', ['-layout', await d.path(), '-']).toString().replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+    assert.match(paper, /لك/, id); assert.ok(!paper.split('\n').some(l => new RegExp(`عليك\\s+${n}(?!\\d)|(?<!\\d)${n}\\s+عليك`).test(l)), id + paper);
+    await a.page.goBack(); await a.page.waitForTimeout(100);
+  }
+  assert.deepEqual(a.errors, []); await c.close();
 });

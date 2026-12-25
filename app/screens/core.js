@@ -87,6 +87,8 @@ const of=k=>db.E.filter(e=>e.kind==k),farms=c=>db.E.filter(e=>e.kind=='farm'&&e.
 const nm=id=>{if(id=='WH')return'المخزن';if(id=='#BUY')return'شراء جديد';if(id=='#LOST')return'فاقد';if(id=='#REC')return'تدوير';if(id=='#REP')return'استبدال';if(id=='#EXT')return'مصدر غير معروف';if(id=='#FIX')return'تصحيح';const e=X.E[id];if(!e)return'—';
  if(e.kind!='farm')return e.name;const c=X.E[e.c];return farms(e.c).length>1?`${c.name} · ${e.name}`:c.name};
 const open=(f,ty)=>X.live.filter(r=>r.f==f&&r.type!='settle'&&!X.cov.has(X.rt(r))&&(!ty||ty.includes(r.type)));
+// نوع الرحلة الافتراضي. الدفتر الجديد ممكن مايكونش فيه أي نوع رحلة
+const rt0=()=>of('route').find(r=>r.def)||of('route').find(r=>!r.off&&r.fk!='feed')||{id:'',sf:0,ff:0};
 const rtF=f=>{const s=f&&lastOf('settle',r=>r.f==f&&r.pc);return s?[s.pc,100]:[db.num,db.den]};
 const comm=(t,n,d)=>d>0?round50(t*n/d):0;
 // السالب عادي: بيتكتب كلام. المبيع اللي دفع زيادة أو رجّع زيادة «ليه عندك»
