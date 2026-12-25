@@ -1,7 +1,7 @@
 // من سجل الحسابات لشكل البيانات اللي شاشات السمك بتقراه (db و X). قراءة بس: كل رصيد من state، ومافيش حساب جديد هنا.
 import { rootOf } from '../../src/ref.js';
 import { diffOf } from '../../src/rules.js';
-import { moneyEffects, boxEffects } from '../../src/derive.js';
+import { moneyEffects, boxEffects, sameFigures } from '../../src/derive.js';
 import { tripSuggestions, iceMissing } from '../../src/trips.js';
 import { expenseDays } from '../../src/alerts.js';
 import { buyerAges } from '../../src/buyers.js';
@@ -15,9 +15,30 @@ const L = v => (v || 0) / 100;
 const loc = x => LOC[x] || x;
 const FEED = { feed_sale: 'نقل علف', feed_trip: 'رحلة مكونات علف', feed_deduct: 'خصم علف من التصفية' };
 
+/* اختيارات الفرق على تصفية مدفوعة، بالترتيب.
+   دفعة اتعدّلت بعد «اتحاسبنا» والرد «لسه في حسابه»: السجل فيه تأكيد بعكس المقفول بالظبط. للشاشة ده نفس المبلغ واختياره اتغيّر، مش فرق جديد عكسه.
+   علامته: نفس أرقام اللي قبله، أو (0.1.4) تأكيد تاني في نفس العملية */
+function closesOf(idx, s) {
+  const recs = idx.confirms.get(s.id) || [], out = [];
+  s.confirms.forEach((x, i) => {
+    const v = x.closed + x.kept;
+    if (!v) return;
+    const again = sameFigures(recs[i], recs[i - 1] || idx.recs.get(s.id)) || recs[i + 1]?.opId === recs[i].opId, undone = again ? trailing(out, -v) : null;
+    if (undone) { undone.reverse().forEach(j => out.splice(j, 1)); out.push({ id: x.id, date: x.date, amt: L(-v), cl: x.kept ? 'out' : 'keep', back: 1 }); }
+    else out.push({ id: x.id, date: x.date, amt: L(v), cl: x.kept ? 'keep' : 'out' });
+  });
+  return out;
+}
+// أماكن آخر «اتحاسبنا» اللي مجموعهم v بالظبط، أو null
+function trailing(list, v) {
+  const at = [];
+  for (let j = list.length - 1, sum = 0; j >= 0; j--) if (list[j].cl === 'out') { at.unshift(j); sum += Math.round(list[j].amt * 100); if (sum === v) return at; }
+  return null;
+}
+
 export const screenEntity = e => ({
   id: e.entityId, kind: KIND[e.kind], name: e.name, ...(e.archived ? { off: 1 } : {}),
-  ...(e.kind === 'farm' ? { c: e.clientId } : {}),
+  ...(e.kind === 'farm' ? { c: e.clientId, ...(e.noIce ? { ni: 1 } : {}) } : {}),
   ...(e.kind === 'farm' || e.kind === 'route' ? { def: e.isDefault ? 1 : 0 } : {}),
   ...(e.kind === 'factory' ? { sp: L(e.price), fp: L(e.farmPrice ?? e.price) } : {}),
   ...(e.kind === 'route' ? { sf: L(e.fare), ff: L(e.farmFare ?? e.fare), fk: e.business } : {}),
@@ -85,8 +106,7 @@ export function project(state, ledger, { today }) {
   const settle = s => {
     const r = idx.recs.get(s.id), fix = diffOf(idx, s.id);
     // فرق كل تأكيد على مزرعة مدفوعة: adj اتحاسبوا عليه بره، وkp لسه في الرصيد، وcf التأكيدات نفسها عشان الاختيار يتغيّر
-    const cf = s.confirms.filter(x => x.closed || x.kept).map(x => ({ id: x.id, date: x.date, amt: L(x.closed + x.kept), cl: x.kept ? 'keep' : 'out' }));
-    const adj = s.confirms.reduce((t, x) => t + x.closed, 0), kp = s.confirms.reduce((t, x) => t + x.kept, 0);
+    const cf = closesOf(idx, s), sum = cl => cf.reduce((t, x) => t + (x.cl === cl ? x.amt * 100 : 0), 0), adj = Math.round(sum('out')), kp = Math.round(sum('keep'));
     const xd = s.costDiff;
     return { ...base(r), type: 'settle', f: s.farmId, ids: (inside.get(s.id) || []).filter(x => !fix || x !== rootOf(fix)), comm: L(s.commissionNow), ...(feedCut.get(s.id) ? { fd: L(feedCut.get(s.id).amount) } : {}), base: L(s.totalNow), net: L(s.pending ? s.pending.oldNet : s.net),
       ...(s.den === 100 ? { pc: s.num } : {}), ...(xd ? { xd: L(xd), xr: fix.note } : {}), ...(adj ? { adj: L(adj) } : {}), ...(kp ? { kp: L(kp) } : {}), ...(cf.length ? { cf } : {}), ...(s.pending ? { pnd: 1, now: L(s.net), ...(s.pending.outside ? { out: { was: L(s.pending.outside.was), now: L(s.pending.outside.now) } } : {}) } : {}) };

@@ -70,7 +70,7 @@ export function tripWarnings(state) {
    تلج منسي = فلوس ضايعة، فبيفضل ظاهر لحد ما المستخدم يرد. مابيمنعش حاجة ومالوش رقم */
 export function iceMissing(state) {
   const key = r => r.date + '|' + r.farmId, answered = new Set(state.live.filter(r => r.type === 'ice' || r.type === 'ice_dismiss').map(key)), days = new Map();
-  for (const r of state.live) if (r.type === 'sale' && !answered.has(key(r))) days.set(key(r), { farmId: r.farmId, date: r.date });
+  for (const r of state.live) if (r.type === 'sale' && !answered.has(key(r)) && !state.idx.entities.get(r.farmId).noIce) days.set(key(r), { farmId: r.farmId, date: r.date });
   return [...days.values()];
 }
 export function iceSuggestion(state, farmId, date) {

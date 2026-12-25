@@ -5,13 +5,13 @@ import * as feed from '../engine/feed.js';
 import * as money from '../engine/money.js';
 import { exportBook } from '../engine/backup.js';
 import { project } from './project.js';
-import { stepsOf } from './writer.js';
+import { confirmSteps, stepsOf } from './writer.js';
 import { makeBook } from './book.js';
 import { formal } from './words.js';
 import * as figures from './figures.js';
 import { shareFile, download, pickFile } from './files.js';
 
-const VERSION = '0.1.4', NAME = 'الشادر';
+const VERSION = '0.1.5', NAME = 'الشادر';
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
 const sample = q.has('sample'), DB = sample ? 'daftar2-sample' : 'daftar2', KEY = (sample ? 'shader-sample-' : 'shader-');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -180,7 +180,7 @@ $('#strip').onclick = e => ({ reload: () => location.reload(), real: () => openS
 function openSample(on) { const u = new URL(location.href); u.search = on ? '?sample' : ''; location.replace(u); }
 
 const HOST = window.HOST = {
-  version: VERSION, name: NAME, sample, key: KEY, project, stepsOf, commissionOf: money.commissionOf,
+  version: VERSION, name: NAME, sample, key: KEY, project, stepsOf, confirmSteps, commissionOf: money.commissionOf,
   engine: { ...derive, ...feed, ...money }, figures, ask, show, backup, backupNow, restore, asides, openSample, api: n => views[n]?.api, guard: arm, shareFile, download, theme,
   loaded: load, // شاشة تجهز من غير ما تظهر
   words: e => formal(e.message),

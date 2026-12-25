@@ -196,13 +196,42 @@ test('تعديل عمولة ونسبة ومصاريف تصفية مدفوعة: �
   const s = k.last('settle'), tx = k.push({ ...strip(s), rep: s.id, comm: 3000 }); assert.deepEqual([tx.asks, k.cash('f1'), k.last('settle').pnd], [[], 93000, undefined]);
 });
 
-test('دفعة اتعدّلت بعد «اتحاسبنا»: التصفية بترجع محتاجة تأكيد، والرصيد بيتعرض قبل وبعد', () => {
-  const k = kit();
+test('دفعة اتعدّلت بعد «اتحاسبنا»: نفس الفرق بيتسأل عليه، والرصيد مابيتحرّكش غير بـ«لسه في حسابه»، والاختيار بيتغيّر بعدها', () => {
+  for (const cl of ['out', 'keep']) {
+    const k = kit(), S = () => k.last('settle'), save = (x = {}, o) => k.push({ ...strip(S()), rep: S().id, ...x }, o), view = () => [S().pnd, S().adj, S().kp, S().cf.map(x => [x.amt, x.cl]), k.cash('f1')];
+    k.push({ type: 'sale', f: 'f1', m: 'm1', boxes: 70, amt: 96000 }); k.push({ type: 'settle', f: 'f1', ids: [], comm: 4000, base: 96000, net: 92000 }); k.push({ type: 'payF', f: 'f1', amt: 92000 });
+    save({ comm: 3000, cl: 'out' }); assert.equal(k.cash('f1'), 0);
+    k.edit('payF', { amt: 50000 }); assert.deepEqual([S().pnd, S().out, k.cash('f1')], [1, { was: 1000, now: 1000 }, 42000]);
+    const n = k.ledger.length; assert.throws(() => save(), e => e.code === 'CONFIRM' && e.close === 100000); assert.equal(k.ledger.length, n);
+    const tx = save({ cl }); assert.deepEqual(tx.asks, [{ kind: 'close', amount: 100000, diff: 0, pick: cl, before: 4200000, after: cl === 'keep' ? 4300000 : 4200000 }]);
+    const out = [undefined, 1000, undefined, [[1000, 'out']], 42000], keep = [undefined, undefined, 1000, [[1000, 'keep']], 43000];
+    assert.deepEqual(view(), cl === 'out' ? out : keep);
+    // رأيه اتغيّر رايح جاي: الرصيد بيمشي مع المكتوب
+    for (const to of cl === 'out' ? ['keep', 'out', 'keep'] : ['out', 'keep', 'out']) { save({ ch: { id: S().cf[0].id, cl: to } }); assert.deepEqual(view(), to === 'out' ? out : keep, `${cl} ${to}`); }
+  }
+});
+
+test('دفعة اتعدّلت وبيعة كمان: السؤال على الجديد الأول، والتصفية تفضل مستنية لحد إجابة القديم', () => {
+  const k = kit(), S = () => k.last('settle'), save = x => k.push({ ...strip(S()), rep: S().id, ...x });
   k.push({ type: 'sale', f: 'f1', m: 'm1', boxes: 70, amt: 96000 }); k.push({ type: 'settle', f: 'f1', ids: [], comm: 4000, base: 96000, net: 92000 }); k.push({ type: 'payF', f: 'f1', amt: 92000 });
-  let s = k.last('settle'); k.push({ ...strip(s), rep: s.id, comm: 3000, cl: 'out' }); assert.equal(k.cash('f1'), 0);
-  k.edit('payF', { amt: 50000 }); s = k.last('settle'); assert.deepEqual([s.pnd, s.out], [1, { was: 1000, now: 0 }]);
-  const before = k.cash('f1'), tx = k.push({ ...strip(s), rep: s.id });
-  assert.deepEqual([tx.asks, k.cash('f1'), k.last('settle').pnd], [[{ kind: 'balance', before: before * 100, after: 4300000 }], 43000, undefined]);
+  save({ comm: 3000, cl: 'out' }); k.edit('payF', { amt: 91500 }); k.edit('sale', { amt: 90000 });
+  const cash = k.cash('f1'); let asks = 0;
+  for (let i = 0; i < 3 && S().pnd; i++) { asks += save({ net: S().now, cl: 'out' }).asks.length; }
+  assert.equal(S().pnd, undefined); assert.ok(asks >= 1);
+  assert.equal(k.cash('f1'), Math.round(cash - S().cf.slice(1).reduce((t, x) => t + (x.cl === 'out' ? x.amt : 0), 0)));
+});
+
+test('مزرعة لا تأخذ ثلج: العلامة بتتحفظ مع عميل جديد وقديم، وبتتشال مع حفظة الثلج نفسها', () => {
+  const k = kit(), ni = f => k.p.X.E[f].ni, asks = () => k.p.X.ice.filter(x => (x.f || x.farmId) === 'f1').length;
+  k.push({ type: 'sale', f: 'f1', m: 'm1', boxes: 70, amt: 96000 }); assert.equal(asks(), 1);
+  k.do(db => { db.E.find(e => e.id === 'f1').ni = 1; }); assert.deepEqual([ni('f1'), asks()], [1, 0]);
+  k.do(db => { db.E.find(e => e.id === 'f1').name = 'اسم تاني'; }); assert.equal(ni('f1'), 1);
+  const ops = k.ledger.length;
+  k.do(db => { delete db.E.find(e => e.id === 'f1').ni; db.L.push({ id: 'ic', op: 'ic', date: D, type: 'ice', f: 'f1', i: 'i1', q: 5, sp: 50, fp: 55 }); });
+  assert.deepEqual([ni('f1'), k.last('ice').q, new Set(k.ledger.slice(ops).map(r => r.opId)).size], [undefined, 5, 1]);
+  k.do(db => { db.E.find(e => e.id === 'f1').ni = 1; }); k.do(db => { db.E.find(e => e.id === 'f1').ni = 0; }); assert.equal(ni('f1'), undefined);
+  k.do(db => { db.E.push({ id: 'c9', kind: 'client', name: 'جديد' }, { id: 'f9', kind: 'farm', name: 'جديد', c: 'c9', def: 1, ni: 1 }, { id: 'f8', kind: 'farm', name: 'تانية', c: 'c9', def: 0, ni: 1 }); });
+  assert.deepEqual([ni('f9'), ni('f8'), k.p.X.E.f9.def], [1, 1, 1]);
 });
 
 test('التصفية: عمولة وفرق مصاريف، وتعديل فاتورتها بيستنى تأكيد، وتأكيدها، وتصحيحها', () => {

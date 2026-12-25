@@ -69,14 +69,15 @@ test('تصليح فاتورة مزرعة مدفوعة: «اتحاسبنا» ول
     // الباقي له لسه ماتدفعش: الزيادة بتدخل رصيده من غير سؤال. ولو متحاسب: السؤال بيظهر
     if (pick === 'keep') { assert.match(await a.f.locator('.kpt').innerText(), /1,150 له/); await press('s'); }
     assert.equal(await a.page.locator('#dlg button').count(), 0); assert.equal(await a.cash('f1'), pick === 'out' ? 4850 : 0); assert.equal(await a.page.evaluate(() => HOST.book.state.settlements[0].commissionNow), 300000);
-    // الدفعة اتلغت بعد «اتحاسبنا»: التصفية بترجع محتاجة تأكيد، والتأكيد بيقفلها
+    // الدفعة اتلغت بعد «اتحاسبنا»: بيسأل على نفس الفرق، و«اتحاسبنا» مابتحرّكش الرصيد، وتغيير الرأي بيرجّعه
     await a.page.evaluate(() => { const b = HOST.book, p = b.state.live.find(r => r.type === 'farm_payment'); return b.commit(b.begin().add([{ op: 'cancel', input: { id: p.id } }]), { from: 'test' }); });
     if (pick === 'keep') {
-    assert.equal(await a.page.evaluate(() => !!HOST.book.state.settlements[0].pending), true); const cash = await a.cash('f1');
-    await a.f.evaluate(id => APP.open('edit', id, ''), e.id); await a.save(); if (await a.page.locator('#dlg [data-v=y]').count()) await a.dlg('y');
-    assert.equal(await a.page.evaluate(() => !!HOST.book.state.settlements[0].pending), false); assert.ok(await a.cash('f1') > cash);
+      const pend = () => a.page.evaluate(() => !!HOST.book.state.settlements[0].pending), was = await a.cash('f1'); assert.equal(await pend(), true);
+      const open = async () => { await a.f.evaluate(id => APP.open('edit', id, ''), e.id); await a.f.locator('.kp2').waitFor(); };
+      await open(); await a.page.screenshot({ path: tmp() + '/ask.png' }); assert.match(await a.f.locator('.kpt').innerText(), /4,850 له/); assert.ok((await a.f.locator('.kp2').innerText()).includes('97,000'));
+      await press('s'); assert.deepEqual([await pend(), await a.cash('f1'), await a.page.locator('#dlg button').count()], [false, was, 0]);
+      const second = await a.page.evaluate(() => HOST.book.state.live.find(r => r.type === 'farm_payment')); assert.equal(second, undefined);
     }
-    assert.equal(await a.cash('f1'), 97000);
     assert.deepEqual(a.errors, []); await c.close();
   }
 });

@@ -115,15 +115,15 @@ export function derive(ledger, { asOf } = {}) {
   for (const st of settlements.values()) {
     st.confirms = (idx.confirms.get(st.id) || []).map(({ id, date, note, closed, kept = 0 }) => ({ id, date, note, closed, kept }));
     const base = idx.confirms.get(st.id)?.at(-1) || idx.recs.get(st.id);
-    const oldNet = base.total - base.commission - base.costTotal;
+    const oldNet = net(base);
     st.net = st.totalNow - st.commissionNow - st.costsNow;
-    st.pending = st.totalNow === base.total && st.costsNow === base.costTotal && st.commissionNow === base.commission ? null
+    st.pending = sameFigures({ total: st.totalNow, commission: st.commissionNow, costTotal: st.costsNow }, base) ? null
       : { oldNet, newNet: st.net, diff: st.net - oldNet };
   }
 
   for (const st of settlements.values()) {
-    const o = outsideNow(idx, live, st);
-    if (o.moved) st.pending = { oldNet: st.net, newNet: st.net, diff: 0, ...st.pending, outside: { was: o.was, now: o.now } };
+    const { again } = outsideNow(idx, live, st);
+    if (again) st.pending = { oldNet: st.net, newNet: st.net, diff: 0, ...st.pending, outside: { was: again, now: again } };
   }
 
   // المؤرشف داخل الإجمالي دايماً
@@ -167,16 +167,19 @@ export function clientSummary(state, clientId) {
 export const expectedNet = (state, farmId, num, den) =>
   (state.cash.get(farmId) || 0) - commissionOf(state.cycles.get(farmId).total, num, den);
 
-/* اللي المفروض يتحاسب بره من فرق تصفية متعدّلة، بالمدفوع زي ما هو دلوقتي.
-   العادي: على الفرق الجديد لوحده. ولو دفعة كانت موجودة وقت «اتحاسبنا» اتعدّلت أو اتلغت بعده، الحسبة بتتعاد من التأكيد ده:
-   was اللي متسجّل بره، now اللي المفروض، وmoved إن الاتنين اختلفوا.
+const net = c => c.total - c.commission - c.costTotal;
+export const sameFigures = (a, b) => ['total', 'commission', 'costTotal'].every(k => a[k] === b[k]);
+/* اللي بيتسأل عليه في تأكيد تصفية متعدّلة، بالمدفوع زي ما هو دلوقتي:
+   now الجزء اللي كان اتدفع من الفرق الجديد.
+   again اللي «اتحاسبنا» عليه قبل كده، ودفعة كانت موجودة وقتها اتعدّلت أو اتلغت بعده فالحسبة بقت غير كده. البرنامج مابيرجّعوش لوحده، بيسأل عليه تاني.
    extra: زيادة في صافي التصفية لسه مانزلتش السجل */
 export function outsideNow(idx, live, st, extra = 0) {
-  const confirms = idx.confirms.get(st.id) || [], net = c => c.total - c.commission - c.costTotal, diff = (st.pending?.diff || 0) + extra;
-  const order = c => idx.order.get(rootOf(c)), last = confirms.at(-1), plain = { was: 0, moved: false };
-  const fixes = last ? idx.paidFixes.filter(p => p.farmId === st.farmId && p.at > order(last)) : [];
-  const from = confirms.findIndex(c => c.closed && fixes.some(p => idx.order.get(p.root) < order(c)));
-  if (!st.pending && from < 0) return { ...plain, now: 0 };
+  const confirms = idx.confirms.get(st.id) || [], prev = i => confirms[i - 1] || idx.recs.get(st.id), order = c => idx.order.get(rootOf(c));
+  // تأكيد بنفس أرقام اللي قبله = إجابة على سؤال الدفعة، فاللي قبله اتقفل
+  const answered = Math.max(-1, ...confirms.filter((c, i) => sameFigures(c, prev(i))).map(order));
+  const fixes = idx.paidFixes.filter(p => p.farmId === st.farmId && p.at > answered);
+  const hit = c => c.closed && fixes.some(p => idx.order.get(p.root) < order(c) && p.at > order(c)), from = confirms.findIndex(hit);
+  if (!st.pending && from < 0) return { now: 0, again: 0 };
   const stages = [], seen = []; // [الباقي بعد كل تصفية وبعد المدفوعات اللي وراها]، ورقم كل تصفية
   for (const r of statement({ live }, st.farmId)) {
     if (r.id === st.id || (stages.length && r.type === 'settlement')) { stages.push(r.after); seen.push(r.id); }
@@ -188,12 +191,13 @@ export function outsideNow(idx, live, st, extra = 0) {
     }
   }
   const part = (d, shift) => outsidePart(d, stages.map(s => s + shift));
-  if (from >= 0) {
-    const redo = confirms.slice(from), sum = k => redo.reduce((t, c) => t + (c[k] || 0), 0), was = sum('closed');
-    const old = net(last) - net(confirms[from - 1] || idx.recs.get(st.id)) - sum('kept');
-    if (part(old, was + extra - diff) !== was) return { was, now: part(old + diff, was + extra), moved: true };
+  let again = 0;
+  if (from >= 0) { // المقفول بره لسه معقول طول ما هو في حدود اللي اندفع زيادة أو ناقص بالمدفوع الصح
+    const was = confirms.slice(from).reduce((t, c) => t + c.closed, 0);
+    const max = part(net(confirms.at(-1)) - net(prev(from)), was - (st.pending?.diff || 0));
+    if (was < Math.min(0, max) || was > Math.max(0, max)) again = was;
   }
-  return { ...plain, now: part(diff, extra) };
+  return { now: part((st.pending?.diff || 0) + extra, extra), again };
 }
 
 // كشف حساب جهة: كل حركة والرصيد بعدها

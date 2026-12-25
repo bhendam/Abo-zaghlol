@@ -16,7 +16,7 @@ const KINDS = ['client', 'farm', 'merchant', 'driver', 'factory', 'route', 'feed
 const COMMON = { id: 'text', opId: 'text', type: 'text', date: 'date', createdAt: 'text', note: 'text?', replaces: 'text?', root: 'text?', seq: 'any?', prevHash: 'any?', hash: 'any?' };
 
 const SHAPES = {
-  entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', farmPrice: 'zero?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', maker: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
+  entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', price: 'pos?', farmPrice: 'zero?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', maker: 'bool?', noIce: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
   company: { name: 'text?', phone: 'any?', logo: 'any?' },
   cycle_open: { farmId: 'farm' },
   settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?', num: 'ratio?', den: 'ratio?', boxCounts: 'counts?', iceCounts: 'counts?', farmItems: 'names?', companyItems: 'names?', discountReasons: 'names?', plus: 'names?', feedOverPct: 'ratio?', feedInSettle: 'bool?', feedItems: 'names?', feedOfficeItems: 'names?' },
@@ -254,6 +254,7 @@ const EXTRA = {
     else if (r.clientId) fail('PARTY', 'العميل بيتحدد للمزرعة بس');
     if (r.isDefault !== undefined && r.kind !== 'farm' && r.kind !== 'route') fail('FIELD', 'الافتراضي للمزرعة ونوع المشوار بس');
     if (r.maker !== undefined && r.kind !== 'feed_supplier') fail('FIELD', 'المصنّع من موردين العلف بس');
+    if (r.noIce !== undefined && r.kind !== 'farm') fail('FIELD', '«مابتاخدش تلج» للمزرعة بس');
     if (old && old.kind !== r.kind) fail('PARTY', 'نوع الجهة مايتغيّرش');
   },
   company(x, r) {

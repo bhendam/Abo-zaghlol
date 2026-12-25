@@ -5,7 +5,7 @@ import * as feed from '../../src/feed.js';
 import * as money from '../../src/money.js';
 import { exportBook } from '../../src/backup.js';
 import { project } from './project.js';
-import { stepsOf } from './writer.js';
+import { confirmSteps, stepsOf } from './writer.js';
 import { makeBook } from './book.js';
 import { formal } from './words.js';
 import * as figures from './figures.js';
@@ -180,7 +180,7 @@ $('#strip').onclick = e => ({ reload: () => location.reload(), real: () => openS
 function openSample(on) { const u = new URL(location.href); u.search = on ? '?sample' : ''; location.replace(u); }
 
 const HOST = window.HOST = {
-  version: VERSION, name: NAME, sample, key: KEY, project, stepsOf, commissionOf: money.commissionOf,
+  version: VERSION, name: NAME, sample, key: KEY, project, stepsOf, confirmSteps, commissionOf: money.commissionOf,
   engine: { ...derive, ...feed, ...money }, figures, ask, show, backup, backupNow, restore, asides, openSample, api: n => views[n]?.api, guard: arm, shareFile, download, theme,
   loaded: load, // شاشة تجهز من غير ما تظهر
   words: e => formal(e.message),

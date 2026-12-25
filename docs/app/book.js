@@ -19,7 +19,6 @@ export function makeTx(ledger, state, { opId, late, close, now = () => new Date(
     if (e.code === 'CONFIRM' && e.settlementId) { if (op !== 'fixSettlement') tx.touched.add(e.settlementId); return { acceptNetDelta: e.netDelta }; }
     // «اتحاسبنا» ولا «لسه في حسابه»: من الشاشة أو من السؤال. من غير اختيار الحفظة بتقف، ومافيش اختيار بيتاخد لوحده
     if (e.code === 'CONFIRM' && e.close !== undefined) {
-      if (!e.close) { tx.asks.push({ kind: 'balance', before: e.before, after: e.after }); return { acceptClose: 0 }; } // دفعة اتغيّرت بعد «اتحاسبنا»
       const pick = said || close;
       if (pick !== 'out' && pick !== 'keep') return null;
       tx.asks.push({ kind: 'close', amount: e.close, diff: e.diff, pick, before: e.before, after: e.after + (pick === 'keep' ? e.close : 0) });

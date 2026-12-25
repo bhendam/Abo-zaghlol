@@ -75,3 +75,4 @@
 .drd{padding:0 10px}.drh{position:relative;width:100%;display:flex;align-items:center;gap:10px;min-height:54px;padding-inline-end:30px;text-align:start}.drh b{flex:1;font-size:17px}.drh .n,.drh .nw{font-weight:700;font-size:17px}.drh .cv{position:absolute!important;top:50%!important;bottom:auto!important;inset-inline-end:2px!important;margin-top:-12px}.drd .sht{margin-bottom:10px}
 .hsm.s5{display:grid;grid-template-columns:repeat(3,auto);gap:10px 12px;justify-content:space-between}
 .hout{margin:0 0 6px;font-size:13px;line-height:1.3}
+.hsc .hvt{max-width:none;padding:4px 14px 0}.hsc .hvt div{min-height:31px}.hsc .hvt div:first-child{border-top:0}.hsc .hvt b{font-size:16px}.hsc .hvt .hv b{color:var(--ink);font-size:18px}

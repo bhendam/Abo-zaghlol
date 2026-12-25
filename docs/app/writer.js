@@ -86,7 +86,8 @@ function edit(r, old, source, state) {
     return out;
   }
   if (r.type === 'settle') {
-    if (r.ch) return [step('changeClose', { id: r.ch.id, keep: r.ch.cl === 'keep' })]; // «اتحاسبنا» بقت «لسه في حسابه» أو العكس
+    // «اتحاسبنا» بقت «لسه في حسابه» أو العكس. التأكيد اللي رجّع مقفول قديم متسجّل بالسالب، فاختياره معكوس
+    if (r.ch) return [step('changeClose', { id: r.ch.id, keep: (r.ch.cl === 'keep') !== !!old.cf?.find(x => x.id === r.ch.id)?.back })];
     const st = state.settlements.find(s => s.id === id);
     if (r.date === old.date) {
       // العمولة والنسبة وفرق المصاريف بيتصلّحوا على التصفية نفسها، وبعدها التأكيد في نفس الحفظة
@@ -97,7 +98,7 @@ function edit(r, old, source, state) {
       else if (diff && r.xr && r.xr !== diff.note) fix.note = r.xr;
       const { note, ...change } = fix;
       return [...(Object.keys(change).length > 1 ? [step('fixSettlement', change)] : []), ...(note ? [step('edit', { id: diff.id, note })] : []),
-        now => now.settlements.find(s => s.id === id).pending ? { op: 'reconfirm', input: { id }, close: r.cl } : null,
+        ...confirmSteps(id, r.cl),
         ...(fd === (cut?.amount || 0) ? [] : [!cut ? step('feedDeduct', { settlementId: id, amount: fd }) : fd ? step('edit', { id: cut.id, amount: fd }) : cancel(cut.id)])];
     }
     return [cancel(id), settle({ ...r, xd: r.xd || 0 })];
@@ -121,9 +122,15 @@ function records(db, base, source, state) {
   return out;
 }
 
+/* تأكيد التصفية. لو الأرقام الجديدة مافيهاش سؤال ولسه فيه سؤال قديم (دفعة اتعدّلت بعد «اتحاسبنا»)، الاختيار بتاعه هو وبيتأكد في نفس الحفظة.
+   لو السؤالين موجودين، ده للجديد بس، والتصفية تفضل مستنية للقديم */
+export const confirmSteps = (id, cl) => {
+  const again = s => s.settlements.find(x => x.id === id).pending ? { op: 'reconfirm', input: { id }, close: cl } : null;
+  return [again, (s, recs) => { const c = recs.findLast(r => r.type === 'settlement_confirm'); return c && !c.closed && !c.kept ? again(s) : null; }];
+};
 const fields = e => ({
   kind: ENGINE_KIND[e.kind], name: e.name, archived: e.off ? true : undefined,
-  ...(e.kind === 'farm' ? { clientId: e.c, isDefault: e.def ? true : undefined } : {}),
+  ...(e.kind === 'farm' ? { clientId: e.c, isDefault: e.def ? true : undefined, noIce: e.ni ? true : undefined } : {}),
   ...(e.kind === 'ice' ? { price: c(e.sp), farmPrice: c(e.fp) } : {}),
   ...(e.kind === 'route' ? { business: e.fk || 'fish', fare: c(e.sf), farmFare: c(e.ff), isDefault: e.def ? true : undefined } : {}),
 });
@@ -138,7 +145,7 @@ function entities(db, base, newId) {
       out.push(step('setEntity', { entityId: newId(), ...f }));
     } else if (isNew(e)) {
       const { kind, name, ...f } = fields(e), first = e.kind === 'client' && (db.E.find(x => x.c === e.id && isNew(x) && x.def) || db.E.find(x => x.c === e.id && isNew(x)));
-      if (first) { done.add(first.id); out.push(step('setEntity', { entityId: e.id, kind, name, farmId: first.id, farmName: first.name })); }
+      if (first) { done.add(first.id); out.push(step('setEntity', { entityId: e.id, kind, name, farmId: first.id, farmName: first.name })); if (first.ni) out.push(step('setEntity', { entityId: first.id, noIce: true })); }
       else out.push(step('setEntity', { entityId: e.id, kind, name, ...f }));
     } else {
       const p = patchOf(fields(was.get(e.id)), fields(e));
@@ -146,6 +153,7 @@ function entities(db, base, newId) {
       // «مش افتراضية» لوحدها مالهاش خطوة: الحسابات بتشيل القديمة لما واحدة تانية تبقى الافتراضية
       if (p.isDefault === null) { delete p.isDefault; if (!Object.keys(p).length) continue; }
       if (p.archived === null) p.archived = false;
+      if (p.noIce === null) p.noIce = false;
       (p.archived ? late : out).push(step('setEntity', { entityId: e.id, ...p }));
     }
   }

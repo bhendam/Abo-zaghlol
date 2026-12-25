@@ -14,7 +14,11 @@ const dirty=()=>[...dayM().values()].filter(x=>x.ch.length);
 // التلج: سحبة مسجّلة على المصنع تستنى تأكيد على المزرعة. من غير سحبة العدد فاضي
 // لو كتبت سعر تاني للعميل النهارده، هو اللي يتقترح لآخر اليوم
 const fpD=i=>lastOf('ice',r=>r.i==i&&r.fp&&!r.wt&&(r.cf||r.ic2)&&mk(new Date(r.at||0))==today()&&r.fp!=X.E[i]?.fp)?.fp;
-const iceS=(f,date)=>{if(!f)return null;const w=X.live.find(r=>r.type=='ice'&&r.wt&&r.f==f&&r.date==date);if(w)return w;if(has('ice',{f,date}))return null;const l=lastOf('ice',r=>r.f==f)||lastOf('ice',()=>1),i=l&&live(X.E[l.i])?l.i:of('ice').find(live)?.id,e=X.E[i];return e?{i,q:0,sp:e.sp,fp:fpD(i)??e.fp}:null};
+// مزرعة لا تأخذ ثلج: ni عليها، فمايتطلبش تأكيده كل يوم. أول ثلج يتسجّل لها بيشيلها وترجع تتسأل
+const noIce=f=>!!X.E[f]?.ni,iceBk=R=>R.forEach(r=>{if(r.type=='ice'&&r.q&&noIce(r.f))X.E[r.f].ni=0});
+// اختيارها يتعرض بعد «لا يوجد»، لمزرعة ماتسجّلش لها ثلج أبدًا. مايتاخدش لوحده، عشان يوم منسي مايسكتش
+const nicX=f=>f&&!noIce(f)&&!X.live.some(r=>r.type=='ice'&&r.f==f)?{a:'nic',v:f,t:'لا تأخذ ثلج'}:0;
+const iceS=(f,date)=>{if(!f)return null;const w=X.live.find(r=>r.type=='ice'&&r.wt&&r.f==f&&r.date==date);if(w)return w;if(has('ice',{f,date})||noIce(f))return null;const l=lastOf('ice',r=>r.f==f)||lastOf('ice',()=>1),i=l&&live(X.E[l.i])?l.i:of('ice').find(live)?.id,e=X.E[i];return e?{i,q:0,sp:e.sp,fp:fpD(i)??e.fp}:null};
 const cfI=(w,x={})=>{const{id,op,at,wt,rep,...o}=w;return{...o,...x,rep:id,cf:1}};
 const iceV=d=>d.qt?num(d.q):iceS(d.a,d.date)?.q||0;
 const pendC=d=>[...(iceS(d.a,d.date)&&!d.ic?['ice']:[]),...cars(d).filter(id=>!car(d,id).st)];
@@ -25,7 +29,8 @@ const dayT=(f,x)=>{const s=dayS(f,x);return s.ch.length?' · <i class="tw">عُ�
 const setI=(d,s)=>{if(!d.qt&&s){if(s.d)d.idr=s.d;d.i=s.i;d.sp=String(s.sp);d.fp=String(s.fp)}};
 Object.assign(X2,{ics(v){const d=S.d;if(v=='y'&&!iceV(d)){d.act='q';d.fresh=1;return}d.ic=v=='0'?'':v;d.act=''},allc(){const d=S.d;if(iceS(d.a,d.date)&&!d.ic){if(iceV(d))d.ic='y';else{d.act='q';d.fresh=1}}cars(d).forEach(id=>{const t=car(d,id);t.st||='y'})},
  cday(v){const[a,date]=v.split('|'),b=S.d;begin('exp',{a,date,day:1});if(b)S.d.bk=b;setI(S.d,iceS(a,date))},okd(v){const[f,date]=v.split('|');mark=db.L.length;db.L.push({id:uid(),op:uid(),type:'dayok',f,date});calc();store();say('تم تأكيد التعديل')},
- iq(v){const[i,y]=v.split('|'),t=iceQ()[i],s=iceS(t.f,t.date);if(y=='e'||(y=='y'&&(!s?.id||cvd(t.f,t.date)))){X2.cday(t.f+'|'+t.date);S.d.act='q';S.d.fresh=1;return}mark=db.L.length;db.L.push({id:uid(),op:uid(),date:t.date,f:t.f,...(s?.id?cfI(s,y=='y'?{}:{fp:0}):{type:'no',what:'ice'})});calc();store();say(y=='y'?`تم تأكيد الثلج: ${s.q} بلاطة على ${nm(t.f)}`:'تم: لا يوجد ثلج')}});
+ iq(v){const[i,y]=v.split('|'),t=iceQ()[i],s=iceS(t.f,t.date);if(y=='e'||(y=='y'&&(!s?.id||cvd(t.f,t.date)))){X2.cday(t.f+'|'+t.date);S.d.act='q';S.d.fresh=1;return}mark=db.L.length;db.L.push({id:uid(),op:uid(),date:t.date,f:t.f,...(s?.id?cfI(s,y=='y'?{}:{fp:0}):{type:'no',what:'ice'})});calc();store();say(y=='y'?`تم تأكيد الثلج: ${s.q} بلاطة على ${nm(t.f)}`:'تم: لا يوجد ثلج',1,y=='y'?0:nicX(t.f))},
+ nic(f){X.E[f].ni=1;calc();store();say(`لن يُطلب تأكيد ثلج ${nm(f)} كل يوم`,0,{a:'ed',v:'client|'+X.E[f].c,t:'تعديل'})}});
 {const t0=X2.tq,v0=X2.void,e0=X2.edit;X2.tq=v=>{const[i,y]=v.split('|'),t=tripQ()[i];if(y=='y'&&cvd(t.f,t.date))X2.cday(t.f+'|'+t.date);else t0(v)};
  X2.edit=id=>{const b=S.d;e0(id);if(b&&S.d!=b)S.d.bk=b};X2.void=id=>{const d=S.d;v0(id);S.d=bkD(d)}}
 
