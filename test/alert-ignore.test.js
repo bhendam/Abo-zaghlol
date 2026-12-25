@@ -1,7 +1,7 @@
 // «تجاهل» لتنبيه للعلم: بيختفي لحد ما حالته تتغيّر، وبيرجع مع النسخة
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { book, sale, EGP } from './helpers.js';
+import { book, sale, settle, EGP } from './helpers.js';
 import { example, T } from './feed-helpers.js';
 import { alerts } from '../src/alerts.js';
 import { feedAlerts } from '../src/feed.js';
@@ -67,4 +67,21 @@ test('بيرجع مع النسخة، ومابيلمسش أي رصيد أو حر�
   const id = b.ledger.at(-1).id;
   assert.throws(() => b.do('cancel', { id }), code('TARGET'));
   assert.throws(() => b.do('edit', { id, print: '2' }), code('TARGET'));
+});
+
+test('تصفية لم تُدفع: الباقي للمزرعة من غير دورتها المفتوحة، وبتختفي بالدفع أو التجاهل', () => {
+  const b = book(), owed = () => look(b).items.filter(i => i.kind === 'unpaid_settlement').map(i => [i.id, i.amount / 100, i.date]);
+  b.do('sale', sale({ date: '2026-12-10' }));
+  assert.deepEqual(owed(), [], 'من غير تصفية مافيش مستحق');
+  b.do('settle', settle({ date: '2026-12-10' }));
+  assert.deepEqual(owed(), [['f1', 95850, '2026-12-10']]);
+  b.do('sale', sale({ date: '2026-12-15', amount: EGP(7000) }));
+  b.do('expense', { farmId: 'f1', category: 'عمال', amount: EGP(100), date: '2026-12-15' });
+  assert.deepEqual(owed(), [['f1', 95850, '2026-12-10']], 'الدورة الجديدة مش داخلة');
+  hide(b, look(b).items.find(i => i.kind === 'unpaid_settlement'));
+  assert.deepEqual(owed(), []);
+  b.do('payFarm', { farmId: 'f1', amount: EGP(50000), date: '2026-12-16' });
+  assert.deepEqual(owed(), [['f1', 45850, '2026-12-10']]);
+  b.do('payFarm', { farmId: 'f1', amount: EGP(45850), date: '2026-12-16' });
+  assert.deepEqual(owed(), []);
 });
