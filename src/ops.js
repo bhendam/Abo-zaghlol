@@ -72,6 +72,7 @@ const askSettled = (now, commissionDelta, netDelta) => fail('CONFIRM', 'دي م�
 export const collect = simple('collection');
 export const discount = simple('discount');
 export const payFarm = simple('farm_payment');
+export const collectFarm = simple('farm_collection'); // تحصيل من العميل لما يبقى عليه فرق
 export const advance = simple('driver_advance');
 export const payDriver = simple('driver_payment');
 export const payFactory = simple('factory_payment');
@@ -277,19 +278,32 @@ function lateFix(state, recs, ctx, { acceptNetDelta } = {}) {
   return [...recs, { ...maker(ctx)('late_cost', { settlementId: st.id, farmId: c.farmId, costRoot: rootOf(c) }), opId: c.opId }];
 }
 
-// تأكيد تصفية اتعدّلت. الجزء اللي كان اتدفع خلاص بيتقفل على إنه اتحاسب بره البرنامج
-export function reconfirm(state, { id, note }, ctx, { acceptClose } = {}) {
+// تأكيد تصفية اتعدّلت. الجزء اللي كان اتدفع خلاص بيسأل عليه كل مرة:
+// acceptClose «اتحاسبنا» بيخرج من الرصيد · keepOpen «لسه في حسابه» بيفضل فيه لحد دفع أو تحصيل. الاتنين بنفس الرقم اللي في السؤال
+export function reconfirm(state, { id, note }, ctx, { acceptClose, keepOpen } = {}) {
   const st = state.settlements.find(s => s.id === id) || fail('TARGET', 'التصفية مش موجودة');
   if (!st.pending) fail('TARGET', 'التصفية دي مش محتاجة تأكيد');
   const stages = []; // [الباقي بعد كل تصفية وبعد المدفوعات اللي وراها]
   for (const r of statement(state, st.farmId)) {
     if (r.id === id || (stages.length && r.type === 'settlement')) stages.push(r.after);
     else if (stages.length && r.settlementId) stages[stages.length - 1] = r.after;
-    else if (stages.length && r.type === 'farm_payment') stages[stages.length - 1] += r.amount;
+    else if (stages.length && (r.type === 'farm_payment' || r.type === 'farm_collection')) stages[stages.length - 1] += r.amount;
   }
   const closed = outsidePart(st.pending.diff, stages);
-  if (closed && acceptClose !== closed) fail('CONFIRM', 'أكّد إن الفرق ده اتحاسب مع العميل بره البرنامج', { close: closed, ...st.pending });
-  return [maker(ctx)('settlement_confirm', { settlementId: id, farmId: st.farmId, total: st.totalNow, commission: st.commissionNow, costTotal: st.costsNow, closed, note })];
+  if (acceptClose !== undefined && keepOpen !== undefined) fail('FIELD', 'اختار واحد: اتحاسبنا، أو لسه في حسابه');
+  if (closed && acceptClose !== closed && keepOpen !== closed) fail('CONFIRM', 'الفرق ده اتحاسبتوا عليه بره البرنامج، ولا لسه في حسابه؟', { close: closed, ...st.pending });
+  const kept = closed && keepOpen === closed ? closed : undefined;
+  return [maker(ctx)('settlement_confirm', { settlementId: id, farmId: st.farmId, total: st.totalNow, commission: st.commissionNow, costTotal: st.costsNow, closed: kept ? 0 : closed, kept, note })];
+}
+// تغيير الاختيار بعدين. id رقم التأكيد. الرصيد بيتحرّك بالفرق، فالمستخدم يشوفه قبل وبعد ويوافق
+export function changeClose(state, { id, keep, note }, ctx, { acceptBalance } = {}) {
+  const old = editTarget(state.idx, id);
+  if (old.type !== 'settlement_confirm') fail('TARGET', 'ده مش تأكيد تصفية');
+  const from = keep ? old.closed : old.kept || 0;
+  if (!from) fail('EMPTY', 'الاختيار ده متسجّل كده، أو مافيش فرق');
+  const before = state.cash.get(old.farmId) || 0, after = before + (keep ? from : -from);
+  if (acceptBalance !== after) fail('CONFIRM', 'رصيد المزرعة هيتغيّر', { before, after });
+  return edit(state, { id, ...(note !== undefined && { note }), closed: keep ? 0 : from, kept: keep ? from : null }, ctx);
 }
 
 // مسح السعر أو العدد = صفر. أي خانة تانية تتمسح بتتشال من الحركة

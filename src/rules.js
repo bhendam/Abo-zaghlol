@@ -23,6 +23,7 @@ const SHAPES = {
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
   farm_payment: { farmId: 'farm', amount: 'pos' },
+  farm_collection: { farmId: 'farm', amount: 'pos' }, // العميل دفع اللي عليه
   driver_advance: { driverId: 'driver', amount: 'pos' },
   driver_payment: { driverId: 'driver', amount: 'pos' },
   factory_payment: { factoryId: 'factory', amount: 'pos' },
@@ -42,7 +43,7 @@ const SHAPES = {
   opening_cash: { entityId: 'any', amount: 'int', recent: 'zero?' },
   opening_box: { loc: 'loc', intact: 'int', damaged: 'int?' },
   settlement: { farmId: 'farm', cycleId: 'text', num: 'ratio', den: 'ratio', round: 'pos', fix: 'text?', sales: 'list', total: 'pos', costs: 'roots', costTotal: 'zero', autoCommission: 'zero', commission: 'zero', reason: 'text?' },
-  settlement_confirm: { settlementId: 'text', farmId: 'farm', total: 'zero', commission: 'zero', costTotal: 'zero', closed: 'int' },
+  settlement_confirm: { settlementId: 'text', farmId: 'farm', total: 'zero', commission: 'zero', costTotal: 'zero', closed: 'int', kept: 'int?' }, // فرق اللي كان اتدفع: closed اتحاسبنا عليه بره · kept لسه في حسابه
   commission_adjust: { settlementId: 'text', farmId: 'farm', saleRoot: 'text', amount: 'int' },
   settlement_reason: { settlementId: 'text', farmId: 'farm', reason: 'text' },
   late_cost: { settlementId: 'text', farmId: 'farm', costRoot: 'text' },
@@ -56,7 +57,7 @@ const SHAPES = {
   void: { voidOf: 'text' },
   undo: { undoOf: 'text' },
 };
-const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'settlement_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'feed_close', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'void', 'undo'];
+const NOT_EDITABLE = ['entity', 'company', 'settings', 'day_confirm', 'settlement', 'commission_adjust', 'settlement_reason', 'late_cost', 'feed_close', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'void', 'undo'];
 const NOT_VOIDABLE = ['entity', 'company', 'settings', 'day_confirm', 'commission_adjust', 'settlement_reason', 'late_cost', 'report_shape', 'period_lock', 'season', 'void', 'undo'];
 const LOCK_FREE = ['entity', 'company', 'settings', 'day_delivery', 'agreement', 'report_shape', 'period_lock', 'season', 'undo'];
 
@@ -128,7 +129,10 @@ export function indexAdd(x, r) {
   if (r.type === 'settlement_reason') x.reasons.set(r.settlementId, r.reason);
   if (r.type === 'day_confirm') x.dayConfirms.set(dayKey(r), r);
   if (r.type === 'late_cost') { x.covered.set(r.costRoot, r.settlementId); x.lateCosts.set(r.settlementId, [...(x.lateCosts.get(r.settlementId) || []), r.costRoot]); }
-  if (r.type === 'settlement_confirm') x.confirms.set(r.settlementId, [...(x.confirms.get(r.settlementId) || []), r]);
+  if (r.type === 'settlement_confirm') {
+    const was = x.confirms.get(r.settlementId) || [];
+    x.confirms.set(r.settlementId, r.replaces ? was.map(c => c.id === r.replaces ? r : c) : [...was, r]);
+  }
   return x;
 }
 
@@ -369,6 +373,12 @@ const EXTRA = {
     if (!st || st.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId || !c || farmCharge(c) === undefined || c.farmId !== r.farmId || c.date > st.date || x.covered.has(r.costRoot)) fail('SETTLE', 'مصروف متأخر على تصفية مش مظبوطة');
   },
   settlement_confirm(x, r) {
+    if (r.closed && r.kept) fail('SETTLE', 'الفرق يا اتحاسبتوا عليه يا لسه في حسابه');
+    if (r.replaces) { // الاختيار والبيان بس، والأرقام اللي اتأكدت ثابتة
+      const t = x.recs.get(r.replaces);
+      if (['settlementId', 'farmId', 'date', 'total', 'commission', 'costTotal'].some(k => t[k] !== r[k]) || t.closed + (t.kept || 0) !== r.closed + (r.kept || 0)) fail('SETTLE', 'أرقام التأكيد ماتتغيّرش');
+      return;
+    }
     const st = x.recs.get(r.settlementId);
     if (!st || st.type !== 'settlement' || x.dead.has(st.id) || st.farmId !== r.farmId) fail('SETTLE', 'تأكيد من غير تصفية');
     const now = settledNow(x, st);
