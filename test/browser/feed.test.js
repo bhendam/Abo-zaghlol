@@ -104,3 +104,20 @@ test('تقرير اليوم وتقرير التشغيلة: كل يوم وكل م
   const [f] = await Promise.all([a.page.waitForEvent('download'), a.F('[data-w=pds]:visible')]); assert.equal(fs.readFileSync(await f.path()).subarray(0, 5).toString(), '%PDF-');
   assert.deepEqual(a.errors, []); await a.c.close();
 });
+
+test('توزيعة علف مع سائقين: كل سائق بنصيبه في الرصيد وصف الرئيسية والكشف، ومع اسم العميل', { timeout: 60000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample');
+  const x = await a.page.evaluate(() => { const st = HOST.book.state, r = st.live.filter(r => r.type === 'feed_sale').at(-1), E = [...st.idx.entities].map(([id, e]) => ({ ...e, id })), dr = E.filter(e => e.kind === 'driver' && e.active !== false).slice(0, 2); return { source: r.source, clientId: r.clientId, client: st.idx.entities.get(r.clientId).name, price: r.price, dr: dr.map(d => [d.id, d.name]) }; });
+  const day = await a.page.evaluate(() => new Date().toLocaleDateString('en-CA')), [d1, d2] = x.dr.map(d => d[0]), was = [await a.cash(d1), await a.cash(d2)];
+  await a.run('feedSale', { clientId: x.clientId, source: x.source, kg: 1000000, price: x.price, date: day, trips: [{ driverId: d1, freight: 51700 }, { driverId: d2, freight: 93100 }] }, {}); await a.quiet();
+  assert.deepEqual([await a.cash(d1) - was[0], await a.cash(d2) - was[1]].map(Math.abs), [517, 931]);
+  for (const [id, name, mine, other] of [[...x.dr[0], '517', '931'], [...x.dr[1], '931', '517']]) {
+    await a.page.evaluate(() => HOST.show('screens')); await a.f.locator('nav [data-v=home]').click();
+    if (!await a.f.locator(`#rows .rw3[data-v="${id}"]`).count()) await a.tap('[data-a=sec][data-v=driver]');
+    assert.match(await a.f.locator('#rows').innerText(), new RegExp(`${name}\\s*آخر رحلة اليوم`), 'رحلة العلف النهارده هي آخر رحلة');
+    await a.tap(`#rows [data-a=st][data-v="${id}"]`).catch(async () => { await a.tap(`#rows .nmx[data-v="${id}"]`); await a.tap('#rows [data-a=st]'); }); await a.rep.locator('.hsc').waitFor();
+    const t = await a.rep.locator('main').innerText(); assert.ok(t.includes('نقل علف · ' + x.client));
+    assert.match(t, new RegExp(mine)); assert.doesNotMatch(t, new RegExp('\\b' + other + '\\b'));
+  }
+  assert.deepEqual(a.errors, []); await a.c.close();
+});

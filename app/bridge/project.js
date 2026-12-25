@@ -1,6 +1,7 @@
 // من سجل الحسابات لشكل البيانات اللي شاشات السمك بتقراه (db و X). قراءة بس: كل رصيد من state، ومافيش حساب جديد هنا.
 import { rootOf } from '../../src/ref.js';
 import { diffOf } from '../../src/rules.js';
+import { tripsOf } from '../../src/feed-rules.js';
 import { moneyEffects, boxEffects, sameFigures } from '../../src/derive.js';
 import { tripSuggestions, iceMissing } from '../../src/trips.js';
 import { expenseDays } from '../../src/alerts.js';
@@ -84,6 +85,7 @@ export function project(state, ledger, { today }) {
   const one = r => {
     if (INSIDE.has(r.type) || fixes.has(rootOf(r))) return null;
     const v = REC[r.type] ? REC[r.type](r, idx) : moneyEffects(r).length ? other(r, [FEED[r.type] || 'حركة', r.type === 'feed_sale' && idx.entities.get(r.clientId)?.name].filter(Boolean).join(' · ')) : null;
+    if (v && r.type === 'feed_sale' && tripsOf(r).length) v.tr = tripsOf(r).map(t => t.driverId); // رحلة لكل سائق فيها: «آخر رحلة» في الرئيسية بتعدّها
     if (!v) return null;
     const o = { ...base(r), ...v };
     if (r.replaces) { o.rep = r.replaces; if (r.type === 'ice' && r.confirmed && !idx.recs.get(r.replaces)?.confirmed) o.cf = 1; }

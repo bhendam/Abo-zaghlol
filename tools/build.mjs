@@ -45,6 +45,7 @@ function screens() {
   js.act = patch(js.act, ACT, 'act.js');
   js.lists = patch(js.lists, [["X2[e.key=='Enter'?'its':'ite']('');draw()", "APP.act(()=>{X2[e.key=='Enter'?'its':'ite']('');draw()})"]], 'lists.js');
   js.ui = patch(js.ui, [FORM, ["[['kk','الحسابات'],['log','كل الحركة']]", TABS], ["N('kk','acc','التقارير')", "N('hand','acc','التقارير')"], ["if(tb=='log')tb='kk'", "if(tb=='log')tb='hand'"]], 'ui.js');
+  js.ui = patch(js.ui, [['[r.f,r.m,r.d,r.i,r.from].includes(id)', '[r.f,r.m,r.d,r.i,r.from,...(r.tr||[])].includes(id)'], ["r=>r.type==(k=='driver'?'trip':'ice')", "r=>k=='driver'?r.type=='trip'||!!r.tr:r.type=='ice'"]], 'ui.js lastMv');
   js.ui = patch(js.ui, [['${modeB()}</div><div class="dsh">', '${modeB()}</div>${swF()}<div class="dsh">']], 'ui.js dash');
   js.lists = patch(js.lists, [['aria-label="صادر ${esc(x)}"', 'aria-label="تحريك لأسفل ${esc(x)}"']], 'lists.js');
   js.settings = patch(js.settings, [[",feed:{t:'موردو العلف',o:'مورد',ic:'bag',n:'اسم المورد'}", ''],['الألوان، ونسخة Drive', 'الألوان، ونسخة في ملف']], 'settings.js');
