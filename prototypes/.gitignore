@@ -2,6 +2,9 @@
 !trader-day*/log.json
 !trader-day*/plan.json
 !crew-page/plan*.json
+!feed-trial/log.json
+!merge-review/book-*.json
 # بتتبني من المصدر: ./build.sh
 /dashboard/index.html
 /reports/src/index.html
+/feed/built/

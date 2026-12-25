@@ -21,6 +21,7 @@ function band(A) { // builds the whole mix on an audio context, live or offline
     pick: t => { rush(900, 1, t, .1, .12); tone(190, t + .35, .12, .1, 'triangle'); }, put: t => { tone(120, t + .3, .2, .34, 'sine', out, 58); rush(700, .8, t + .3, .12, .22); },
     net: t => { for (const d of [.4, 1.6, 2.8]) { rush(1100, .7, t + d, .55, .2); rush(420, .8, t + d + .05, .3, .2); } }, note: t => { for (let i = 0; i < 6; i++) tone(1500 + (i % 3) * 120, t + .3 + i * .17, .035, .035, 'square'); },
     call: t => { for (const r of [0, .55]) for (let i = 0; i < 8; i++) tone(i % 2 ? 1180 : 940, t + r + i * .045, .05, .07, 'triangle'); }, think: () => {},
+    meow: t => { tone(520, t, .16, .12, 'triangle', hall, 880); tone(860, t + .15, .34, .12, 'triangle', hall, 430); }, horn: t => { for (const d of [0, .26]) { tone(392, t + d, .18, .1, 'sawtooth'); tone(494, t + d, .18, .08, 'sawtooth'); } }, ball: t => tone(1050, t, .05, .1, 'triangle'), click: t => tone(1400, t, .03, .05, 'square'), splash: t => rush(1000, .7, t, .4, .22),
     ok: t => { tone(659, t, .5, .09, 'sine', hall); tone(988, t + .12, .7, .09, 'sine', hall); }, bad: t => { tone(233, t, .35, .13, 'triangle', hall); tone(185, t + .2, .6, .13, 'triangle', hall); }, next: t => rush(1500, .6, t, .3, .05),
   };
   const to = (p, v, k = .7) => p.setTargetAtTime(v, A.currentTime, k);

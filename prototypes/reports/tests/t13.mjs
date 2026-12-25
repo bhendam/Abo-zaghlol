@@ -1,0 +1,25 @@
+// كلام رسمي في كل شاشة وورقة ونافذة، والعدد مع المعدود، ورقم «لك عندهم» زي الرئيسية
+import{createRequire}from'module';import fs from'fs';const require=createRequire(import.meta.url);const{chromium}=require('playwright');
+const EX=';self.T={get db(){return db},S,X2,BK,of,stDoc,setDoc,rpDoc,rpM,handDoc,hV,shDoc,draw,today,plus,paper,spR,RS,bal,p$,openPdf,X:()=>X}}</script></body>';
+const html=fs.readFileSync('rep/index.html','utf8').replace('}</script></body>',EX);let bad=0;const ok=(c,m)=>{console.log(c?'ok ':'BAD',m);if(!c)bad++};
+const b=await chromium.launch(),p=await b.newPage({viewport:{width:360,height:740}});p.on('pageerror',e=>ok(0,'ERR '+e.message.slice(0,300)));await p.route('http://x/',r=>r.fulfill({contentType:'text/html',body:html}));await p.goto('http://x/');await p.waitForTimeout(300);
+const o=await p.evaluate(async()=>{const home=T.p$(T.of('merch').reduce((t,e)=>t+T.bal(e.id),0)),late=T.rpM('late','',T.today(),'now').sum;const{S,X2,BK,of,stDoc,setDoc,rpDoc,rpM,handDoc,hV,shDoc,today,plus,paper,X,RS,draw}=T,o=new Map(),err=[];
+ const add=(k,s)=>{s=String(s).trim();if(/[ء-ي]/.test(s)&&!o.has(s))o.set(s,k)},pp=(k,d)=>paper(shDoc(d)).forEach(q=>q.forEach(x=>x.t=='t'&&add('ورقة '+k,x.s)));
+ const scr=k=>{draw();const R=document.querySelector('#app');const w=document.createTreeWalker(R,4);while(w.nextNode())add(k,w.currentNode.data);R.querySelectorAll('[aria-label],[placeholder]').forEach(e=>{add(k+' وصف',e.getAttribute('aria-label')||'');add(k+' خانة',e.placeholder||'')});R.querySelectorAll('button,p,.hsm,small,.rw3').forEach(e=>add(k,e.innerText.replace(/\s+/g,' ')))},T0=(k,f)=>{try{f()}catch(e){err.push(k+': '+e.message)}};
+ for(const k of['merch','farm','driver','ice'])for(const e of of(k).slice(0,14)){X2.st(e.id);for(const q of['7','w','r','m','a','c']){S.sp=q;S.sf=plus(today(),-13);S.st2=plus(today(),-2);scr('كشف '+k);const[a,z]=T.spR();T0('كشف',()=>pp('كشف '+k,stDoc(e.id,a,z)))}
+  if(k=='merch'){S.sp='a';for(const a of['rwg','rwu','rv','rw','fo','sf','sff'])if(X2[a]){T0(a,()=>X2[a](e.id));scr('كشف '+a);S.hs='';S.rv=0}}}
+ S.sid='';for(const k of['merch','farm','driver','ice']){S.tab='kk';S.k=k;S.q='';scr('الحسابات');S.q='ظظ';scr('الحسابات');S.q='';for(const e of of(k).slice(0,3)){S.open=e.id;scr('الحسابات مفتوح')}}
+ S.tab='rp';for(const k of['late','comm','exp','vol','drv','ice','bx','bal'])for(const q of['w','p','m','l','c'])for(const f of['','ظظظ']){S.rk=k;S.rp=q;S.rf=plus(today(),-9);S.rt2=plus(today(),-2);S.fl={rp:{q:f,p:[],k:''}};pp('تقرير '+k,rpDoc(k));scr('تقرير '+k)}S.rf=S.rt2=plus(today(),-900);S.fl={};for(const k of['late','comm','exp','vol','drv','ice','bx','bal']){S.rk=k;S.rp='c';pp('تقرير فاضي',rpDoc(k));scr('تقرير فاضي')}
+ S.tab='hand';for(const[a,z]of[[0,0],[-1,-1],[-2,-2],[-3,-3],[-6,0],[-20,0],[-900,-900],[-900,-890]]){S.hf=plus(today(),a);S.ht=plus(today(),z);S.he=S.rv=0;S.hm='';pp('تسليم',handDoc(hV()));scr('تسليم');for(const m of['more','per','find','tpl','edit']){S.hm=m;scr('تسليم '+m)}S.hm='';S.he=1;scr('تعديل التسليم');S.he=0;S.rv=1;scr('مراجعة التسليم');S.rv=0;S.fl={hand:{q:'ظظظ',p:[],k:''}};scr('بحث التسليم');S.fl={}}
+ S.hf=S.ht='';T0('hdl',()=>X2.hdl());scr('بعد التسليم');pp('بعد التسليم',handDoc(hV()));const c=X().live.find(r=>r.type=='coll'&&r.date==today());if(c){c.amt+=5;T0('hd2',()=>X2.hdl());scr('نسخة تانية');pp('نسخة تانية',handDoc(hV()))}
+ X().live.filter(r=>r.type=='settle').forEach(s=>pp('تصفية',setDoc(s)));
+ for(const k of Object.keys(RS)){T0('شكل '+k,()=>{X2.shp(k);S.hs='shape';scr('شكل '+k);for(const[p]of RS[k].p){S.sho=p;scr('شكل '+k)}S.sho='';S.sd.sh.note='س';S.sd.ask=1;scr('شكل خروج');X2.sha();scr('شكل توقيع');S.sd=null;S.hs=''})}
+ S.hs='add';T0('add',()=>scr('إضافة'));S.hs='';
+ return{L:[...o],err,home,late}});
+if(o.err.length)console.log('  لم تُفتح:',[...new Set(o.err)].slice(0,12).join(' ؛ '));
+const W=/(?<![ء-يً-ْ])(و)?(ما[ء-يّ]+ش|مش|اللي|لسه|كده|ده|دي|دول|اتـ?(?!فاق|حاد|باع|ساب)[ء-يّ]+|هي?ت[ء-ي]+|بي(?!ع|ان|نهما)[ء-ي]+|بت(?!اريخ)[ء-ي]+|ليك|ليه|ليهم|ليكم|تاني|تانية|عشان|دوس|إنت|راجع|رجّع|خد|خدت|أكتر|بس|كام|إيه|مافي[ء-ي]*|كمان|زي|النهارده|امبارح|لحد|دوّر|فلوس|الفلوس|نزّل|طلّع|شيل|سواق|السواق|السواقين|سواقين|تلج|التلج|اطوي|افتح|ابعت|ابعته|بره|من غير|عليكو|بايت|دلوقتي|حاجة|القايمة|واخد|دافع|بقى|وبقى)(?![ء-يً-ْ])/;
+const L=o.L.filter(([s])=>W.test(s)&&!/^نقل|سجّل/.test(s)),seen=new Set(),out=L.filter(([s])=>{const k=s.match(W)[0]+s.length;return seen.has(k)?0:seen.add(k)});
+ok(o.L.length>1500&&!L.length,`${o.L.length} texts, ${L.length} not formal`);out.slice(0,+process.argv[2]||30).forEach(([s,k])=>console.log('  ',k,'|',s.slice(0,110)));
+const N=o.L.filter(([s])=>/(?<!\d|[.,/])(1[1-9]|[2-9]\d|\d*\d(1[1-9]|[2-9]\d)) بكش(?! ?[ء-ي\d])|(?<![\d.,/])([3-9]|10) بكشة/.test(s.replace(/(\d),(?=\d)/g,'$1')));ok(!N.length,'counts agree '+N.slice(0,8).map(x=>x.join(' «')+'»').join(' | '));
+const v=Object.fromEntries(o.late.map(x=>[x[0],x[1]]));ok(v['لك عندهم']==o.home,`late report = home ${o.home} `+JSON.stringify(v));
+await b.close();console.log('bad',bad);process.exit(bad?1:0);

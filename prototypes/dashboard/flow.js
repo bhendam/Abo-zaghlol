@@ -1,9 +1,9 @@
 // ---- العمليات: كل واحدة اتجاهها ثابت، وبتسأل عن خاناتها بس ----
 const OPS={
  out:{t:'صادر بكش',v:'خرج',to:['farm','merch'],from:'WH',drv:1,ic:'out'},
- in:{t:'وارد بكش',v:'رجع',from:['merch','farm'],to:'WH',bad:1,drv:1,ic:'in'},
+ in:{t:'وارد بكش',v:'عاد',from:['merch','farm'],to:'WH',bad:1,drv:1,ic:'in'},
  sale:{t:'فاتورة بيع',v:'اتباع',from:['farm'],to:['merch'],ic:'fish'},
- ice:{t:'تلج',v:'تلج',to:['farm'],from:'#ICE',ic:'ice'},
+ ice:{t:'ثلج',v:'ثلج',to:['farm'],from:'#ICE',ic:'ice'},
  emp:{t:'فارغ لمبيع',v:'فارغ',from:['farm'],to:['merch'],drv:1,ic:'emp'},
  mf:{t:'فارغ لمزرعة',v:'فارغ',from:['merch'],to:['farm'],drv:1,ic:'emp',x:'من مبيع لمزرعة'},
  mm:{t:'بين مبيعين',v:'نقل',from:['merch'],to:['merch'],drv:1,ic:'emp',x:'من مبيع لمبيع'},
@@ -11,20 +11,20 @@ const OPS={
  buy:{t:'شراء بكش',v:'شراء',from:'#BUY',to:'WH',ic:'in',x:'جديد يدخل المخزن'},
  rec:{t:'تدوير تالف',v:'تدوير',from:'WH',to:'#REC',only:1,ic:'out',x:'تالف يخرج من المخزن'}};
 OPS.coll={t:'تحصيل',v:'دفع',from:['merch'],to:'#CASH',m:1};OPS.pay={t:'دفع',v:'دفعت',from:'#CASH',to:['farm','driver','ice'],m:1};
-Object.assign(OPS,{mv:{t:'نقل بكش',v:'نقل',from:['merch','farm'],to:['merch','farm'],drv:1,ic:'mv'},audit:{t:'جرد المخزن',from:'WH',to:'#AUD',ic:'aud'},exp:{t:'مصاريف مزرعة',from:['farm'],to:'#CASH',m:1,cat:'cats',ic:'tag'},settle:{t:'تصفية مزرعة',from:['farm'],to:'#CASH',m:1,ic:'set2'},disc:{t:'خصم أو سماح',from:['merch'],to:'#CASH',m:1,ic:'pct'},trip:{t:'رحلة سواق',from:'#CASH',to:['driver'],m:1,ic:'truck'},cx:{t:'مصروف شركة',from:'#CASH',to:'#CX',m:1,cat:'ccats',ic:'bld'}});
+Object.assign(OPS,{mv:{t:'نقل بكش',v:'نقل',from:['merch','farm'],to:['merch','farm'],drv:1,ic:'mv'},audit:{t:'جرد المخزن',from:'WH',to:'#AUD',ic:'aud'},exp:{t:'مصاريف مزرعة',from:['farm'],to:'#CASH',m:1,cat:'cats',ic:'tag'},settle:{t:'تصفية مزرعة',from:['farm'],to:'#CASH',m:1,ic:'set2'},disc:{t:'خصم أو سماح',from:['merch'],to:'#CASH',m:1,ic:'pct'},trip:{t:'رحلة سائق',from:'#CASH',to:['driver'],m:1,ic:'truck'},cx:{t:'مصروف شركة',from:'#CASH',to:'#CX',m:1,cat:'ccats',ic:'bld'}});
 Object.assign(OPS.coll,{ic:'cash'});Object.assign(OPS.pay,{ic:'pay'});OPS.buy.ic='buy';
 // المجموعات: لكل نوع لون واحد في البرنامج كله
 // النادر: ورا زرار واحد، عشان اليومي يفضل قدامك
-const RARE=['buy','rec','swap','lost','found','fix'],FIXW=['تالف طلع سليم','سليم طلع تالف'];
+const RARE=['buy','rec','swap','lost','found','fix'],FIXW=['تالف إلى سليم','سليم إلى تالف'];
 Object.assign(OPS,{swap:{t:'استبدال بكش',v:'استبدال',from:'WH',to:'#REP',ic:'swap'},
- lost:{t:'ضاع أو اتسرق',v:'فاقد',from:['merch','farm'],to:'#LOST',wh:1,ic:'lost'},
- found:{t:'دخل من غير مصدر',v:'دخل',from:'#EXT',to:['merch','farm'],wh:1,ic:'found'},
+ lost:{t:'مفقود أو مسروق',v:'فاقد',from:['merch','farm'],to:'#LOST',wh:1,ic:'lost'},
+ found:{t:'دخل بدون مصدر',v:'دخل',from:'#EXT',to:['merch','farm'],wh:1,ic:'found'},
  fix:{t:'تصحيح سليم وتالف',v:'تصحيح',from:'WH',to:'#FIX',cat:'fix',ic:'okb'},
- dclr:{t:'تصفية تالف سواق',v:'تصفية تالف',from:'#NEG',to:['driver'],ic:'okb'}});
+ dclr:{t:'تصفية تالف سائق',v:'تصفية تالف',from:'#NEG',to:['driver'],ic:'okb'}});
 Object.assign(OPS.audit,{t:'جرد',from:['merch','farm'],wh:1});Object.assign(OPS.buy,{t:'شراء بكش'});
 OPS.px={t:'مسودات',from:'#P',to:'#P',m:1,ic:'fish'};
-const GR=[['bk','البكش',['out','in','emp','mv','audit',...RARE]],['fish','السمك والمزارع',['sale','exp','settle']],['cash','الفلوس',['coll','pay','disc']],['drv','السواقين',['trip','dclr']],['ice','التلج',['ice']],['co','الشركة',['cx']]];
-const OX={sale:'التطليع: من مزرعة لمبيع أو أكتر',out:'من المخزن لمزرعة أو مبيع',in:'راجع من أي حد للمخزن',emp:'بكش فارغ من مزرعة لمبيع',mv:'من جهة لجهة من غير المخزن',buy:'جديد يدخل المخزن',audit:'العدد الفعلي في المخزن أو عند أي حد',rec:'تالف يخرج من المخزن نهائي',swap:'تالف يخرج وسليم يدخل مكانه',lost:'ينزل من المخزن أو من عهدة حد، من غير فلوس',found:'زاد ومش معروف جه منين',fix:'المخزن بس، والإجمالي مابيتغيرش',dclr:'العدد المفتوح عليه ينزل، من غير فلوس',exp:'عمال وغيره، بتتخصم في التصفية',settle:'العمولة وقفل الحساب',coll:'فلوس داخلة من مبيع',pay:'لعميل أو سواق أو مصنع',disc:'فرق صغير ينزل من حساب مبيع',trip:'أجرة رحلة، على مزرعة أو لأ',ice:'سحب من مصنع لمزرعة',cx:'إيجار ومرتبات وغيره'};
+const GR=[['bk','البكش',['out','in','emp','mv','audit',...RARE]],['fish','السمك والمزارع',['sale','exp','settle']],['cash','المبلغ',['coll','pay','disc']],['drv','السائقين',['trip','dclr']],['ice','الثلج',['ice']],['co','الشركة',['cx']]];
+const OX={sale:'من مزرعة لمبيع أو أكثر',out:'من المخزن',in:'إلى المخزن',emp:'بكش فارغ من مزرعة لمبيع',mv:'من جهة لجهة بدون المخزن',buy:'جديد يدخل المخزن',audit:'العدد الفعلي في المخزن أو عند أي جهة',rec:'تالف يخرج من المخزن نهائي',swap:'تالف يخرج وسليم يدخل مكانه',lost:'يُخصم من العدد دون أثر مالي',found:'زيادة بدون مصدر معروف',fix:'المخزن فقط، والإجمالي ثابت',dclr:'يقل العدد المفتوح عليه، دون أثر مالي',exp:'عمال وغيره، تُخصم في التصفية',settle:'العمولة وإغلاق الحساب',coll:'مبلغ وارد من مبيع',pay:'لعميل أو سائق أو مصنع',disc:'فرق صغير ينزل من حساب مبيع',trip:'أجرة رحلة، مع مزرعة أو بدون',ice:'سحب من مصنع لمزرعة',cx:'إيجار ومرتبات وغيره'};
 const grp=o=>o=='px'?'fish':GR.find(g=>g[2].includes(o))?.[0]||'bk';
 const kd=id=>id=='WH'||id?.[0]=='#'?id:X.E[id]?.kind;
 const opOf=r=>r.type=='sale'?'sale':r.type=='ice'?'ice':r.type=='coll'?'coll':/^pay|^adv/.test(r.type)?'pay':['audit','exp','settle','disc','trip','cx'].includes(r.type)?r.type:r.type=='bfix'?'fix':r.type=='dclr'?'dclr':r.type!='box'?'oth':r.to=='#REP'?'swap':r.to=='#LOST'?'lost':r.from=='#EXT'?'found':r.from=='#BUY'?'buy':r.to=='#REC'?'rec':r.from=='WH'?'out':r.to=='WH'?'in':kd(r.from)=='farm'?(kd(r.to)=='farm'?'ff':'emp'):kd(r.to)=='farm'?'mf':'mm';
@@ -40,7 +40,9 @@ const sName=(d,k)=>{const v=side(d,k);return v=='#ICE'?(d.i?nm(d.i):'المصن�
 function prev(d){const o={},add=(L,s)=>L.flatMap(boxEff).forEach(([l,a,b])=>{o[l]??=[0,0];o[l][0]+=s*a;o[l][1]+=s*b});add(recs(d),1);if(d.rep)add([X.live.find(r=>r.id==d.rep)],-1);
  const ids=[side(d,'a'),side(d,'b'),...d.lines.map(l=>l.m),...Object.keys(o)];return[...new Set(ids)].filter(i=>i=='WH'||isP(i)&&X.E[i]).map(i=>{const v=o[i]||[0,0];return{id:i,b:bx(i),a:bx(i)+v[0],bb:X.bad.WH||0,ab:(X.bad.WH||0)+v[1]}})}
 const mprev=d=>{const p=d.a||d.b,ef=L=>sum(L.flatMap(r=>EFF[r.type]?.(r)||[]).filter(x=>x[0]==p),x=>x[1]);return{b:bal(p),a:bal(p)+ef(recs(d))-(d.rep?ef([X.live.find(r=>r.id==d.rep)]):0)}};
-function warn(d){if(d.op=='px')return'';const cw=covW(d);if(cw)return cw;const sw=simW(d);if(sw)return sw;if(d.op=='pay'&&kd(d.b)=='farm'&&!d.rep){const x=payN(d.b);return num(d.n)>x.net&&num(d.n)?`أكتر من الصافي بـ ${m$(num(d.n)-Math.max(0,x.net))}. راجع المبلغ.`:''}return''}
+const dupW=d=>{if(!['coll','pay'].includes(d.op)||d.rep||!num(d.n))return'';const R=recs(d)[0],p=d.a||d.b;return R&&X.live.some(r=>r.type==R.type&&r.date==d.date&&r.amt==R.amt&&ends(r).includes(p))?`مسجّل ${d.op=='coll'?'تحصيل':'دفع'} ${m$(R.amt)} ${d.op=='coll'?'من':'لـ'} ${esc(nm(p))} في اليوم نفسه. راجع التكرار.`:''};
+function warn(d){if(d.op=='px')return'';const cw=covW(d);if(cw)return cw;const sw=simW(d);if(sw)return sw;const dp=dupW(d);if(dp)return dp;if(d.op=='pay'&&kd(d.b)=='farm'&&!d.rep){const x=payN(d.b);return num(d.n)>x.net&&num(d.n)?`أكبر من الرصيد بـ ${m$(num(d.n)-Math.max(0,x.net))}. راجع المبلغ.`:''}return''}
+const priceF=d=>{const L=d.op=='px'?noPrice().map(r=>['p:'+r.id,num(d.px[r.id]),r.boxes]):d.op=='sale'?d.rep?[['pr',num(d.pr),num(d.n)]]:d.lines.map((l,i)=>['lp'+i,num(l.pr),num(l.n)]):[],x=L.find(x=>oddPrice(x[1],x[2])),v=x&&fixPrice(x[1],x[2]);return v?B('pfx',x[0]+'|'+v,`خلّيها ${m$(v)}`,'pfx'):''};
 const priceW=d=>d.op=='px'?noPrice().map(r=>oddPrice(num(d.px[r.id]),r.boxes)).find(Boolean)||'':d.op=='sale'?(d.rep?oddPrice(num(d.pr),num(d.n)):d.lines.map(l=>oddPrice(num(l.pr),num(l.n))).find(Boolean)||''):'';
 function store(){db.L.forEach(r=>r.at??=Date.now());try{localStorage.setItem('samak2-dash',JSON.stringify({db,mode:S.mode}))}catch{}}
 function say(t,u=1,x=0){undoL=null;toast={t,u,x};clearTimeout(tm);tm=setTimeout(()=>{toast=null;$('#toast').innerHTML='';$('.tin')?.remove();if(S.tab=='home')fabAt()},x?20000:u?6000:3000)}
@@ -49,4 +51,6 @@ const tripQ=()=>{const s=new Map();X.live.forEach(r=>{if(r.type=='sale'&&r.d&&!h
 const noPrice=()=>X.live.filter(r=>r.type=='sale'&&!r.amt);
 const todayN=o=>sum(X.live.filter(r=>r.date==today()&&opOf(r)==o),cnt);
 const quick=()=>db.quick;
-const setComm=d=>{if(d.rep){const s=X.live.find(r=>r.id==d.rep),g=sSales(s);d.n=String(g===s.base?s.comm:comm(g,db.num,db.den));d.fresh=1}else if(d.a){d.n=String(comm(sum(open(d.a,['sale']),r=>r.amt),db.num,db.den));d.fresh=1}};
+// العمولة بتتحسب من الدفتر كل مرة، إلا لو هو اللي كتبها. عمرها ما تطلع من مزرعة تانية ولا من بيع قديم
+const setRf=d=>{if(d?.op!='settle'||!d.a||d.hn)return;const f=d.fresh;if(d.pc)d.n=String(comm(setG(d),num(d.pc),100));else setComm(d);d.fresh=f};
+const setComm=d=>{if(d.rep){const s=X.live.find(r=>r.id==d.rep),g=sSales(s);d.n=String(g===s.base?s.comm:comm(g,...rtF(d.a)));d.fresh=1}else if(d.a){d.n=String(comm(sum(open(d.a,['sale']),r=>r.amt),...rtF(d.a)));d.fresh=1}};

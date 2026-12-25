@@ -1,19 +1,29 @@
-// The drawn world. World units: 4010 x 940. Everything is drawn from `crew` (filled by live.js).
-const W = 4010, H = 940, G = 800, F = 772, TAU = Math.PI * 2;
+// The people, the market and the drawing tools. The rooms and the frame loop are in town.js. Everything is drawn from `crew` (filled by live.js).
+const W = 4710, H = 940, G = 800, F = 772, TAU = Math.PI * 2;
 const HOME = 1715, TAG = 78;                       // where the tester sits while waiting
 const crew = {                           // x = position, state/now/place/at/model come from the database
-  tester:     { name: 'المجرّب',  job: 'بيمشي في السوق ويجرّب البرنامج كتاجر', x: HOME, shirt: '#e8663c', pants: '#31424f', skin: '#a8704a' },
-  designer:   { name: 'المصمّم',  job: 'بيرسم شاشات البرنامج', x: 2200, shirt: '#d94f86', pants: '#3a3350', skin: '#c08a62' },
-  reviewer:   { name: 'المراجع',  job: 'بيراجع التصميم ويطلّع عيوبه', x: 1960, shirt: '#e0a93a', pants: '#40393a', skin: '#b57d55' },
-  accountant: { name: 'المحاسب',  job: 'بيبني الحسابات', x: 2680, shirt: '#4a8fc7', pants: '#2b3a4d', skin: '#b98259' },
-  reports:    { name: 'مصمّم التقارير', tag: 'التقارير', job: 'بيرسم التقارير وتسليم اليوم', x: 2440, shirt: '#2fa39a', pants: '#3b3a44', skin: '#c48f68' },
-  uiux:       { name: 'خبير الشكل', job: 'بيراجع الشكل وسهولة الاستخدام ويقترح', x: 3010, shirt: '#8e5bc9', pants: '#2f3440', skin: '#bd8760' },
-  fullstack:  { name: 'الفل ستاك', job: 'بيحكم: يوافق على المفيد ويردّ على الباقي', x: 3250, shirt: '#34489c', pants: '#2b2b33', skin: '#a9744e' },
-  backend:    { name: 'خبير الداتا', job: 'بيراجع الحسابات وقاعدة البيانات ويقترح', x: 3490, shirt: '#3c8f5c', pants: '#3a3330', skin: '#b67f58' },
-  saver:      { name: 'أمين الحفظ', job: 'بيحفظ الشغل كله على جيت هاب', x: 3835, shirt: '#b8733a', pants: '#2f3a40', skin: '#b98560' }
+  tester:     { hat: 'straw', name: 'مجرّب السمك', chip: 'السمك', job: 'بيمشي في السوق ويجرّب البرنامج كتاجر', x: HOME, shirt: '#e8663c', pants: '#31424f', skin: '#a8704a' },
+  designer:   { hat: 'none', name: 'المصمّم',  job: 'بيرسم شاشات البرنامج', x: 1960, shirt: '#d94f86', pants: '#3a3350', skin: '#c08a62' },
+  accountant: { hat: 'none', name: 'المحاسب',  job: 'بيبني حسابات السمك والعلف في دفتر واحد', x: 2440, shirt: '#4a8fc7', pants: '#2b3a4d', skin: '#b98259' },
+  reports:    { hat: 'none', name: 'مصمّم التقارير', tag: 'التقارير', job: 'بيرسم التقارير وتسليم اليوم', x: 2200, shirt: '#2fa39a', pants: '#3b3a44', skin: '#c48f68' },
+  uiux:       { hat: 'none', name: 'خبير الشكل', job: 'بيراجع الشكل وسهولة الاستخدام ويقترح', x: 2770, shirt: '#8e5bc9', pants: '#2f3440', skin: '#bd8760' },
+  backend:    { hat: 'phones', name: 'خبير الداتا', job: 'بيراجع الحسابات وقاعدة البيانات ويقترح', x: 3010, shirt: '#3c8f5c', pants: '#3a3330', skin: '#b67f58' },
+  fullstack:  { hat: 'none', name: 'الفل ستاك', job: 'بيحكم: يوافق على المفيد ويردّ على الباقي', x: 3250, shirt: '#34489c', pants: '#2b2b33', skin: '#a9744e' },
+  'feed-tester':   { hat: 'none', name: 'مجرّب العلف', chip: 'العلف', job: 'هيجرّب شغل العلف كتاجر', x: 3611, shirt: '#d9a33a', pants: '#31424f', skin: '#a8704a' },
+  'feed-designer': { hat: 'none', name: 'مصمّم العلف', chip: 'العلف', job: 'بيرسم شاشات العلف', x: 3930, shirt: '#c96a8e', pants: '#3a3350', skin: '#c08a62' },
+  builder:    { hat: 'none', name: 'المركّب', job: 'بيجمّع كله في برنامج واحد يتثبّت على الموبايل', x: 4529, shirt: '#b8733a', pants: '#2f3a40', skin: '#b98560' }
 };
+// The offices, each named for its work with one line on what it does. at = [left, back] corner on the ground, size = [width, depth], in metres.
+const TEAMS = [
+  { id: 'fish', name: 'بناء السمك', line: 'بيعملوا الشاشات والتقارير والحسابات', color: '#1f6f8f', at: [16.4, -6.5], size: [5, 4.8], who: ['designer', 'reports', 'accountant'] },
+  { id: 'review', name: 'المراجعة', line: 'بيراجعوا شغل السمك والعلف', color: '#4a4f9c', at: [10.2, -6.5], size: [5, 4.8], who: ['uiux', 'backend', 'fullstack'] },
+  { id: 'trial', name: 'التجربة', line: 'بيستخدموا البرنامج زي التاجر', color: '#a5532c', at: [10.2, .2], size: [5, 2.5], who: ['tester', 'feed-tester'] },
+  { id: 'feed', name: 'بناء العلف', line: 'بيعملوا شاشات العلف', color: '#5b7a2c', at: [16.4, .2], size: [5, 6.1], who: ['feed-designer'] },
+  { id: 'install', name: 'التركيب والتثبيت', line: 'بيجمّع كله في برنامج واحد يتثبّت على الموبايل', color: '#6b4a86', at: [10.2, 4.3], size: [5, 2.4], who: ['builder'] },
+  { id: 'rest', name: 'أوضة الراحة', line: 'للي خلّص شغله', color: '#8a3f5c', at: [10.2, 7.8], size: [11.2, 4.6], who: [] }
+];
 const $ = id => document.getElementById(id);
-const scene = $('scene'), cv = $('cv'), cx = cv.getContext('2d');
+const scene = $('scene');
 
 /* ---------- small drawing helpers ---------- */
 const box = (c, x, y, w, h, f, r = 0) => { c.fillStyle = f; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
@@ -36,6 +46,15 @@ const limb = (c, x, y, a, l1, b, l2, w, col, col2) => {
 const drop = (a, b) => Math.cos(a) * 40 + Math.cos(a - b) * 38;
 const STAND = { legs: [[.06, .04], [-.06, .04]], arms: [[.05, .2], [-.1, .25]], lean: 0 };
 const SIT = { legs: [[1.42, 1.4], [1.3, 1.25]], arms: [[.7, .8], [.6, .9]], lean: .04 };
+const HATS = { // what someone wears on the head, drawn around the head's centre
+  none: ['من غير', () => {}],
+  straw: ['برنيطة', c => { c.fillStyle = '#f4ead8'; c.beginPath(); c.arc(-1, -7, 24, Math.PI, 0); c.fill(); box(c, -32, -12, 70, 6, '#d9c9ad', 3); }],
+  cap: ['كاب', c => { c.fillStyle = '#d84a3a'; c.beginPath(); c.arc(-1, -6, 24, Math.PI, 0); c.fill(); box(c, 8, -11, 32, 6, '#a8322a', 3); }],
+  fez: ['طربوش', c => { poly(c, '#b3202a', -17, -12, 15, -12, 11, -40, -13, -40); line(c, '#1b1614', 3, -1, -40, -16, -36, -18, -22); }],
+  phones: ['سماعة', c => { c.strokeStyle = '#e9eef0'; c.lineWidth = 4; c.beginPath(); c.arc(-1, -2, 25, 3.5, 5.6); c.stroke(); oval(c, -3, 3, 7, 9, '#e9eef0'); }],
+  glasses: ['نضّارة', c => { c.strokeStyle = '#1b1614'; c.lineWidth = 2.5; c.beginPath(); c.arc(12, -1, 8, 0, TAU); c.moveTo(4, -2); c.lineTo(-10, -4); c.stroke(); }],
+  crown: ['تاج', c => { poly(c, '#ffc93c', -20, -14, -22, -38, -11, -26, -1, -42, 9, -26, 20, -38, 18, -14); oval(c, -1, -20, 3, 3, '#d84a3a'); }]
+};
 function man(c, x, y, dir, m, p) {
   c.save(); c.translate(x, y); oval(c, 0, 4, 40, 7, '#0005'); c.scale(dir, 1);
   const hip = -Math.max(...p.legs.map(l => drop(...l))) - 7, dark = '#0002';
@@ -50,10 +69,8 @@ function man(c, x, y, dir, m, p) {
   c.save(); c.translate(3, hy); c.rotate(tilt);
   oval(c, 0, 0, 21, 23, m.skin); oval(c, 20, 4, 6, 5, m.skin); oval(c, -4, 3, 4, 6, '#0002'); oval(c, 11, -2, 2.6, 3.2, '#1b1614');
   c.fillStyle = '#231a18'; c.beginPath(); c.arc(-1, -4, 23, 2.5, 5.9); c.quadraticCurveTo(4, -12, -10, -4); c.closePath(); c.fill();
-  if (m === crew.tester) { box(c, 12, 8, 13, 4, '#231a18', 2); c.fillStyle = '#f4ead8'; c.beginPath(); c.arc(-1, -7, 24, Math.PI, 0); c.fill(); box(c, 14, -12, 24, 6, '#d9c9ad', 3); }
-  if (m === crew.reviewer) { c.strokeStyle = '#1b1614'; c.lineWidth = 2.5; c.beginPath(); c.arc(12, -1, 8, 0, TAU); c.moveTo(4, -2); c.lineTo(-10, -4); c.stroke(); }
-  if (m === crew.designer) line(c, '#ffe08a', 4, -14, -8, 6, -14);
-  if (m === crew.backend) { c.strokeStyle = '#e9eef0'; c.lineWidth = 4; c.beginPath(); c.arc(-1, -2, 25, 3.5, 5.6); c.stroke(); oval(c, -3, 3, 7, 9, '#e9eef0'); }
+  if (m === crew.tester) box(c, 12, 8, 13, 4, '#231a18', 2);
+  HATS[m.hat]?.[1](c);
   c.restore();
   const hand = [Math.sin(p.arms[0][0]) * 30 + Math.sin(p.arms[0][0] + p.arms[0][1]) * 28, hip - 50 + Math.cos(p.arms[0][0]) * 30 + Math.cos(p.arms[0][0] + p.arms[0][1]) * 28];
   if (p.item) p.item(c, hand); arm(p.arms[0]); c.restore();
@@ -152,10 +169,6 @@ function still(c) {
   box(c, 88, 692, 270, 82, vgrad(c, 692, 774, '#8a5f43', '#5b3d30')); for (let i = 1; i < 5; i++) box(c, 88 + i * 54, 700, 3, 74, '#0003'); box(c, 80, 680, 286, 16, '#e6f3f5', 6);
   for (let i = 0; i < 6; i++) fish(c, 118 + i * 40, 676 - (i % 2) * 7, i % 2 ? 1 : -1, i % 3 ? '#c9dbe0' : '#e9a08c');
   box(c, 428, 730, 60, 44, '#77878a', 4); box(c, 420, 722, 76, 9, '#c8d3d3', 3); 
-  // office
-  const room = (x, w, a, b, t) => { box(c, x, 366, w, 408, '#4b3942', 6); box(c, x + 16, 384, w - 32, 386, vgrad(c, 384, 770, a, b)); box(c, x + 16, 752, w - 32, 22, '#3d2d33');
-    poly(c, '#33252c', x - 22, 372, x + 18, 330, x + w - 18, 330, x + w + 22, 372); sign(c, x + w / 2, 326, t.length * 26 + 60, t, '#fdf1e3', '#43303a'); };
-  room(1812, 1016, '#8b5f5d', '#6d4a50', 'المكتب'); room(2866, 772, '#5f6f9a', '#454d70', 'مكتب المراجعة'); room(3664, 306, '#7a8a62', '#56633f', 'الأرشيف');
 }
 // What hangs on the wall over a desk, in a 106 x 116 box.
 function panelArt(c, m, id, t) {
@@ -165,7 +178,7 @@ function panelArt(c, m, id, t) {
   else if (on && id === 'reports') { box(c, 26, 8, 54, 100, '#fff', 2); box(c, 32, 15, 42, 7, '#2fa39a', 1); for (let i = 0; i < 4; i++) { const q = .4 + .6 * Math.abs(Math.sin(t * .4 + i)); box(c, 34 + i * 10, 62 - 30 * q, 7, 30 * q, ['#1c9c92', '#6f5bc4', '#e8903c', '#2f6fa0'][i]); } for (let i = 0; i < 4; i++) box(c, 32, 72 + i * 8, i < Math.floor(t) % 5 ? 42 : 0, 4, '#b9aca4', 1); }
   else if (on && id === 'uiux') { for (const [x, f] of [[12, '#b9aca4'], [60, '#8e5bc9']]) { box(c, x, 22, 34, 66, '#24313a', 5); box(c, x + 3, 26, 28, 58, '#fff', 3); for (let i = 0; i < (x < 20 ? 6 : 3); i++) box(c, x + 6, 30 + i * (x < 20 ? 9 : 17), 22, x < 20 ? 5 : 12, f, 2); } oval(c, 77 + 6 * Math.sin(t * 1.7), 55 + 16 * Math.sin(t * 1.1), 5, 5, '#e8663c'); }
   else if (on && id === 'backend') { for (let i = 2; i >= 0; i--) { const y = 26 + i * 26; box(c, 26, y, 54, 20, '#3c8f5c'); oval(c, 53, y + 20, 27, 8, '#3c8f5c'); oval(c, 53, y, 27, 8, Math.floor(t * 1.5) % 3 === i ? '#ffd34d' : '#8fd0a6'); } }
-  else if (on && id === 'saver') { const k = (t * .5) % 1; box(c, 18, 60, 70, 40, '#b8733a', 4); box(c, 14, 54, 78, 10, '#d99b5e', 3); box(c, 42, 74, 22, 7, '#fdf6ea', 2); if (k < .8) box(c, 39, 12 + k * 40, 28, 30 - Math.max(0, k * 40 - 12), '#1c9c92', 2); }
+  else if (on && id === 'builder') { const k = (t * .5) % 1; box(c, 18, 60, 70, 40, '#b8733a', 4); box(c, 14, 54, 78, 10, '#d99b5e', 3); box(c, 42, 74, 22, 7, '#fdf6ea', 2); if (k < .8) box(c, 39, 12 + k * 40, 28, 30 - Math.max(0, k * 40 - 12), '#1c9c92', 2); }
   else if (on && id === 'fullstack') { const n = (window.PROPS || []).filter(p => p.state !== 'new'); line(c, '#8a7a76', 2, 53, 12, 53, 104); line(c, '#2f8a5b', 6, 17, 18, 24, 26, 37, 11); line(c, '#d84a3a', 6, 70, 11, 84, 25); line(c, '#d84a3a', 6, 84, 11, 70, 25); let a = 0, b = 0; for (const p of n) { const no = p.state === 'rejected', k = no ? b++ : a++; if (k < 7) box(c, no ? 60 : 12, 36 + k * 10, 34, 6, no ? '#e3aaa0' : '#a9d8bd', 2); } }
   else if (on) { const n = Math.floor(t * .8) % 6; for (let i = 0; i < 5; i++) { box(c, 14, 16 + i * 18, 52, 6, '#b9aca4', 3); if (i < n) line(c, i % 3 == 1 ? '#d84a3a' : '#2f8a5b', 5, 76, 19 + i * 18, 81, 24 + i * 18, 91, 12 + i * 18); } }
   else if (st === 'done') line(c, '#2f6f55', 11, 32, 60, 48, 76, 78, 38);
@@ -174,35 +187,35 @@ function panelArt(c, m, id, t) {
 function deskPose(m, id, t) {
   const on = working(m), st = m.state, p = { ...SIT, arms: [...SIT.arms] };
   if (on) {
-    if (id === 'designer' || id === 'reports') { p.lean = .14; p.nod = .12; p.arms = [[.85 + .16 * Math.sin(t * 5), .75 + .2 * Math.cos(t * 3.3)], [.6, .8]]; p.hold = 'pencil'; p.item = (c, h) => line(c, '#ffd34d', 6, h[0] - 4, h[1] - 10, h[0] + 14, h[1] + 16); }
-    else if (id === 'accountant' || id === 'backend' || id === 'saver') { p.lean = .1; p.nod = .14; p.arms = [[.65, .95 + .16 * Math.sin(t * 17)], [.7, .85 + .16 * Math.sin(t * 13 + 1)]]; }
+    if (id === 'designer' || id === 'reports' || id === 'feed-designer') { p.lean = .14; p.nod = .12; p.arms = [[.85 + .16 * Math.sin(t * 5), .75 + .2 * Math.cos(t * 3.3)], [.6, .8]]; p.hold = 'pencil'; p.item = (c, h) => line(c, '#ffd34d', 6, h[0] - 4, h[1] - 10, h[0] + 14, h[1] + 16); }
+    else if (id === 'accountant' || id === 'backend' || id === 'builder') { p.lean = .1; p.nod = .14; p.arms = [[.65, .95 + .16 * Math.sin(t * 17)], [.7, .85 + .16 * Math.sin(t * 13 + 1)]]; }
     else { const q = Math.sin(t * 1.5); p.lean = .22; p.nod = .2 + .08 * q; p.arms = [[.75 + .22 * q, .8], [.6, .8]]; p.hold = 'lens'; p.item = (c, h) => { line(c, '#3b2a22', 6, h[0], h[1], h[0] + 12, h[1] - 8); c.strokeStyle = '#f5e2b8'; c.lineWidth = 5; c.fillStyle = '#c9f3f566'; c.beginPath(); c.arc(h[0] + 24, h[1] - 14, 15, 0, TAU); c.fill(); c.stroke(); }; }
   } else if (st === 'done') { p.lean = -.16; p.nod = -.05 + .02 * Math.sin(t); p.arms = [[.5, 1.75], [.1, .4]]; p.hold = 'tea'; p.item = (c, h) => tea(c, h[0] + 6, h[1] + 4, t); }
   else { p.lean = .2 + .012 * Math.sin(t * 1.4); p.nod = .16 + .06 * Math.sin(t * .5); p.arms = [[.85, 2.05], [.8, .7]]; p.legs = [[1.42, 1.4 - .12 * Math.max(0, Math.sin(t * 7)) * (Math.sin(t * .6) > 0)], SIT.legs[1]]; }
   return p;
 }
-function desk(c, m, id, t) {
-  const x = m.x, on = working(m), st = m.state;
+function desk(c, m, id, t, x, here, dark) {
+  const on = working(m) && here;
   // wall panel: what comes out of this desk
-  box(c, x - 137, 500, 106, 116, '#0004', 6); box(c, x - 141, 494, 106, 116, on ? '#fdf6ea' : '#a99a94', 6);
-  c.save(); c.translate(x - 141, 494);
+  box(c, x - 137, F - 264, 106, 116, '#0004', 6); box(c, x - 141, F - 270, 106, 116, on ? '#fdf6ea' : '#a99a94', 6);
+  c.save(); c.translate(x - 141, F - 270);
   panelArt(c, m, id, t);
   c.restore();
   // lamp
-  line(c, '#2c2026', 4, x - 60, 384, x - 60, 420); poly(c, '#2c2026', x - 74, 420, x - 46, 420, x - 30, 446, x - 90, 446);
-  if (on) { const g = c.createLinearGradient(0, 446, 0, 760); g.addColorStop(0, '#ffe2a08c'); g.addColorStop(1, '#ffe2a000'); poly(c, g, x - 88, 446, x - 32, 446, x + 62, 752, x - 172, 752); oval(c, x - 60, 447, 26, 6, '#fff3cf'); }
+  const L = F - 280; line(c, '#2c2026', 4, x - 12, L - 900, x - 12, L - 22); poly(c, '#2c2026', x - 26, L - 22, x + 2, L - 22, x + 18, L, x - 42, L);
+  if (on && !dark) { const g = c.createLinearGradient(0, L, 0, F); g.addColorStop(0, '#ffe2a070'); g.addColorStop(1, '#ffe2a000'); poly(c, g, x - 38, L, x + 14, L, x + 74, F, x - 130, F); oval(c, x - 12, L + 1, 24, 5, '#fff3cf'); }
   // chair, person, desk
   box(c, x - 20, F - 46, 48, 9, '#2c2026', 4); box(c, x + 22, F - 108, 9, 66, '#2c2026', 4); box(c, x, F - 40, 7, 38, '#2c2026');
-  const p = deskPose(m, id, t);
-  man(c, x, F, -1, m, p);
+  if (here) { const p = deskPose(m, id, t); if (m.hi > t) { p.arms = [[2.5 + .35 * Math.sin(t * 13), .3], p.arms[1]]; p.item = null; p.nod = -.08; } man(c, x, F, -1, m, p); }
   box(c, x - 140, F - 72, 112, 10, '#d39a68', 3); box(c, x - 134, F - 62, 8, 60, '#8a5a40'); box(c, x - 42, F - 62, 8, 60, '#8a5a40'); box(c, x - 134, F - 62, 100, 14, '#a86f4c');
   if (id === 'accountant') { box(c, x - 126, F - 80, 44, 8, '#2f6fa0', 2); box(c, x - 72, F - 84, 26, 12, '#24313a', 3); if (on) { const u = 14 + (t * 9) % 26; box(c, x - 67, F - 84 - u, 16, u, '#fff8ea', 1); } }
   if (id === 'designer') { poly(c, '#fdf6ea', x - 128, F - 76, x - 66, F - 76, x - 60, F - 72, x - 134, F - 72); box(c, x - 124, F - 92, 13, 20, '#1c9c92', 2); line(c, '#ffd34d', 3, x - 120, F - 92, x - 124, F - 108); line(c, '#e8663c', 3, x - 115, F - 92, x - 112, F - 106); }
   if (id === 'uiux' || id === 'backend' || id === 'fullstack') { box(c, x - 124, F - 118, 54, 36, '#1f272c', 4); box(c, x - 100, F - 84, 8, 12, '#1f272c'); if (on) box(c, x - 120, F - 114, 46, 28, '#9ff0e0', 2); }
+  if (m.tea > t) tea(c, x - 42, F - 73, t);
   if (id === 'reviewer') { if (on) for (let i = 0; i < 3; i++) box(c, x - 122 + i * 3, F - 76 - i * 4, 56, 4, i % 2 ? '#e8dccb' : '#fdf6ea', 1); else line(c, '#24313a', 4, x - 126, F - 86, x - 126, F - 75, x - 78, F - 75, x - 78, F - 86); }
 }
 function tea(c, x, y, t) { box(c, x - 7, y - 16, 14, 18, '#f6e3d0aa', 3); box(c, x - 6, y - 11, 12, 12, '#a9431e', 3); for (let i = 0; i < 2; i++) { c.strokeStyle = '#ffffff66'; c.lineWidth = 2.5; c.beginPath(); for (let k = 0; k < 6; k++) c.lineTo(x - 3 + i * 7 + 3 * Math.sin(k + t * 2 + i), y - 20 - k * 5); c.stroke(); } }
-function truck(c, x, t) { // x = rear end, faces left
+function lorry(c, x, t) { // x = rear end, faces left
   const mv = T.away && !(T.wait > 0 && T.away < 0), j = mv ? Math.sin(t * 24) * 1.4 : 0; oval(c, x - 120, G - 4, 135, 9, '#0005');
   for (let i = 0; i < T.load; i++) crate(c, x - 40 - (i % 2) * 66, G - 64 - (i >> 1) * 34 + j, 1);
   c.save(); c.translate(0, j); box(c, x - 150, G - 64, 150, 38, '#e9d8bd', 4); box(c, x - 150, G - 48, 150, 7, '#d84a3a'); box(c, x - 156, G - 104, 7, 78, '#c7b395');
@@ -213,56 +226,4 @@ function truck(c, x, t) { // x = rear end, faces left
 
 const seatPose = t => ({ ...SIT, legs: [[1.42, 1.35 - .14 * Math.max(0, Math.sin(t * 6)) * (Math.sin(t * .5) > 0)], [1.2, 1.1]], lean: .05 + .012 * Math.sin(t * 1.5), nod: .1 * Math.sin(t * .4), arms: [[.45, 1.6 + .25 * Math.max(0, Math.sin(t * .35))], [.6, .7]], hold: 'tea', item: (c, h) => tea(c, h[0] + 5, h[1] + 3, t) });
 
-/* ---------- camera and frame ---------- */
-const cam = { x: 420, z: 1.5 }; let follow = null, dragX = null, rest = false, layers, vw = 0, vh = 0, dpr = 1, base = 1, S = 1, ox = 0, oy = 0;
-const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches; let moving = !reduced;
-function layer(fn, over = 0) { const k = Math.min(4000 / (W + 2 * over), base * dpr * 1.25), o = document.createElement('canvas'); o.width = (W + 2 * over) * k; o.height = H * k; const c = o.getContext('2d'); c.scale(k, k); c.translate(over, 0); fn(c); return o; }
-let view = null; // set by world.js when the browser can draw 3D; otherwise this file paints the flat scene
-function size() { if (view) { vw = scene.clientWidth; vh = scene.clientHeight; view.size(); return; } vw = scene.clientWidth; vh = scene.clientHeight; dpr = Math.min(2, devicePixelRatio || 1); cv.width = vw * dpr; cv.height = vh * dpr; base = Math.max(vw / W, vh / H, .5); layers = [layer(far, 200), layer(still)]; if (!moving) frame(0); }
-function aim() {
-  const narrow = vw / base < 1900;
-  if (follow) return [crew[follow].x - (follow === 'tester' ? 0 : 60), narrow ? 1.12 : 1.45];
-  if (dragX !== null) return [dragX, 1];
-  if (!narrow) return [W / 2, 1];
-  return [crew.tester.x, 1];
-}
-const mix = (a, b, k) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * k)) + ')';
 let clock = 0;
-function frame(dt) {
-  clock += dt; const t = clock; stepTester(dt); if (view) return view.draw(dt, t);
-  const [ax, az] = aim(), sp = moving ? 1 - Math.exp(-dt * (t < 6 ? 1.1 : 3.2)) : 1; cam.z += (az - cam.z) * sp; S = base * cam.z;
-  const half = vw / S / 2, clampX = v => Math.max(half, Math.min(W - half, v)); cam.x = clampX(cam.x + (clampX(ax) - cam.x) * sp);
-  ox = vw / 2 - cam.x * S; oy = vh - H * S - (T.preview ? $('hud').offsetHeight * .72 : 0);
-  const c = cx, d = .62 - .38 * Math.cos(t / 28); c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const g = c.createLinearGradient(0, 0, 0, vh * .8); g.addColorStop(0, mix([9, 34, 48], [32, 92, 108], d)); g.addColorStop(.6, mix([24, 72, 84], [226, 138, 112], d)); g.addColorStop(1, mix([64, 110, 112], [255, 204, 150], d)); c.fillStyle = g; c.fillRect(0, 0, vw, vh);
-  for (let i = 0; i < 46; i++) { c.globalAlpha = Math.max(0, 1 - d * 1.05) * (.5 + .5 * Math.sin(t * 1.5 + i)); c.fillStyle = '#fdf1e3'; c.fillRect((i * 137.5) % vw, (i * 61) % (vh * .42), 2, 2); } c.globalAlpha = 1;
-  const sx = vw * .3, sy = vh * (.72 - .34 * d); oval(c, sx, sy, 74, 74, 'rgba(255,214,150,.22)'); oval(c, sx, sy, 38, 38, '#ffe3ae');
-  c.setTransform(dpr * S, 0, 0, dpr * S, dpr * (vw / 2 - (cam.x * .7 + W * .15) * S), dpr * oy); c.drawImage(layers[0], -200, 0, W + 400, H);
-  c.setTransform(dpr * S, 0, 0, dpr * S, dpr * ox, dpr * oy); c.drawImage(layers[1], 0, 0, W, H);
-  if (T.two) second(c, t);
-  // pond life
-  c.save(); c.beginPath(); c.ellipse(1080, 711, 220, 44, 0, 0, TAU); c.clip(); for (let i = 0; i < 7; i++) { const y = 678 + i * 11, x = 1080 + Math.sin(t * .5 + i * 2) * 60 + (i % 3 - 1) * 100; line(c, '#ffffff55', 3, x - 34, y, x + 34, y); } c.restore();
-  const wx = 1210, a0 = t * 4; line(c, '#5a4030', 6, wx - 26, 708, wx + 26, 708); for (let i = 0; i < 6; i++) line(c, '#eaf6f4', 5, wx, 700, wx + 24 * Math.cos(a0 + i * TAU / 6), 700 + 18 * Math.sin(a0 + i * TAU / 6)); for (let i = 0; i < 6; i++) { const q = (t * 1.3 + i / 6) % 1; oval(c, wx - 20 - q * 34, 700 - Math.sin(q * 3) * 26, 3, 3, '#ffffffaa'); }
-  const fj = (t % 6) / 1.1; if (fj < 1) { c.save(); c.translate(980 + fj * 70, 706 - Math.sin(fj * Math.PI) * 62); c.rotate(-.9 + fj * 1.8); fish(c, 0, 0, 1); c.restore(); }
-  // night shade, then lights
-  { const n = c.createLinearGradient(0, 330, 0, 620), a = .36 * (1 - d); n.addColorStop(0, 'rgba(6,26,40,0)'); n.addColorStop(1, `rgba(6,26,40,${a})`); c.fillStyle = n; c.fillRect(-10, 330, W + 20, H); }
-  for (let i = 0; i < 9; i++) { const x = 92 + i * 48, y = 606 + 10 * Math.sin(i * .8); oval(c, x, y, 15, 15, 'rgba(255,214,130,.25)'); oval(c, x, y, 6, 6, '#ffe9b5'); } oval(c, 1575, 652, 90, 40, 'rgba(255,214,130,.13)');
-  for (const id in crew) if (id !== 'tester') desk(c, crew[id], id, t);
-  sheets(c, t);
-  truck(c, 800 + T.truck, t);
-  // tester
-  const m = crew.tester; if (T.act === 'sit') { crate(c, m.x + 2, G + 8, 0); crate(c, m.x - 74, G + 8, 0); man(c, m.x, G + 10, T.dir, m, seatPose(t)); }
-  else { if (T.act === 'net') crate(c, m.x + 62, G + 12, 1); if (T.act === 'walk') for (let i = 0; i < 3; i++) { const q = (t * 1.6 + i / 3) % 1; oval(c, m.x - T.dir * (18 + q * 34), G + 8 - q * 10, 4 + q * 5, 3 + q * 3, `rgba(220,195,165,${.35 * (1 - q)})`); } man(c, m.x, G + 10, T.dir, m, T.pose); }
-  if (T.two && T.remote && T.act === 'call') callLine(c, t);
-  if (window.place) window.place((x, y) => [ox + x * S, oy + y * S]);
-}
-// Proposals (doc crew/proposals): "new" goes from the adviser to the full-stack desk, "accepted" goes on to whoever builds it. Nothing flies without a written proposal.
-const flights = () => (window.PROPS || []).map(p => p.state === 'new' ? [p.from, 'fullstack', '#ffd98a'] : p.state === 'accepted' ? ['fullstack', p.to, '#8fe0b0'] : null).filter(f => f && crew[f[0]] && crew[f[1]] && f[1] !== 'tester').slice(-8);
-const along = (t, i) => { const k = Math.max(0, Math.min(1, ((t * .2 + i * .381) % 1) * 1.5 - .2)); return k * k * (3 - 2 * k); };
-function sheets(c, t) { flights().forEach(([a, b, f], i) => { const k = along(t, i), x = crew[a].x - 80 + (crew[b].x - crew[a].x) * k, y = F - 90 - Math.sin(k * Math.PI) * 130; c.save(); c.translate(x, y); c.rotate(.3 * Math.sin(t * 3 + i)); box(c, -13, -17, 26, 34, f, 2); for (let j = 0; j < 4; j++) box(c, -9, -11 + j * 7, 18, 2.5, '#0006'); c.restore(); }); }
-function begin() {
-  size(); new ResizeObserver(size).observe(scene);
-  document.fonts.load('40px Lalezar', 'المزرعة').then(() => { view?.signs(); size(); }, () => {});
-  let last = 0, seen = true; new IntersectionObserver(e => seen = e[0].isIntersecting).observe(scene);
-  const loop = n => { const dt = Math.min(.05, (n - last) / 1000 || 0); last = n; if (moving && seen) frame(dt); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
-}

@@ -32,7 +32,7 @@ const line = (p, t) => { const r = mk('div', 'ln', p); mk('span', '', r, t); ret
 /* ---------- the form ---------- */
 function form() {
   const c = $('fcount'); c.replaceChildren(); for (const k of ['farms', 'drivers', 'buyers']) { const r = line(c, TITLE[k]); stepper(r, TITLE[k], () => D[k].length, n => { while (D[k].length > n) D[k].pop(); while (D[k].length < n) { const used = D[k].map(x => x.name || x), at = D[k].length, name = NAMES[k].find(x => !used.includes(x)) || NAMES[k][at], x = fresh[k](at); D[k].push(typeof x === 'string' ? name : { ...x, name }); } LIST[k](); }, 1, 1, LIMIT[k]); }
-  stepper(line(c, 'سعر البكسة بالجنيه'), 'سعر البكسة', () => D.price, n => { D.price = n; LIST.buyers(); }, 50, 1);
+  stepper(line(c, 'سعر البكشة بالجنيه'), 'سعر البكشة', () => D.price, n => { D.price = n; LIST.buyers(); }, 50, 1);
   const st = line(c, 'التصفية'); choose(st, 'التصفية إمتى', [['after', 'بعد آخر تطليع'], ['daily', 'كل يوم'], ['none', 'من غير']], () => D.settle, v => D.settle = v);
   for (const k in LIST) LIST[k](); $('fnote').value = D.note; $('fname').value = D.name; sum();
 }
@@ -53,11 +53,11 @@ function sentence() {
   const B = D.buyers, F = D.farms, out = F.reduce((a, f) => a + f.out, 0), took = B.reduce((a, b) => a + b.took, 0), who = (l, one) => l.length === B.length ? 'من الكل' : l.length > 3 ? `من ${ar(l.length)} مبايع` : 'من ' + l.map(b => b.name + (one ? ` (${one(b)})` : '')).join(' و');
   const by = k => B.filter(b => b.collect.kind === k), back = k => B.filter(b => b.returned.kind === k), pays = [['all', 'كامل'], ['part', 'ناقص'], ['none', 'مافيش']].filter(([k]) => by(k).length).map(([k, t]) => `${t} ${who(by(k), k === 'part' && by(k).length < B.length ? b => ar(b.collect.amount) : null)}`).join('، و');
   const rets = [['all', 'كامل'], ['short', 'ناقص'], ['damaged', 'فيه تالف']].filter(([k]) => back(k).length).map(([k, t]) => `${t} ${who(back(k), k === 'all' ? null : b => ar(b.returned[k]))}`).join('، و'), same = F.every(f => f.days === F[0].days);
-  return `${word(F.length, 'مزرعة واحدة', 'مزرعتين', 'مزارع', 'مزرعة')} يبدأوا في نفس اليوم (${same ? dayWord(F[0].days) : F.map(f => `${f.name} ${dayWord(f.days)}`).join('، ')})، و${word(D.drivers.length, 'سواق واحد', 'سواقين', 'سواقين', 'سواق')}، و${word(B.length, 'مبيع واحد', 'مبيعين', 'مبايع', 'مبيع')}. في اليوم: خارج ${ar(out)} بكسة والمبايع ياخدوا ${ar(took)}. التحصيل ${pays}. البكش الوارد ${rets}. ${{ after: 'كل مزرعة تتصفّى بعد آخر تطليع ليها', daily: 'التصفية كل يوم', none: 'من غير تصفية' }[D.settle]}.${D.note.trim() ? ' وكمان: ' + D.note.trim() + '.' : ''}`.replace('مزرعة واحدة يبدأوا في نفس اليوم', 'مزرعة واحدة');
+  return `${word(F.length, 'مزرعة واحدة', 'مزرعتين', 'مزارع', 'مزرعة')} يبدأوا في نفس اليوم (${same ? dayWord(F[0].days) : F.map(f => `${f.name} ${dayWord(f.days)}`).join('، ')})، و${word(D.drivers.length, 'سواق واحد', 'سواقين', 'سواقين', 'سواق')}، و${word(B.length, 'مبيع واحد', 'مبيعين', 'مبايع', 'مبيع')}. في اليوم: خارج ${word(out, 'بكشة واحدة', 'بكشتين', 'بكش', 'بكشة')} والمبايع ياخدوا ${ar(took)}. التحصيل ${pays}. البكش الوارد ${rets}. ${{ after: 'كل مزرعة تتصفّى بعد آخر تطليع ليها', daily: 'التصفية كل يوم', none: 'من غير تصفية' }[D.settle]}.${D.note.trim() ? ' وكمان: ' + D.note.trim() + '.' : ''}`.replace('مزرعة واحدة يبدأوا في نفس اليوم', 'مزرعة واحدة');
 }
 function sum() {
   $('fsum').textContent = sentence(); const out = D.farms.reduce((a, f) => a + f.out, 0), took = D.buyers.reduce((a, b) => a + b.took, 0), w = [];
-  if (took > out) w.push(`المبايع واخدين ${ar(took - out)} بكسة في اليوم أكتر من اللي خارج للمزارع.`);
+  if (took > out) w.push(`المبايع واخدين ${word(took - out, 'بكشة واحدة', 'بكشتين', 'بكش', 'بكشة')} في اليوم أكتر من اللي خارج للمزارع.`);
   if (!D.farms.some(f => f.via === 'here')) w.push('المجرّب مش واقف في أي مزرعة.');
   for (const b of D.buyers) { if (b.collect.kind === 'part' && b.collect.amount >= b.took * D.price) w.push(`${b.name}: الجزء اللي هيدفعه قد اللي عليه أو أكتر.`); if (b.returned.kind !== 'all' && b.returned[b.returned.kind] > b.took) w.push(`${b.name}: ${b.returned.kind === 'short' ? 'الناقص' : 'التالف'} أكتر من البكش اللي أخده.`); }
   const names = [...D.farms, ...D.buyers].map(x => x.name.trim()); if (names.some(n => !n) || D.drivers.some(d => !d.trim())) w.push('فيه اسم فاضي.'); if (new Set(names).size < names.length) w.push('فيه اسمين زي بعض.');

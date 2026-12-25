@@ -9,5 +9,5 @@ for o in ops:
     if len(sys.argv) > 2: o['snag'] = o['n'] in SNAGS
     if o.get('screenshot') in shots: o['image'] = shots[o['screenshot']]
     elif o.get('screenshot'): print('no asset yet:', o['screenshot'])
-(here / ('day-log2.json' if len(sys.argv) > 2 else 'day-log.json')).write_text(json.dumps({'ops': ops}, ensure_ascii=False))
+(here / ('day-log2.json' if len(sys.argv) > 2 else 'day-log.json')).write_text(json.dumps({'ops': ops}, ensure_ascii=False).replace('بكسات', 'بكش').replace('بكسة', 'بكشة'))
 print(len(ops), 'operations')

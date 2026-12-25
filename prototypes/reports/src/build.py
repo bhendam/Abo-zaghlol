@@ -11,12 +11,12 @@ ui=sub(ui,"${S.ed?`<div class=\"ov\">${edPg()}</div>`:''}`;","${S.hs?`<div class
 ui=sub(ui,"[['kk','الحسابات'],['log','كل الحركة']]","[['hand','التسليم'],['kk','الحسابات'],['rp','التقارير'],['log','الحركة']]")
 ui=sub(ui,"if(tb=='log')tb='kk'","if(['log','kk','rp'].includes(tb))tb='hand'")
 ui=sub(ui,"N('kk','acc','التقارير')","N('hand','acc','التقارير')")
-st=R('base/settings.js');st=sub(st,"const stPg=()=>{","const stPg=()=>{return stPg4();")
+st=R('base/settings.js');st=sub(st,"['lk','sun',","SGx(),['lk','sun',");st=sub(st,"const stPg=()=>{","const stPg=()=>{return stPg4();")
 sj=R('base/start.js');sj=sj.replace('db=seed()','db=seed2()').replace("arm=0;if(S.ed)S.ed=null;","arm=0;if(S.hs)X2.hx();else if(S.ed)S.ed=null;").replace('samak2-','samakrep-')
 assert 'seed2' in sj and 'X2.hx' in sj
 fl=R('base/flow.js');fl=sub(fl,"let S={mode:'',tab:'home'","let S={mode:'',tab:'hand'").replace('samak2-','samakrep-')
 ui=ui.replace('samak2-','samakrep-')
-js=''.join(x+'\n' for x in[c,fl,R('base/parts.js'),R('base/form.js'),ui,R('base/act.js'),st,R('base/lists.js'),R('base/cost.js'),sub(R('base/stl.js'),'sNet=s=>sGross(s)-s.comm','sNet=s=>sGross(s)-s.comm-(s.xd||0)'),R('font.js'),R('pdf.js'),R('filt.js'),R('hand.js'),R('stm.js'),R('rpt.js'),R('seed2.js'),sj,"for(const[k,w]of[['r','400 500'],['b','600 700']])document.fonts.add(new FontFace('IBM Plex Sans Arabic',b64(FNT[k].d),{weight:w}));"])
+js=''.join(x+'\n' for x in[c,fl,R('base/parts.js'),R('base/form.js'),ui,R('base/act.js'),st,R('base/lists.js'),R('base/cost.js'),sub(R('base/stl.js'),'sNet=s=>sGross(s)-s.comm','sNet=s=>sGross(s)-s.comm-(s.xd||0)'),R('book.js'),R('font.js'),R('pdf.js'),R('filt.js'),R('hand.js'),R('stm.js'),R('rpt.js'),R('shape.js'),R('wire.js'),R('seed2.js'),sj,"for(const[k,w]of[['r','400 500'],['b','600 700']])document.fonts.add(new FontFace('IBM Plex Sans Arabic',b64(FNT[k].d),{weight:w}));"])
 head='''<!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقارير دفتر السماكة</title>
 <meta name="claude:search" content="Tappable phone reports in Egyptian Arabic for a commission fish trader, on made-up data: the end-of-day handover sheet with review ticks, templates, versions and a warning when something changed after handover, account statements by week, and real PDF files made on the phone. Also: تسليم اليوم وكشوف الحساب.">

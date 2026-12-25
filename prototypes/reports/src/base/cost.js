@@ -1,5 +1,5 @@
 // ---- مصاريف اليوم: التلج والمشوار اقتراح لحد ما يتأكدوا، وأي تعديل يستنى تأكيد ----
-const CT=['ice','trip','exp'];
+const CT=['ice','trip','exp'],TR=['trip','ftrip','fcar'];
 const tm2=at=>{const d=new Date(at),D=mk(d);return`${D==today()?'':dm(D)+' '}${d.getHours()%12||12}:${p2(d.getMinutes())} ${d.getHours()<12?'ص':'م'}`};
 const cNm=r=>r.type=='ice'?'التلج':r.type=='trip'?'مشوار '+nm(r.d):r.cat;
 // حالة كل يوم من السجل نفسه: متأكد امتى، أو اتعدّل بعد التأكيد

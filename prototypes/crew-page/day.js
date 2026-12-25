@@ -40,7 +40,7 @@ function standing() {
 function draw() {
   const have = DAYS.filter(d => docs[d.log]?.length || docs[d.plan]?.length); $('days').hidden = have.length < 2;
   $('days').replaceChildren(...have.map(d => { const b = document.createElement('button'), k = DAYS.indexOf(d); b.className = 'btn'; b.id = 'day-' + (k + 1); b.textContent = d.name; b.setAttribute('aria-pressed', k === day); b.onclick = () => { chosen = true; day = k; stopDay(); load(true); $('wide').click(); }; return b; }));
-  $('start').hidden = !ops.length; $('body').hidden = !ops.length; $('kind').className = plan ? 'plan' : '';
+  $('start').hidden = $('see').hidden = !ops.length; $('body').hidden = !ops.length; $('kind').className = plan ? 'plan' : '';
   if (!ops.length) { $('kind').textContent = 'المجرّب لسه ماسجّلش أي عملية.'; return; }
   const bad = ops.filter(o => result(o) === 'bad').length, good = ops.filter(o => result(o) === 'ok').length, bait = ops.filter(o => result(o) === 'bait').length, un = ops.length - bad - good - bait, hes = ops.filter(doubt).length;
   $('kind').textContent = plan ? 'دي خطة اليوم، لسه ماحصلتش. الأرقام حساب إيد، والأسامي متخيّلة. لما المجرّب يشتغل، شغله الحقيقي هيظهر هنا مكانها.'
@@ -49,9 +49,9 @@ function draw() {
   const st = farms.length > 1 ? standing() : []; $('both').hidden = !st.length; $('bothh').textContent = plan ? 'كل مزرعة المفروض تبقى فين بعد العملية دي' : 'كل مزرعة واقفة فين بعد العملية دي';
   $('bothb').replaceChildren(...st.map(r => { const tr = document.createElement('tr'), th = document.createElement('th'), td = document.createElement('td'); th.scope = 'row'; th.textContent = r[1]; td.className = 'a'; td.textContent = r[2]; tr.append(th, td); return tr; }));
   $('stops').replaceChildren(...ops.flatMap((p, k) => { const li = document.createElement('li'), b = document.createElement('button'); b.textContent = ar(k + 1); b.className = (plan ? '' : result(p) + (doubt(p) ? ' doubt' : '')) + cls(p);
-    b.setAttribute('aria-label', `عملية ${ar(k + 1)}: ${p.operation || ''}`); if (k === i) b.setAttribute('aria-current', 'step'); b.onclick = () => { stopDay(); step(k); }; li.append(b); return [li]; }));
+    b.setAttribute('aria-label', `عملية ${ar(k + 1)}: ${p.operation || ''}`); if (k === i) b.setAttribute('aria-current', 'step'); b.onclick = () => { stopDay(); i = k; draw(); }; li.append(b); return [li]; }));
   $('dsel').hidden = lastDay() < 2;
-  $('dsel').replaceChildren(...Array.from({ length: lastDay() > 1 ? lastDay() : 0 }, (_, k) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.day = k + 1; b.textContent = 'يوم ' + ar(k + 1); b.onclick = () => { stopDay(); step(Math.max(0, ops.findIndex(o => +o.day === k + 1))); }; return b; }));
+  $('dsel').replaceChildren(...Array.from({ length: lastDay() > 1 ? lastDay() : 0 }, (_, k) => { const b = document.createElement('button'); b.type = 'button'; b.dataset.day = k + 1; b.textContent = 'يوم ' + ar(k + 1); b.onclick = () => { stopDay(); i = Math.max(0, ops.findIndex(o => +o.day === k + 1)); draw(); }; return b; }));
   $('prev').disabled = i === 0; $('next').disabled = i === ops.length - 1;
   if (lastDay() > 1) { [...$('stops').children].forEach((li, k) => li.hidden = ops[k].day !== o.day); [...$('dsel').children].forEach(b => b.setAttribute('aria-pressed', +b.dataset.day === +o.day)); }
   $('where').textContent = [dayOf(o), `عملية ${ar(i + 1)} من ${ar(ops.length)}`, AT[o.place] || o.place, ar(o.time)].filter(Boolean).join('، ');
@@ -71,7 +71,7 @@ function draw() {
 }
 // The farm he never stands in: only its news comes from the foreman across the pond.
 const remote = () => farms.find(f => !ops.some(o => o.farm === f && o.place === 'farm' && !tel(o)));
-function step(k) { i = Math.max(0, Math.min(ops.length - 1, k)); if (!playing) stopDay(); held = 0; draw(); const o = ops[i]; { const d = ops.filter(p => p.day === o.day), k = d.indexOf(o); T.mood = d.length > 1 ? 3 * (k / (d.length - 1)) ** 1.35 : 1; } hud(o); view?.straight(); T.remote = !!o.farm && o.farm === remote();
+function step(k) { i = Math.max(0, Math.min(ops.length - 1, k)); if (!playing) stopDay(); held = 0; draw(); const o = ops[i]; { const d = ops.filter(p => p.day === o.day), k = d.indexOf(o); T.mood = d.length > 1 ? 3 * (k / (d.length - 1)) ** 1.35 : 1; } hud(o); T.remote = !!o.farm && o.farm === remote();
   window.startReplay(AT[o.place] ? o.place : 'office', '', plan ? `خطة، لسه ماحصلتش: ${ar(i + 1)} من ${ar(ops.length)}` : `إعادة عملية ${ar(i + 1)} من ${ar(ops.length)}`, tel(o)); }
 // The strip over the scene: what he is recording, and the accounts moving from before to after once he gets there.
 let cards = [], shown = 0, pinged = false;
@@ -88,9 +88,9 @@ window.stopDay = () => { playing = false; $('play').textContent = i === ops.leng
 $('prev').onclick = () => { window.sfx?.start(); stopDay(); step(i - 1); }; $('next').onclick = () => { window.sfx?.start(); stopDay(); step(i + 1); };
 const run = k => { if (!ops.length) return; moving = true; $('motion').hidden = true; window.sfx?.start(); step(k); playing = true; $('play').textContent = 'وقّف'; };
 $('play').onclick = () => playing ? stopDay() : run(i === ops.length - 1 ? 0 : i);
-$('start').onclick = () => { run(0); scrollTo(0, 0); };
+$('start').onclick = () => run(0); $('see').onclick = () => { stopDay(); moving = true; step(i); };
 setInterval(() => { if (T.preview) window.show(); if (!playing || document.hidden) return; held = T.arrived || !moving ? held + 1 : 0; if (held < 11) return; if (i === ops.length - 1) return stopDay(); step(i + 1); }, 500);
-addEventListener('keydown', e => { if (!ops.length || e.altKey || e.ctrlKey || e.metaKey) return; const d = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (d) { e.preventDefault(); stopDay(); step(i + d); } });
+addEventListener('keydown', e => { if (!ops.length || !T.preview || e.altKey || e.ctrlKey || e.metaKey) return; const d = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (d) { e.preventDefault(); stopDay(); step(i + d); } });
 $('img').onclick = e => e.target.classList.toggle('big');
 function load(fresh) {
   const d = DAYS[day], log = docs[d.log] || [], wasPlan = plan, tail = i >= ops.length - 1; plan = !log.length; ops = plan ? docs[d.plan] || [] : log;
