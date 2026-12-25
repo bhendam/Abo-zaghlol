@@ -14,7 +14,7 @@
 | `feedLine` | `supplierId` أو `billId` · `name` · `kg` مع `price` أو `amount`، أو `unit` و`qty` مع `price` أو `amount`، أو `amount` لوحده للخدمة · للعلف الجاهز `feedTypeId` و`salePrice؟` |
 | `payFeedSupplier` · `openFeed` | `supplierId` `amount` |
 | `feedBatch` | `feedTypeId` `makerId؟` `kg؟` اللي طلع `salePrice؟` `parts: [{ line, kg }]` أو `{ line, qty }` لبند ليه `unit`، أو `{ line, amount }` لخدمة، أو `{ line }` = الباقي كله · `extras؟: [{ name, amount }]` أو `{ name, kg, price }` بسعر الطن: تكلفة على التشغيلة بس |
-| `feedSale` | `clientId` `source` `kg` `price؟` من المصدر · `driverId؟` `routeId؟` `freight؟` من المشوار |
+| `feedSale` | `clientId` `source` `kg` `price؟` من المصدر · `driverId؟` `routeId؟` `freight؟` من المشوار، أو لكذا سواق `trips؟: [{ driverId, routeId؟, freight؟, kg؟ }]` من غير الخانات دي. في `edit` ابعت القايمة كاملة، و`null` أو `[]` بيشيلهم |
 | `feedReturn` | `saleId` `kg` `price؟`. من غيره، أو لو هو سعر التوزيعة، بيفضل ماشي معاها |
 | `feedClear` | `source` `kg؟` كل الفاضل |
 | `feedOrder` | `clientId` `feedTypeId` `kg` (الكمية كلها، مش الباقي) |
@@ -36,6 +36,8 @@
 - `bills` `{ id, recId, date, supplierId, closed, lines, total, unpriced }`
 - `sources` المخزن الافتراضي، الأقدم الأول `{ id, recId, kind: batch|ready, feedTypeId, makerId, supplierId, made, sold, returned, cleared, left, over, overPct, cost (بالبنود الحرة), extras: [{ …, total }], extraCost, perTon, leftCost, salePrice, incomplete, revenue, result, status: making|available|done }`
 - `orders` المفتوح بس `{ id, recId, date, clientId, feedTypeId, kg, delivered, left }`
+
+**رحلات التوزيعة:** `tripsOf(rec)` و`freightOf(rec)` من `feed-rules.js` بيقروا القديم بسواق واحد والجديد بنفس الشكل. ماتقراش `rec.freight` ولا `rec.driverId` على طول. سطور `feedClient` فيها `trips` و`freight` المجموع. وفي `weekStatement` و`partiesReport` سطر التوزيعة فيه `trips` بتاعة السواق ده بس، و`count` بيعدّ الرحلات، و`kg` بيبقى `undefined` لو وزنه مااتكتبش ومعاه غيره.
 
 `feed.js`:
 - `feedNet(state, { from, to })` ← `{ sales, returns, distribution, supply, office, net, freight, stock: { feed, materials, making, incomplete } }`. **`stock` يتعرض جنب الصافي في نفس المكان**: من غيره شهر الشراء بيبان خسارة

@@ -1,7 +1,7 @@
 // أرصدة العلف كلها: موردين وعملاء وبنود وتشغيلات ومخزن وطلبات وصافي. دوال نقية زي derive.js.
 import { rootOf, isFeed, isStart, startFirst } from './ref.js';
 import { shareOf } from './money.js';
-import { OFFICE, amountOf, clientDelta, clientOf, inAccount, isRest, sizeOf, returnAmount, returnPrice } from './feed-rules.js';
+import { OFFICE, amountOf, clientDelta, clientOf, inAccount, isRest, sizeOf, returnAmount, returnPrice, freightOf, tripsOf } from './feed-rules.js';
 
 const within = ({ from = '', to = '9999' } = {}) => r => r.date >= from && r.date <= to;
 const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
@@ -135,7 +135,7 @@ export function feedBatchWeight(state, parts, { batchId } = {}) {
 export function feedNet(state, period = {}) {
   const live = state.live.filter(isFeed), inside = live.filter(within(period));
   const sum = (type, f) => inside.reduce((t, r) => r.type === type ? t + f(r) : t, 0);
-  const n = { sales: sum('feed_sale', amountOf), returns: sum('feed_return', r => returnAmount(state.idx, r)), supply: 0, office: 0, freight: sum('feed_sale', r => r.freight || 0) };
+  const n = { sales: sum('feed_sale', amountOf), returns: sum('feed_return', r => returnAmount(state.idx, r)), supply: 0, office: 0, freight: sum('feed_sale', freightOf) };
   for (const l of state.feed.lines.values()) if (within(period)(l)) { n.supply += l.amount; if (l.supplierId === OFFICE) n.office += l.amount; }
   n.distribution = n.sales - n.returns;
   n.net = n.distribution - n.supply;
@@ -195,12 +195,12 @@ export function feedClient(state, id, period = {}) {
     c.left += clientDelta(idx, r);
     const sale = r.type === 'feed_sale' ? r : idx.current.get(r.saleId), back = r.type === 'feed_return', goods = back || r.type === 'feed_sale';
     for (const t of inside(r) ? [c, totals] : [c]) {
-      if (r.type === 'feed_sale') { t.kg += r.kg; t.amount += amountOf(r); t.freight += r.freight || 0; t.total += clientDelta(idx, r); }
+      if (r.type === 'feed_sale') { t.kg += r.kg; t.amount += amountOf(r); t.freight += freightOf(r); t.total += clientDelta(idx, r); }
       else if (r.type === 'feed_return') { t.kg -= r.kg; t.amount -= returnAmount(idx, r); t.returnedKg += r.kg; t.returned += returnAmount(idx, r); t.total += clientDelta(idx, r); }
       else t[r.type === 'feed_deduct' ? 'deducted' : 'paid'] += r.amount;
     }
     const src = goods && state.feed.sources.get(sale.source);
-    if (inside(r)) rows.push({ ...base, ...(goods ? { kg: r.kg, price: back ? returnPrice(idx, r) : r.price, amount: back ? returnAmount(idx, r) : amountOf(r), freight: r.freight || 0, total: clientDelta(idx, r), source: sale.source, feedTypeId: src?.feedTypeId, makerId: src?.makerId, driverId: r.driverId, saleId: r.saleId } : { info: r.amount, settlementId: r.settlementId }), taken: c.total });
+    if (inside(r)) rows.push({ ...base, ...(goods ? { kg: r.kg, price: back ? returnPrice(idx, r) : r.price, amount: back ? returnAmount(idx, r) : amountOf(r), freight: freightOf(r), trips: tripsOf(r), total: clientDelta(idx, r), source: sale.source, feedTypeId: src?.feedTypeId, makerId: src?.makerId, driverId: r.driverId, saleId: r.saleId } : { info: r.amount, settlementId: r.settlementId }), taken: c.total });
   }
   return { rows, totals, cycles, left: c?.left ?? 0 };
 }

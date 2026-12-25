@@ -2,6 +2,7 @@
 import { fail } from './errors.js';
 import { farmCharge } from './money.js';
 import { settlePeriod } from './dates.js';
+import { tripsOf } from './feed-rules.js';
 import { accountStatement } from './derive.js';
 import { isFeed, isStart } from './ref.js';
 
@@ -58,21 +59,26 @@ export const expenseCategories = state => [...new Set(state.live.filter(r => r.t
    يوم الحساب نفسه بيبقى في الأسبوعين، فاللي اتسجّل قبل آخر دفع فيه خلص ويدخل في رصيد أول المدة،
    واللي بعده للأسبوع الجديد. closing هو المستحق دايماً، ومساوي لرصيده */
 const WEEK = { driver: { day: 'driverDay', earn: ['trip', 'feed_sale', 'feed_trip'], pay: 'driver_payment' }, factory: { day: 'iceDay', earn: ['ice'], pay: 'factory_payment' } };
+// توزيعة علف في حساب سواق: رحلاته هو بس. وزنه مش معروف لو مااتكتبش ومعاه غيره
+function tripsRow(r, id) {
+  const all = tripsOf(r), trips = all.filter(t => t.driverId === id), kg = trips.every(t => t.kg) ? trips.reduce((s, t) => s + t.kg, 0) : trips.length === all.length ? r.kg : undefined;
+  return { driverId: id, routeId: trips[0].routeId, kg, trips };
+}
 export function weekStatement(state, id, today) {
   const w = WEEK[state.idx.entities.get(id)?.kind] || fail('PARTY', 'حساب الأسبوع للسواق أو مصنع التلج بس');
   const { from, to } = settlePeriod(today, state.settings[w.day]);
   const { rows: all, closing } = accountStatement(state, id, { to });
   const paidOn = all.findLastIndex(r => r.date === from && r.type === w.pay), first = all.findIndex(r => r.date >= from && !isStart(r));
   const start = paidOn >= 0 ? paidOn + 1 : first < 0 ? all.length : first;
-  return { from, to, ...summed(state, w, all.slice(start), start ? all[start - 1].after : 0, closing) };
+  return { from, to, ...summed(state, id, w, all.slice(start), start ? all[start - 1].after : 0, closing) };
 }
 // بنود حساب سواق أو مصنع من سطوره. other: سماح أو أي حاجة غير الأجرة والسلف والمدفوع، فالبنود دايماً بتقفل على closing
-function summed(state, w, list, opening, closing) {
-  const rows = list.map(r => { const { farmId, driverId, routeId, qty, clientId, kg } = state.idx.recs.get(r.id); return { ...r, farmId, driverId, routeId, qty, ...(isFeed(r) && { clientId, kg }) }; });
+function summed(state, id, w, list, opening, closing) {
+  const rows = list.map(r => { const rec = state.idx.recs.get(r.id), { farmId, driverId, routeId, qty, clientId, kg } = rec; return { ...r, farmId, driverId, routeId, qty, ...(isFeed(r) && { clientId, kg }), ...(r.type === 'feed_sale' && tripsRow(rec, id)) }; });
   const sum = (...types) => rows.reduce((t, r) => types.includes(r.type) ? t + r.amount : t, 0);
   const earned = sum(...w.earn), advances = 0 - sum('driver_advance'), paid = 0 - sum(w.pay);
   const qty = rows.reduce((t, r) => t + (r.type === 'ice' ? r.qty : 0), 0);
-  return { opening, rows, count: rows.filter(r => w.earn.includes(r.type)).length, qty, earned, advances, paid, other: closing - opening - earned + advances + paid, closing };
+  return { opening, rows, count: rows.reduce((t, r) => t + (w.earn.includes(r.type) ? r.trips?.length || 1 : 0), 0), qty, earned, advances, paid, other: closing - opening - earned + advances + paid, closing };
 }
 /* كشف كل السواقين أو كل المصانع: { from, to } لأي مدة، أو { today } لأسبوع الحساب. ids لو المطلوب جهات بعينها.
    list: كل جهة بأول المدة وبنودها وسطورها وآخر المدة. اللي مالوش رصيد ولا حركة مابيظهرش */
@@ -82,7 +88,7 @@ export function partiesReport(state, kind, { from, to, today, ids }) {
   const list = [...state.idx.entities.values()].filter(e => e.kind === kind && (!ids || ids.includes(e.entityId))).map(({ entityId: id }) => {
     if (today) return { id, ...weekStatement(state, id, today) };
     const { rows, opening, closing } = accountStatement(state, id, { from, to });
-    return { id, from, to, ...summed(state, w, rows, opening, closing) };
+    return { id, from, to, ...summed(state, id, w, rows, opening, closing) };
   }).filter(x => x.rows.length || x.opening || x.closing);
   return { list, totals: Object.fromEntries(SUMS.map(k => [k, list.reduce((t, x) => t + x[k], 0)])) };
 }

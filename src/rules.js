@@ -3,7 +3,7 @@ import { fail } from './errors.js';
 import { isDate } from './dates.js';
 import { commissionOf, farmCharge, ROUND_TO } from './money.js';
 import { rootOf } from './ref.js';
-import { FEED_SHAPES, FEED_EXTRA, checkFeedVoid, feedLinks, isParts, isUnits, isExtras, OFFICE } from './feed-rules.js';
+import { FEED_SHAPES, FEED_EXTRA, checkFeedVoid, feedLinks, isParts, isUnits, isExtras, isTrips, tripsOf, OFFICE } from './feed-rules.js';
 export { rootOf, OFFICE };
 
 export const WH = 'WH';
@@ -190,6 +190,7 @@ const CHECK = {
   parts: isParts,
   units: isUnits,
   extras: isExtras,
+  trips: isTrips,
   list: v => (Array.isArray(v) && v.length > 0 && new Set(v).size === v.length) || 'قائمة فاضية أو متكررة',
 };
 
@@ -218,6 +219,8 @@ function checkShape(x, r, lax) {
     else if (kind === 'supplier') { if (r[k] !== OFFICE) entity(x, r[k], 'feed_supplier', k, lax || (was && was[k] === r[k])); }
     else if (kind === 'loc') location(x, r[k], k, lax);
     else { const ok = CHECK[kind](r[k]); if (ok !== true) fail('FIELD', `${k}: ${ok}`); }
+    if (kind === 'trips') for (const t of r[k]) for (const [f, what] of [['driverId', 'driver'], ['routeId', 'route']])
+      if (t[f] !== undefined) entity(x, t[f], what, f, lax || (was && tripsOf(was).some(o => o[f] === t[f])));
   }
 }
 
