@@ -50,3 +50,20 @@ test('«حفظ وفاتورة أخرى» بيسيب المزرعة، ورجوع 
   await a.page.goBack(); await a.page.waitForTimeout(300); assert.equal(await a.f.locator('.askw').count(), 0); assert.equal(await a.f.locator('.ov').count(), 1); assert.equal((await a.ledger()).length, n + 2);
   assert.deepEqual(a.errors, []); await c.close();
 });
+test('خانة اختيارية اتفضّت في التعديل بتتشال من الدفتر: خصم العلف، وتكلفة شراء البكش، ومزرعة المشوار', { timeout: 90000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url, { path: '/Abo-zaghlol/?sample' });
+  const live = t => a.page.evaluate(t => HOST.book.state.live.findLast(r => r.type === t), t), cl = async k => { const x = a.f.locator(`.ov [data-n="${k}"]`); await x.click(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.press('Backspace'); await a.quiet(); };
+  const edit = async t => { const r = await live(t); await a.f.evaluate(id => APP.open('edit', id, ''), r.id); await a.f.locator('.ov [data-n]').first().waitFor(); return r; };
+  await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=fish]'); await a.tap('.opc [data-v=settle]'); await a.f.locator('main .fx').getByRole('button', { name: /زهران/ }).click(); await a.quiet();
+  const farm = () => a.page.evaluate(() => { const st = HOST.book.state, id = st.live.findLast(r => r.type === 'settlement').farmId; return [st.cash.get(id) || 0, JSON.stringify(HOST.engine.feedClient(st, st.idx.entities.get(id).clientId)?.closing ?? null)]; });
+  await a.save(); const b0 = await farm();
+  await edit('settlement'); await a.put('fe', 4000); await a.save(); assert.equal((await live('feed_deduct')).amount, 400000); const b1 = await farm(); assert.notDeepEqual(b1, b0);
+  await edit('settlement'); await cl('fe'); await a.save(); assert.equal(await live('feed_deduct'), undefined, 'خصم العلف اتفضّى'); assert.deepEqual(await farm(), b0);
+  await edit('settlement'); await a.put('fe', 4000); await a.save(); await edit('settlement'); await a.put('fe', 0); await a.save(); assert.equal(await live('feed_deduct'), undefined, 'خصم العلف صفر'); assert.deepEqual(await farm(), b0);
+  await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=bk]'); await a.tap('.opc [data-v=in]'); await a.tap('[data-a=kd][data-v=buy]'); await a.put('n', 30); await a.put('cost', 900); await a.save();
+  assert.equal((await live('box')).cost, 90000); await edit('box'); await cl('cost'); await a.save(); assert.equal((await live('box')).cost, undefined, 'التكلفة اتفضّت');
+  // مشوار متسجّل على مزرعة، وبعدها اتشال منها
+  await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=drv]'); await a.tap('.opc [data-v=trip]'); await a.tap('main .fx [data-a=party]'); await a.tap('main .fx [data-a=rt]'); await a.tap('main .fx [data-a=tf]'); await a.save();
+  const t0 = await live('trip'); assert.ok(t0.farmId); await edit('trip'); await a.tap('.ov [data-a=tf].on'); await a.save(); assert.equal((await live('trip')).farmId, undefined, 'المشوار اتشال من المزرعة');
+  assert.deepEqual(a.errors, []); await c.close();
+});
