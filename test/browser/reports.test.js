@@ -59,6 +59,15 @@ test('ورقة التصفية من صفحة المصفّاة: PDF بيفتح و�
   const a = await open();
   const id = await a.page.evaluate(() => { const s = HOST.book.state.settlements.at(-1); return HOST.book.state.idx.recs.get(s.id).root || s.id; });
   await a.page.evaluate(v => HOST.show('screens', f => f.open('arcv', v, '')), id);
+  // سطور الشاشة بعد الصافي بتجمع على الباقي، والباقي من نفس حساب الورقة، لكل التصفيات
+  const all = await a.page.evaluate(() => HOST.book.state.settlements.map(s => HOST.book.state.idx.recs.get(s.id).root || s.id));
+  for (const v of all) {
+    await a.page.evaluate(v => HOST.show('screens', f => f.open('arcv', v, '')), v);
+    const R = (await a.f.locator('.stt:not(.arct) tr').evaluateAll(L => L.map(r => [r.cells[0].innerText, +r.cells[1].innerText.replace(/[^\d.−-]/g, '').replace('−', '-')]))), i = R.findIndex(r => r[0] === 'صافي التصفية'), end = R.at(-1);
+    const total = Math.round(R.slice(i, -1).reduce((t, r) => t + r[1], 0) * 100) / 100;
+    assert.equal(total, end[0] === 'باقي عليه' ? -end[1] : end[1], JSON.stringify(R));
+  }
+  await a.page.evaluate(v => HOST.show('screens', f => f.open('arcv', v, '')), id);
   await a.f.locator('[data-a=spdf]').click(); await a.rep.locator('.pv canvas,#pvs canvas').first().waitFor();
   await a.page.goBack(); await a.page.waitForTimeout(200); assert.equal(await a.on(), 'screens'); assert.equal(await a.f.locator('[data-a=swa]').count(), 1);
   await a.page.evaluate(() => { navigator.canShare = d => !!d.files?.length; navigator.share = async d => { window.sent = [d.files[0].name, d.files[0].type, d.files[0].size]; }; });

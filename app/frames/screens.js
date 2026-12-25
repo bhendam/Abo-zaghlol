@@ -13,6 +13,8 @@ opN=(o=>r=>r.type=='fx'?r.lab:o(r))(opN);
 
 // كل قايمة جاهزة من الدفتر بدل ما تتحسب من الأول
 tripQ=()=>X.trips;iceQ=()=>X.ice;
+// بعد صافي التصفية: نفس حساب ورقة الـPDF بالظبط
+{let was=null,F;arcB=s=>{if(was!=H.book.ledger){was=H.book.ledger;F=H.figures.figures(was,{today:today()})}const z=F.BK.setB(F.X.live.find(r=>r.id==s.id));return Object.fromEntries(Object.entries(z).map(([k,v])=>[k,typeof v=='number'?v/100:v]))}}
 stl=()=>X.live.filter(r=>r.type=='settle'&&r.pnd);
 sItems=s=>X.items.get(s.id)||[];sOfR=r=>X.ofItem(r);
 pdC=()=>0; // العمولة بتتصحّح في الحسابات مع التعديل نفسه

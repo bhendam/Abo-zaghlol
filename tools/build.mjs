@@ -48,6 +48,7 @@ function screens() {
   js.ui = patch(js.ui, [['${modeB()}</div><div class="dsh">', '${modeB()}</div>${swF()}<div class="dsh">']], 'ui.js dash');
   js.lists = patch(js.lists, [['aria-label="صادر ${esc(x)}"', 'aria-label="تحريك لأسفل ${esc(x)}"']], 'lists.js');
   js.settings = patch(js.settings, [["<div class=\"lbl\">البند</div>${seg('fk',v.fk,[['fish','سمك'],['feed','علف']])}", ''], [",feed:{t:'موردو العلف',o:'مورد',ic:'bag',n:'اسم المورد'}", ''],['الألوان، ونسخة Drive', 'الألوان، ونسخة في ملف']], 'settings.js');
+  js.arc = patch(js.arc, [["['مدفوع بعد التصفية',-z.after]", "['خصم علف',-z.fd],['مدفوع بعد التصفية',-z.after],['سماح',-z.fg]"]], 'arc.js');
   js.form = patch(js.form, [['التعديل في النسخة القادمة', 'تُعدّل من صفحة العلف']], 'form.js');
   js.first = patch(js.first, [['{id:uid(),kind:base,name:n};', '{id:uid(),kind:base,name:n,...(k==\'ice\'?{sp:ar(r.sp),fp:ar(r.fp)}:{})};']], 'first.js');
   const cut = js.start.indexOf('function start(d)');
