@@ -805,7 +805,7 @@ let form=d=>{const o=d.op,c=OPS[o],T=[fxT(d)],er=misK(d);if(o=='px')return`<div 
  if(o=='exp'&&!d.rep){if(d.a)T.push(`<section class="fxs" data-k="f-day">${dayC(d)}</section><section class="fxs" data-k="f-cs" data-p="cs">${costB(d)}</section>`)}
  else if(o=='settle'){if(d.a)T.push(`<section class="fxs" data-k="f-st">${setX(d)}</section>`)}
  else{if(pc.includes('drv'))T.push(o=='ice'?fxD(d,'idr','الناقل',idr(d)):fxD(d,'drv','السائق',d.drv));T.push(fxG(d));if(pc.includes('neg')&&d.drv)T.push(fxI('neg','سبب التلف',cp('neg','0','عادي',!d.neg)+cp('neg','1','إهمال السائق',!!d.neg)));T.push(fxH(d))}
- T.push(`<div class="fxe" data-k="f-e">${d.nt||d.note?`<input class="tx1" data-d="note" value="${esc(d.note)}" placeholder="ملاحظة" aria-label="ملاحظة" autocomplete="off">`:B('nt','','+ ملاحظة')}${d.inl&&(d.a&&d.a!='WH'||d.b||d.tc)?B('clr','','مسح الكل','mu1'):''}</div>`);
+ T.push(`<div class="fxe" data-k="f-e">${d.op=='settle'?'':d.nt||d.note?`<input class="tx1" data-d="note" value="${esc(d.note)}" placeholder="ملاحظة" aria-label="ملاحظة" autocomplete="off">`:B('nt','','+ ملاحظة')}${d.inl&&(d.a&&d.a!='WH'||d.b||d.tc)?B('clr','','مسح الكل','mu1'):''}</div>`);
  return`<div class="fx">${T.join('')}</div>`};
 // اللي بيفضل بعد «حفظ وواحدة تانية»
 let AG={sale:'حفظ وفاتورة أخرى',out:'حفظ وصادر آخر',in:'حفظ ووارد آخر',emp:'حفظ وحركة أخرى',mf:'حفظ وحركة أخرى',ff:'حفظ وحركة أخرى',mm:'حفظ وحركة أخرى',trip:'حفظ ورحلة أخرى',ice:'حفظ وسحب آخر'};

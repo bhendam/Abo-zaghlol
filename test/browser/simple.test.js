@@ -71,10 +71,12 @@ test('تغيير النسبة في تعديل تصفية بيتحفظ على ا�
   const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url, { path: '/Abo-zaghlol/?sample' });
   const st = () => a.page.evaluate(() => { const x = HOST.book.state.settlements.at(-1); return [x.num, x.den, x.commissionNow / 100, x.totalNow / 100]; });
   const edit = async (k, v) => { await a.f.evaluate(id => APP.open('edit', id, ''), await a.page.evaluate(() => HOST.book.state.settlements.at(-1).id)); await a.put(k, v); await a.save(); };
-  await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=fish]'); await a.tap('.opc [data-v=settle]'); await a.f.locator('main .fx').getByRole('button', { name: /زهران/ }).click(); await a.quiet(); await a.save();
+  await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=fish]'); await a.tap('.opc [data-v=settle]'); await a.f.locator('main .fx').getByRole('button', { name: /زهران/ }).click(); await a.quiet();
+  // الدفتر مابيخزّنش ملاحظة على التصفية، فالزرار مايبانش
+  const noNote = async box => assert.equal(await a.f.locator(`${box} [data-a=nt],${box} [data-d=note]`).count(), 0, 'ملاحظة على تصفية'); await noNote('main'); await a.save();
   const [n, d, , total] = await st(); assert.deepEqual([n, d], [4, 96]);
   await edit('pc', 5); assert.deepEqual((await st()).slice(0, 3), [5, 100, Math.round(total * 5 / 100 / 50) * 50]);
-  const n1 = (await a.ledger()).length, id = await a.page.evaluate(() => HOST.book.state.settlements.at(-1).id); await a.f.evaluate(id => APP.open('edit', id, ''), id); await a.save(); assert.equal((await a.ledger()).length, n1, 'تصفية من غير تغيير');
+  const n1 = (await a.ledger()).length, id = await a.page.evaluate(() => HOST.book.state.settlements.at(-1).id); await a.f.evaluate(id => APP.open('edit', id, ''), id); await a.f.locator('.ov [data-n]').first().waitFor(); await noNote('.ov'); await a.save(); assert.equal((await a.ledger()).length, n1, 'تصفية من غير تغيير');
   await edit('n', 5000); assert.deepEqual((await st()).slice(0, 3), [5, 100, 5000], 'المبلغ بالإيد مايغيّرش النسبة');
   const diff = () => a.page.evaluate(() => HOST.book.state.settlements.at(-1).costDiff / 100); await edit('xs', 5000); assert.equal(await diff(), 500);
   await a.f.evaluate(id => APP.open('edit', id, ''), id); await a.f.locator('.ov [data-n=xs]').click(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.press('Backspace'); await a.save(); assert.equal(await diff(), 0, 'المصاريف اتفضّت');
