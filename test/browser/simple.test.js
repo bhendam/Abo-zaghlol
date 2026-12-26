@@ -102,6 +102,9 @@ test('الحركة المحفوظة مقفولة: بتفتح للقراءة من
   const row = () => a.rep.locator(`[data-a=edit][data-v="${col.id}"]`).first(); await row().click(); await on('screens'); await a.f.locator('.ovw').waitFor();
   await a.page.goBack(); await on('reports'); await row().click(); await on('screens'); await a.tap('.ovw [data-a=edit]'); await a.put('n', 777); await a.save(); await on('reports');
   assert.equal((await a.ledger()).length, n + 1);
+  // حذف من ورقة القراءة: يرجع لنفس الكشف والحركة مش فيه
+  const last = await a.page.evaluate(m => HOST.book.state.live.findLast(r => r.type === 'collection' && r.merchantId === m).id, col.merchantId), at = a.rep.locator(`[data-a=edit][data-v="${last}"]`);
+  await at.first().click(); await on('screens'); await a.tap('.ovw [data-a=dlq]'); await a.tap('.askw [data-a=void]'); await on('reports'); assert.equal(await a.rep.evaluate(() => !!document.querySelector('main')), true); assert.equal(await at.count(), 0); assert.ok(!await a.page.evaluate(id => HOST.book.state.live.some(r => r.id === id), last));
   // ورقة تصفية من التقارير، ورجوعها
   await a.page.evaluate(id => HOST.api('screens').open('vw', id, 'reports'), ids.settlement); await a.page.evaluate(() => HOST.show('screens')); assert.match(await a.f.locator('main').innerText(), /العمولة/); await a.tap('main [data-a=back]'); await on('reports');
   assert.deepEqual(a.errors, []); await c.close();
