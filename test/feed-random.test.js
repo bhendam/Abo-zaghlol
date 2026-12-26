@@ -37,7 +37,7 @@ function randomFeed(seed, steps, done) {
       ['feedLine', { date, supplierId: 'v1', feedTypeId, kg, amount, salePrice: amount }],
       ['feedBatch', { date, feedTypeId, makerId: pick(['v2', undefined]), kg: pick([kg, kg, undefined]), salePrice: amount, parts: [part(), part()], extras: pick([undefined, [{ name: 'نقل', amount }, { name: 'تصنيع', kg, price: amount }]]) }], ['feedBatch', { date, feedTypeId, kg, salePrice: amount, parts: [part()] }],
       ['feedSale', { date, clientId, source, kg, price: pick([undefined, amount]), driverId: pick([undefined, 'd1']) }], ['feedSale', { date, clientId, source, kg: 1 + upTo(500), price: amount }],
-      ['feedReturn', { date, saleId, kg: 1 + upTo(300) }], ['feedClear', { date, source }], ['feedOrder', { date, clientId, feedTypeId, kg }],
+      ['feedReturn', { date, saleId, kg: 1 + upTo(300) }], ['feedClear', { date, source }], ['feedWaste', { date, line: pick([...f.lines.keys()]), ...pick([{}, { kg: 1 + upTo(500) }, { qty: 1 + upTo(500) }]) }], ['feedOrder', { date, clientId, feedTypeId, kg }],
       ['feedCollect', { date, clientId, amount }], ['payFeedSupplier', { date, supplierId: 'v1', amount }], ['feedTrip', { date, driverId: 'd1' }],
       ['closeFeedCycle', { date: pick([date, '2026-12-20']), clientId }], ...Array(3).fill(['sale', fishSale({ date, farmId: pick(['f1', 'f9']) })]), ...Array(3).fill(['settle', { farmId: pick(['f1', 'f9']), date: pick([undefined, date]), feedDeduct: pick([undefined, 1 + upTo(9000)]) }]), ['feedDeduct', { settlementId, amount: 1 + upTo(90000000) }], ['feedDeduct', { settlementId, amount: 1 + upTo(9000) }], ['edit', { id: pick(s.live.filter(r => r.type === 'feed_deduct'))?.id, amount: 1 + upTo(20000) }],
       ['feedSale', { date, clientId, source, kg, price: amount, trips: trips() }], ...Array(4).fill(['confirmFeedTrip', ride]), ['dismissFeedTrip', ride], ...Array(2).fill(['fixFeedTrip', { id: pick(all.filter(t => ['changed', 'removed'].includes(t.status)))?.id }]), ['old', { date, clientId, source, kg, price: amount, driverId: pick(['d1', 'd2']), freight: amount }], ['edit', { id: pick(s.live.filter(r => r.type === 'feed_sale'))?.id, trips: pick([trips(), trips(), []]), note: 'س' }],
@@ -81,7 +81,7 @@ function byHand(s) {
 
 test('كل سجل علف مقبول بيرجع بنفس الأرصدة، وبيساوي الحساب التاني', async () => {
   const done = {};
-  for (let k = 1; k <= 120; k++) {
+  for (let k = 1; k <= 150; k++) {
     const ledger = randomFeed(k * 6151, 70, done), s = derive(ledger), h = byHand(s), at = `دفتر ${k}`;
     assert.deepEqual(seen(derive(await planImport([], exportBook(await chain('', ledger))))), seen(s), at);
     for (const id of ['v1', 'v2']) { assert.equal(s.feed.suppliers.get(id) || 0, h.owed(id), at); assert.equal(feedSupplier(s, id).closing, h.owed(id), at); }
@@ -95,7 +95,7 @@ test('كل سجل علف مقبول بيرجع بنفس الأرصدة، وبي�
     for (const x of s.feed.sources.values()) assert.equal(x.left, x.made - h.sold(x.id), at);
     // مافيش قرش يضيع: كل بند = اللي دخل التشغيلات + الفاضل منه. والزيادة عن البند بتبان بالسالب
     const goods = [...s.feed.lines.values()].filter(l => !l.feedTypeId), spread = [...s.feed.sources.values()].filter(x => x.kind === 'batch').reduce((t, x) => t + x.cost - x.extraCost, 0);
-    if (goods.every(l => l.left >= 0)) assert.equal(spread + goods.reduce((t, l) => t + l.leftAmount, 0), goods.reduce((t, l) => t + l.amount, 0), at);
+    if (goods.every(l => l.left >= 0)) assert.equal(spread + feedNet(s).waste + goods.reduce((t, l) => t + l.leftAmount, 0), goods.reduce((t, l) => t + l.amount, 0), at);
     for (const id of ['c1', 'c2']) {
       const c = feedClient(s, id);
       assert.equal(c.left, s.feed.clients.get(id)?.left || 0, at);
@@ -107,5 +107,5 @@ test('كل سجل علف مقبول بيرجع بنفس الأرصدة، وبي�
     assert.equal(a.net + z.net, feedNet(s).net, at);
     feedAlerts(s);
   }
-  for (const op of ['feedBill', 'feedLine', 'feedBatch', 'feedSale', 'feedReturn', 'feedClear', 'feedOrder', 'feedCollect', 'payFeedSupplier', 'feedTrip', 'closeFeedCycle', 'feedDeduct', 'settle', 'edit', 'cancel', 'undo', 'closed', 'raised', 'byUnit', 'trips', 'confirmFeedTrip', 'dismissFeedTrip', 'fixFeedTrip', 'old', 'counted', 'changed', 'removed']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
+  for (const op of ['feedBill', 'feedLine', 'feedBatch', 'feedSale', 'feedReturn', 'feedClear', 'feedWaste', 'feedOrder', 'feedCollect', 'payFeedSupplier', 'feedTrip', 'closeFeedCycle', 'feedDeduct', 'settle', 'edit', 'cancel', 'undo', 'closed', 'raised', 'byUnit', 'trips', 'confirmFeedTrip', 'dismissFeedTrip', 'fixFeedTrip', 'old', 'counted', 'changed', 'removed']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
 });

@@ -11,22 +11,25 @@ const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
 function lineRow(idx, r) {
   const { id, name, date, billId, kg, qty, price, feedTypeId, salePrice, note } = r;
   return { id: rootOf(r), recId: id, date, supplierId: billId ? idx.current.get(billId).supplierId : r.supplierId, billId, name, kg, qty, price, amount: amountOf(r), feedTypeId, salePrice, note,
-    unpriced: !!(kg || qty) && !amountOf(r), unit: r.unit || (kg ? 'kg' : 'money'), left: 0, leftAmount: 0, batches: [] };
+    unpriced: !!(kg || qty) && !amountOf(r), unit: r.unit || (kg ? 'kg' : 'money'), left: 0, leftAmount: 0, batches: [], wasted: 0 };
 }
 
 /* توزيع البند على تشغيلاته بترتيبها: كل جزء بنصيبه من المبلغ، والجزء اللي بيقفل البند بياخد باقي القروش.
-   «الباقي كله» بياخد اللي فضل بعد الأجزاء المحددة. بيرجّع تكلفة كل تشغيلة */
-function allocate(lines, batches) {
+   «الباقي كله» بياخد اللي فضل بعد الأجزاء المحددة. بيرجّع تكلفة كل تشغيلة.
+   الهالك بعد التشغيلات كلها، فتسجيله مابيغيّرش تكلفة تشغيلة، ونصيبه من المبلغ بيتكتب في amount بتاعه */
+function allocate(lines, batches, wastes) {
   const parts = new Map(), costs = new Map();
   for (const b of batches) for (const p of b.parts) parts.set(p.line, [...(parts.get(p.line) || []), { batch: rootOf(b), p }]);
+  for (const w of wastes.values()) parts.set(w.line, [...(parts.get(w.line) || []), { w, p: w }]);
   for (const l of lines.values()) {
     if (l.feedTypeId) continue;
     const size = sizeOf(l), mine = parts.get(l.id) || [], given = mine.reduce((t, { p }) => t + sizeOf(p), 0);
     let used = 0;
-    for (const { batch, p } of mine) {
+    for (const { batch, w, p } of mine) {
       const take = isRest(p) ? Math.max(0, size - given) : sizeOf(p);
       const cost = shareOf(l.amount, used + take, size) - shareOf(l.amount, used, size);
       used += take;
+      if (w) { w.amount = cost; l.wasted += take; continue; }
       l.batches.push(batch);
       const c = costs.get(batch) || { cost: 0, incomplete: false };
       costs.set(batch, { cost: c.cost + cost, incomplete: c.incomplete || l.unpriced });
@@ -84,12 +87,14 @@ function openOrders(idx, live) {
 function supply(idx, live) {
   const lines = new Map();
   for (const r of live) if (r.type === 'feed_line') lines.set(rootOf(r), lineRow(idx, r));
-  return { lines, sources: stockOf(idx, live, lines, allocate(lines, live.filter(r => r.type === 'feed_batch'))) };
+  const wastes = new Map();
+  for (const r of live) if (r.type === 'feed_waste' && lines.has(r.line)) { const l = lines.get(r.line); wastes.set(rootOf(r), { id: rootOf(r), recId: r.id, date: r.date, line: r.line, name: l.name, supplierId: l.supplierId, unit: l.unit, kg: r.kg, qty: r.qty, amount: 0, unpriced: l.unpriced, note: r.note }); }
+  return { lines, wastes, sources: stockOf(idx, live, lines, allocate(lines, live.filter(r => r.type === 'feed_batch'), wastes)) };
 }
 
-/* state.feed: suppliers اللي للمورد · clients { left } الباقي على العميل من آخر قفل · lines · bills · sources · orders */
+/* state.feed: wastes الهالك من الخامات · suppliers اللي للمورد · clients { left } الباقي على العميل من آخر قفل · lines · bills · sources · orders */
 export function deriveFeed(idx, all) {
-  const live = all.filter(isFeed), { lines, sources } = supply(idx, live), suppliers = new Map(), clients = new Map(), bills = new Map();
+  const live = all.filter(isFeed), { lines, wastes, sources } = supply(idx, live), suppliers = new Map(), clients = new Map(), bills = new Map();
   for (const r of idx.current.values()) if (r.type === 'feed_bill') bills.set(rootOf(r), { id: rootOf(r), recId: r.id, date: r.date, supplierId: r.supplierId, closed: !!r.closed, note: r.note, lines: [], total: 0, unpriced: false });
   for (const l of lines.values()) {
     if (l.supplierId !== OFFICE) add(suppliers, l.supplierId, l.amount);
@@ -103,7 +108,7 @@ export function deriveFeed(idx, all) {
     else if (r.type === 'feed_close') clients.set(r.clientId, { left: 0 });
     else if (clientDelta(idx, r)) { const c = clientOf(idx, r); clients.set(c, { left: (clients.get(c)?.left || 0) + clientDelta(idx, r) }); }
   }
-  return { suppliers, clients, lines, bills, sources, orders: openOrders(idx, live) };
+  return { suppliers, clients, lines, wastes, bills, sources, orders: openOrders(idx, live) };
 }
 
 // مطلوب منك قد إيه من كل نوع، الأكبر الأول
@@ -119,7 +124,7 @@ const gramsOf = (l, n, piece) => ({ kg: n * 1000, kilo: n, piece: piece && n * p
 /* الوزن المقترح للتشغيلة من مكوناتها، والمحفوظ هو اللي المستخدم يأكّده.
    missing: بنود بالوحدة مالهاش وزن تقريبي في الإعدادات، فمش محسوبة. batchId: التشغيلة اللي بتتعدّل، عشان ماتتخصمش من نفسها */
 export function feedBatchWeight(state, parts, { batchId } = {}) {
-  const others = [...state.feed.sources.values()].filter(s => s.kind === 'batch' && s.id !== batchId).flatMap(s => s.parts), missing = [];
+  const others = [...state.feed.sources.values()].filter(s => s.kind === 'batch' && s.id !== batchId).flatMap(s => s.parts).concat([...state.feed.wastes.values()]), missing = [];
   let grams = 0;
   for (const p of parts) {
     const l = state.feed.lines.get(p.line);
@@ -132,13 +137,14 @@ export function feedBatchWeight(state, parts, { batchId } = {}) {
 }
 
 /* الصافي = التوزيع − التوريد. التوزيع تمن العلف من غير النقل ناقص المرتجع، والتوريد كل البنود و«المكتب» معاهم.
-   stock للعلم، لحد آخر المدة: feed علف فاضل · materials بنود بالكمية لسه مادخلتش تشغيلة · making تكلفة تشغيلات لسه ماطلعتش */
+   waste تكلفة اللي هلك في المدة، للعلم: هي جوه التوريد أصلاً فمابتتخصمش تاني · stock للعلم، لحد آخر المدة: feed علف فاضل · materials بنود بالكمية لسه مادخلتش تشغيلة · making تكلفة تشغيلات لسه ماطلعتش */
 export function feedNet(state, period = {}) {
   const live = state.live.filter(isFeed), inside = live.filter(within(period));
   const sum = (type, f) => inside.reduce((t, r) => r.type === type ? t + f(r) : t, 0);
   const n = { sales: sum('feed_sale', amountOf), returns: sum('feed_return', r => returnAmount(state.idx, r)), supply: 0, office: 0, freight: sum('feed_sale', freightOf) };
   for (const l of state.feed.lines.values()) if (within(period)(l)) { n.supply += l.amount; if (l.supplierId === OFFICE) n.office += l.amount; }
   n.distribution = n.sales - n.returns;
+  n.waste = [...state.feed.wastes.values()].filter(within(period)).reduce((t, w) => t + w.amount, 0);
   n.net = n.distribution - n.supply;
   const { lines, sources } = period.to ? supply(state.idx, live.filter(within({ to: period.to }))) : state.feed;
   const stock = { feed: { kg: 0, cost: 0 }, materials: { kg: 0, cost: 0 }, making: 0, incomplete: false };

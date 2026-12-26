@@ -7,6 +7,6 @@ const X2={dir:v=>{S.dir=v;store()},mode(){S.mode={'':'light',light:'dark',dark:'
 // ضغطتين ورا بعض على «احفظ»: التانية ماتفتحش حاجة من الشاشة اللي تحت
 let lastS=[0,0,0];
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(Date.now()-lastS[0]<450&&Math.hypot(e.clientX-lastS[1],e.clientY-lastS[2])<24)return;if(!b||b.disabled)return;const{a,v}=b.dataset;if(!b.closest('.tin'))toast=null;if(a=='key')return key(v);if(a=='save'){lastS=[Date.now(),e.clientX,e.clientY];return save(v)}
- if(a=='op'||a=='quick'||a=='edit'){const r=b.getBoundingClientRect(),h=$('#body').getBoundingClientRect(),s=$('#body').style;s.setProperty('--t',r.top-h.top+'px');s.setProperty('--b',Math.max(0,h.bottom-r.bottom)+'px');s.setProperty('--l',Math.max(0,r.left-h.left)+'px');s.setProperty('--r',Math.max(0,h.right-r.right)+'px')}
+ if(a=='op'||a=='quick'||a=='edit'||a=='vw'){const r=b.getBoundingClientRect(),h=$('#body').getBoundingClientRect(),s=$('#body').style;s.setProperty('--t',r.top-h.top+'px');s.setProperty('--b',Math.max(0,h.bottom-r.bottom)+'px');s.setProperty('--l',Math.max(0,r.left-h.left)+'px');s.setProperty('--r',Math.max(0,h.right-r.right)+'px')}
  X2[a](v);draw()});
-document.addEventListener('keydown',e=>{if(S.ed){if(e.key=='Escape'){S.ed=null;draw()}else if(e.key=='Enter'&&e.target.dataset?.k){saveEd();draw()}return}if(e.key=='Escape'&&S.ask){S.ask=0;draw()}else if(e.key=='Escape'&&S.d&&!S.d.inl){S.d=bkD(S.d);draw()}});
+document.addEventListener('keydown',e=>{if(S.ed){if(e.key=='Escape'){S.ed=null;draw()}else if(e.key=='Enter'&&e.target.dataset?.k){saveEd();draw()}return}if(e.key=='Escape'&&S.ask){S.ask=0;draw()}else if(e.key=='Escape'&&S.vw){S.vw=0;draw()}else if(e.key=='Escape'&&S.d&&!S.d.inl){S.d=bkD(S.d);draw()}});

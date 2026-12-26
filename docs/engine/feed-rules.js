@@ -23,6 +23,7 @@ export const FEED_SHAPES = {
   feed_sale_trip_dismiss: { saleId: 'text', driverId: 'driver', freight: 'pos' }, // «مافيش رحلة»
   feed_return: { saleId: 'text', kg: 'pos', price: 'zero?' }, // من غير سعر = سعر توزيعته
   feed_clear: { source: 'text', kg: 'pos' },
+  feed_waste: { line: 'text', kg: 'pos?', qty: 'pos?' }, // خامة خرجت من غير تشغيلة: هالك أو نقص. التوريد وحساب المورد زي ما هم
   feed_order: { clientId: 'client', feedTypeId: 'feed_type', kg: 'pos' },
   feed_collection: { clientId: 'client', amount: 'pos' },
   feed_trip: { driverId: 'driver', routeId: 'route?', fare: 'pos' },
@@ -110,6 +111,7 @@ const find = (x, id, type, what) => { const r = x.current.get(id); return r?.typ
 const all = (x, f) => [...x.current.values()].filter(f);
 const batchesOf = (x, line) => all(x, r => r.type === 'feed_batch' && r.parts.some(p => p.line === line));
 const movesOf = (x, source) => all(x, r => (r.type === 'feed_sale' || r.type === 'feed_clear') && r.source === source);
+const wastesOf = (x, line) => all(x, r => r.type === 'feed_waste' && r.line === line);
 const returnsOf = (x, sale) => all(x, r => r.type === 'feed_return' && r.saleId === sale);
 const used = (message, recs) => { if (recs.length) fail('USED', message, { ids: recs.map(r => r.id) }); };
 const isSource = r => !!r && ((r.type === 'feed_batch' && !!r.kg) || (r.type === 'feed_line' && !!r.feedTypeId));
@@ -138,6 +140,7 @@ function sameCycle(x, r) {
   if (was !== at) locked(closes[Math.min(was, at)].r);
 }
 
+const lineDate = (x, l) => l.billId ? x.current.get(l.billId).date : l.date;
 const SPLIT = { kg: 'البند ده بيتقسم بالوزن', qty: 'البند ده بيتقسم بوحدته', amount: 'الخدمة بتتقسم بالمبلغ' };
 export const FEED_EXTRA = {
   feed_line(x, r) {
@@ -154,13 +157,15 @@ export const FEED_EXTRA = {
     if (!r.replaces) return;
     const inside = batchesOf(x, r.root), parts = inside.map(b => b.parts.find(p => p.line === r.root));
     if (!r.feedTypeId) used('العلف ده اتوزّع منه، فلازم يفضل علف جاهز', movesOf(x, r.root));
+    const out = wastesOf(x, r.root);
+    if (r.feedTypeId || out.some(w => dimOf(w) !== dimOf(r) || (w.qty && r.unit !== x.recs.get(r.replaces).unit))) used('البند خرج منه هالك، فشكله مايتغيّرش', out);
     if (r.feedTypeId || parts.some(p => !isRest(p) && (dimOf(p) !== dimOf(r) || (p.qty && r.unit !== x.recs.get(r.replaces).unit)))) used('البند داخل تشغيلة، فشكله مايتغيّرش', inside);
   },
   feed_batch(x, r) {
     const had = new Set(r.replaces ? x.recs.get(r.replaces).parts.map(p => p.line) : []);
     for (const p of r.parts) {
       const l = find(x, p.line, 'feed_line', 'البند');
-      const others = batchesOf(x, p.line).filter(b => rootOf(b) !== rootOf(r)).map(b => b.parts.find(q => q.line === p.line));
+      const others = [...batchesOf(x, p.line).filter(b => rootOf(b) !== rootOf(r)).map(b => b.parts.find(q => q.line === p.line)), ...wastesOf(x, p.line)];
       const gone = others.some(isRest) ? isRest(p) || !had.has(p.line) : isRest(p) && !had.has(p.line) && others.reduce((t, q) => t + sizeOf(q), 0) >= sizeOf(l);
       const bad = l.feedTypeId ? 'ده علف جاهز، في المخزن على طول' : !isRest(p) && dimOf(p) !== dimOf(l) ? SPLIT[dimOf(l)] : gone && 'البند ده متاخد كله';
       if (bad) fail('PARTS', `${l.name || 'علف'}: ${bad}`, { line: p.line });
@@ -192,6 +197,18 @@ export const FEED_EXTRA = {
     sameCycle(x, r);
   },
   feed_clear: needSource,
+  feed_waste(x, r) {
+    const l = find(x, r.line, 'feed_line', 'البند'), old = r.replaces && x.recs.get(r.replaces);
+    if (l.feedTypeId) fail('WASTE', 'ده علف جاهز، صفّيه من المخزن');
+    if (dimOf(l) === 'amount') fail('WASTE', 'الخدمة مالهاش كمية تخرج');
+    if (!r[dimOf(l)] || (r.kg && r.qty)) fail('WASTE', 'اكتب الكمية بوحدة البند');
+    if (old && old.line !== r.line) fail('WASTE', 'الهالك مربوط ببنده. الغيه وسجّله من جديد');
+    if (r.date < lineDate(x, l)) fail('WASTE', 'الهالك قبل التوريد نفسه');
+    if (old && sizeOf(r) <= sizeOf(old)) return;
+    const taken = [...batchesOf(x, r.line).map(b => b.parts.find(p => p.line === r.line)), ...wastesOf(x, r.line).filter(w => w.id !== r.replaces)];
+    const max = taken.some(isRest) ? 0 : Math.max(0, sizeOf(l) - taken.reduce((t, p) => t + sizeOf(p), 0));
+    if (sizeOf(r) > max) fail('WASTE', 'الكمية أكبر من اللي فاضل من البند', { max });
+  },
   feed_collection: sameCycle,
   feed_trip: feedRoute,
   feed_close(x, r) {
@@ -225,10 +242,10 @@ export function checkFeedVoid(x, t) {
   if (t.type === 'settlement') all(x, r => r.type === 'feed_deduct' && r.settlementId === t.id).forEach(d => deductOpen(x, d));
   if (t.type === 'feed_deduct') deductOpen(x, t);
   if (t.type === 'feed_bill') used('الفاتورة فيها بنود', all(x, r => r.type === 'feed_line' && r.billId === root));
-  else if (t.type === 'feed_line') used('البند متاخد في تشغيلة أو اتوزّع منه', [...batchesOf(x, root), ...movesOf(x, root)]);
+  else if (t.type === 'feed_line') used('البند متاخد في تشغيلة أو اتوزّع منه أو خرج منه هالك', [...batchesOf(x, root), ...movesOf(x, root), ...wastesOf(x, root)]);
   else if (t.type === 'feed_batch') used('التشغيلة اتوزّع منها', movesOf(x, root));
   else if (t.type === 'feed_sale') used('التوزيعة عليها مرتجع. الغيه الأول', returnsOf(x, root));
   else if (t.type === 'feed_close' && closesOf(x, t.clientId).at(-1).r !== t) fail('FEED_CLOSED', 'آخر قفل بس هو اللي يتلغي');
 }
 // روابط حركة راجعة من نسخة
-export const feedLinks = r => [r.billId, r.source, r.saleId, ...(r.parts || []).map(p => p.line)];
+export const feedLinks = r => [r.billId, r.source, r.saleId, r.type === 'feed_waste' && r.line, ...(r.parts || []).map(p => p.line)];
