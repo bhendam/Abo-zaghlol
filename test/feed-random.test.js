@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sale as fishSale } from './helpers.js';
-import { feedBook } from './feed-helpers.js';
+import { bookAgrees, feedBook } from './feed-helpers.js';
 import { chain } from '../src/chain.js';
 import { exportBook, planImport } from '../src/backup.js';
 import { derive } from '../src/derive.js';
@@ -116,6 +116,7 @@ test('كل سجل علف مقبول بيرجع بنفس الأرصدة، وبي�
     const a = feedNet(s, { to: '2026-12-14' }), z = feedNet(s, { from: '2026-12-15' });
     assert.equal(a.net + z.net, feedNet(s).net, at);
     feedAlerts(s);
+    bookAgrees(s); // صفحات الدفتر اليومي
   }
   for (const op of ['feedBill', 'feedLine', 'feedBatch', 'feedSale', 'feedReturn', 'feedClear', 'feedWaste', 'feedOrder', 'feedCollect', 'payFeedSupplier', 'feedTrip', 'closeFeedCycle', 'feedDeduct', 'settle', 'edit', 'cancel', 'undo', 'closed', 'raised', 'byUnit', 'trips', 'confirmFeedTrip', 'dismissFeedTrip', 'fixFeedTrip', 'old', 'counted', 'changed', 'removed', 'raw_feed_sale', 'raw_feed_return']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
 });

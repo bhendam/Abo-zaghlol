@@ -1,5 +1,8 @@
 // دفتر علف متخيّل: مورد ومصنع ونوعين علف وسواق، ومثال المواصفة خطوة بخطوة.
+import assert from 'node:assert/strict';
 import { book, EGP } from './helpers.js';
+import { feedNet } from '../src/feed.js';
+import { feedBookDays, feedPage } from '../src/feed-book.js';
 
 export const T = tons => Math.round(tons * 1000); // طن لكيلو
 export function feedBook(today = '2026-12-20') {
@@ -25,4 +28,21 @@ export function example(b = feedBook()) {
   const batch = b.do('feedBatch', { date: '2026-12-12', makerId: 'v2', feedTypeId: 't1', kg: T(10), salePrice: EGP(15500), parts: [{ line: corn.id, kg: T(7) }, { line: soy.id }, { line: bags.id }, { line: fee.id }] });
   const sell = (o = {}) => b.do('feedSale', { date: '2026-12-13', clientId: 'c1', source: batch.id, kg: T(2.5), driverId: 'd1', ...o });
   return { b, corn, soy, bags, fee, batch, sell };
+}
+
+// كل يوم = الصافي بتاعه، ومجموع الأيام = صافي المدة، والمخزن = مخزن الصافي لحد اليوم ده
+export function bookAgrees(s) {
+  const days = feedBookDays(s), sum = { distribution: 0, supply: 0, freight: 0 };
+  for (const { date, feedKg } of days) {
+    const p = feedPage(s, date), n = feedNet(s, { from: date, to: date });
+    for (const k of ['sales', 'returns', 'distribution', 'supply', 'office', 'freight']) assert.equal(p.totals[k], n[k], `${date} ${k}`);
+    assert.equal(p.left.types.reduce((t, x) => t + x.left, 0), n.stock.feed.kg, `${date} المخزن`);
+    assert.equal(p.totals.feedKg, feedKg);
+    assert.equal(p.totals.materialSales, n.materials, `${date} الخامات المباعة`);
+    const grams = p.left.materials.reduce((t, m) => t + (m.unit === 'kg' ? m.left * 1000 : m.unit === 'kilo' ? m.left : 0), 0);
+    assert.equal(Math.round(grams / 1000), n.stock.materials.kg, `${date} الخامات الباقية`);
+    for (const k in sum) sum[k] += p.totals[k];
+  }
+  const all = feedNet(s);
+  for (const k in sum) assert.equal(sum[k], all[k], k);
 }
