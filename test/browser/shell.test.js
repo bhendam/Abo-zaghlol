@@ -34,7 +34,7 @@ test('من غير نت: بيفتح ويسجّل ويفضل بعد القفل، �
   a = await app(c, s.url); await merchant(a, 'أوفلاين'); await a.page.close();
   a = await app(c, s.url); assert.equal((await a.ledger()).length, 1);
   await a.f.locator('nav button', { hasText: 'التقارير' }).click(); await a.rep.locator('.t-hand').waitFor();
-  await a.rep.locator('nav [data-v=home]').click(); await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor();
+  await a.rep.locator('nav [data-v=home]').click(); await a.act('dep', 'feed'); await a.page.waitForFunction(() => HOST.api('feed')); await a.feed.locator('nav').waitFor();
   assert.equal(await a.page.evaluate(() => performance.getEntriesByType('resource').filter(r => !r.name.startsWith(location.origin) && !/^(data|blob):/.test(r.name)).length), 0, 'مافيش طلب لأي موقع تاني');
   await c.close();
 });

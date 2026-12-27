@@ -48,7 +48,7 @@ function screens() {
   js.ui = patch(js.ui, [['[r.f,r.m,r.d,r.i,r.from].includes(id)', '[r.f,r.m,r.d,r.i,r.from,...(r.tr||[])].includes(id)'], ["r=>r.type==(k=='driver'?'trip':'ice')", "r=>k=='driver'?r.type=='trip'||!!r.tr:r.type=='ice'"]], 'ui.js lastMv');
   js.ui = patch(js.ui, [['${modeB()}</div><div class="dsh">', '${modeB()}</div>${swF()}<div class="dsh">']], 'ui.js dash');
   js.lists = patch(js.lists, [['aria-label="صادر ${esc(x)}"', 'aria-label="تحريك لأسفل ${esc(x)}"']], 'lists.js');
-  js.settings = patch(js.settings, [[",feed:{t:'موردو العلف',o:'مورد',ic:'bag',n:'اسم المورد'}", ''],['الألوان، ونسخة Drive', 'الألوان، ونسخة في ملف']], 'settings.js');
+  js.settings = patch(js.settings, [[",feed:{t:'موردو العلف',o:'مورد',ic:'bag',n:'اسم المورد'}", '']], 'settings.js');
   js.arc = patch(js.arc, [["['مدفوع بعد التصفية',-z.after]", "['خصم علف',-z.fd],['مدفوع بعد التصفية',-z.after],['سماح',-z.fg]"]], 'arc.js');
   js.form = patch(js.form, [['التعديل في النسخة القادمة', 'تُعدّل من صفحة العلف']], 'form.js');
   js.first = patch(js.first, [['{id:uid(),kind:base,name:n};', '{id:uid(),kind:base,name:n,...(k==\'ice\'?{sp:ar(r.sp),fp:ar(r.fp)}:{})};']], 'first.js');
@@ -104,7 +104,7 @@ function reports() {
     ['${m$(bal(e.id))}</span>`,\'rw\')', '${p$(bal(e.id))}</span>`,\'rw\')'], ['m$(pendA(e.id).a)', 'p$(pendA(e.id).a)'],
     [doLine(P('base/ui.js')), doLine(S('ui.js'))],
   ], 'reports ui');
-  js.settings = patch(B('settings'), [["['lk','sun',", "SGx(),['lk','sun',"], ['let stPg=()=>{', 'let stPg=()=>{return stPg4();'],['الألوان، ونسخة Drive', 'الألوان، ونسخة في ملف']], 'reports settings');
+  js.settings = patch(B('settings'), [["['lk','sun',", "SGx(),['lk','sun',"], ['let stPg=()=>{', 'let stPg=()=>{return stPg4();']], 'reports settings');
   js.stl = patch(B('stl'), [['sNet=s=>sGross(s)-s.comm', 'sNet=s=>sGross(s)-s.comm-(s.xd||0)']], 'reports stl');
   js.hand = open(P('hand.js'));
   js.filt = patch(open(P('filt.js')), [

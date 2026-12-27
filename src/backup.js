@@ -4,9 +4,13 @@ import { verifyChain, strip, bodyOf } from './chain.js';
 import { checkIntegrity, NEWER } from './rules.js';
 import { derive } from './derive.js';
 
-const APP = 'daftar2', FORMAT = 5; // يزيد لما شكل الحركات يتغيّر. الأقدم بيرجع زي ما هو
+const APP = 'daftar2', FORMAT = 6; // يزيد لما شكل الحركات يتغيّر. الأقدم بيرجع زي ما هو
 // damaged: السلسلة مكسورة. الملف بيترفع لوحده عشان مافيش حاجة تضيع، ومابيرجعش مكان سليم
 export const exportBook = (ledger, { damaged } = {}) => JSON.stringify({ app: APP, format: FORMAT, damaged, count: ledger.length, tip: ledger.at(-1)?.hash || '', ledger });
+
+/* وصف النسخة على Drive من غير ما الملف يتفتح. book: رقم الدفتر، وهو رقم أول حركة فيه: ثابت عمره كله ومع الرجوع من نسخة،
+   فنسخة دفتر تاني ماتتخلطش ولا تتمسح مكانه */
+export const aboutBook = (ledger, damaged) => ({ book: ledger[0]?.id || '', count: ledger.length, tip: ledger.at(-1)?.hash || '', last: ledger.reduce((d, r) => r.date > d ? r.date : d, ''), damaged: !!damaged });
 
 const through = (data, stream) => new Response(new Blob([data]).stream().pipeThrough(stream)).arrayBuffer();
 export const pack = async text => new Uint8Array(await through(text, new CompressionStream('gzip')));
@@ -17,12 +21,22 @@ async function unpack(file) {
   return new TextDecoder().decode(bytes[0] === 0x1f && bytes[1] === 0x8b ? await through(bytes, new DecompressionStream('gzip')) : bytes);
 }
 
-export async function readBook(file) {
+async function open(file) {
   let f;
   try { f = JSON.parse(await unpack(file)); } catch { fail('FILE', 'الملف مش نسخة سليمة'); }
   if (f?.app !== APP || !Array.isArray(f.ledger) || f.count !== f.ledger.length) fail('FILE', 'الملف مش نسخة من دفتر السماكة ٢');
   if (f.format > FORMAT) fail('UPDATE', NEWER);
   if (!Number.isInteger(f.format) || f.format < 1) fail('FILE', 'الملف مش نسخة سليمة');
+  return f;
+}
+// حركات ملف متعلّم تالف زي ما هي. مابترجعش غير من recover.js، اللي بيفحص كل واحدة
+export async function readDamaged(file) {
+  const f = await open(file);
+  if (!f.damaged || f.ledger.some(r => !r || typeof r !== 'object' || !Number.isInteger(r.seq))) fail('FILE', 'الملف مش نسخة سليمة');
+  return f.ledger;
+}
+export async function readBook(file) {
+  const f = await open(file);
   if (f.damaged) fail('CHAIN', 'النسخة دي متاخدة من سجل تالف. اختار نسخة سليمة');
   const v = await verifyChain(f.ledger);
   if (!v.ok || (v.tip || '') !== f.tip) fail('CHAIN', 'السلسلة مكسورة: الملف اتلعب فيه أو ناقص');

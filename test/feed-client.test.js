@@ -118,7 +118,7 @@ test('حساب العميل: «أخد» بالكمية والفلوس، والخ
     ['feed_sale', T(10), EGP(10500), EGP(10500)], ['feed_return', T(1), -EGP(1000), EGP(9500)],
     ['feed_deduct', null, 0, EGP(9500)], ['feed_collection', null, 0, EGP(9500)]]);
   assert.deepEqual([c.rows[2].info, c.rows[2].settlementId, c.rows[3].info], [EGP(2000), b.s.settlements[0].id, EGP(500)]);
-  assert.deepEqual(c.totals, { kg: T(9), amount: EGP(9000), freight: EGP(500), returnedKg: T(1), returned: EGP(1000), total: EGP(9500), deducted: EGP(2000), paid: EGP(500) });
+  assert.deepEqual(c.totals, { kg: T(9), materials: 0, materialGrams: 0, amount: EGP(9000), freight: EGP(500), returnedKg: T(1), returned: EGP(1000), total: EGP(9500), deducted: EGP(2000), paid: EGP(500) });
   assert.equal(c.left, EGP(7000));
   assert.equal(feedClient(b.s, 'c1', { from: '2026-12-03', to: '2026-12-09' }).rows.length, 1);
   assert.deepEqual([c.rows[0].feedTypeId, c.rows[0].price, c.rows[1].saleId], ['t1', EGP(1000), d.id]);
@@ -175,7 +175,7 @@ test('المعاينة بتعرض أثر العلف، وورقة تسليم ال
   const { b, batch, sell } = example();
   const recs = feedSale(b.s, { clientId: 'c1', source: batch.id, kg: 1000, driverId: 'd1' }, b.ctx());
   const p = preview(b.ledger, recs);
-  assert.deepEqual(p.feed, { clients: [{ id: 'c1', before: 0, after: EGP(16000) }], suppliers: [], sources: [{ id: batch.id, before: T(10), after: T(9) }] });
+  assert.deepEqual(p.feed, { clients: [{ id: 'c1', before: 0, after: EGP(16000) }], suppliers: [], sources: [{ id: batch.id, before: T(10), after: T(9) }], materials: [] });
   assert.deepEqual(p.cash, []); // أجرة السواق بتستنى تأكيده
   b.do('deliver', { date: '2026-12-13' });
   const d = sell();

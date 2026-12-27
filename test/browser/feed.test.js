@@ -181,3 +181,52 @@ test('عمليات العلف بالشكل البسيط: تعديل وحذف ب�
   }
   assert.deepEqual(a.errors, []); await a.c.close();
 });
+
+test('بيع خامة من التوزيع بسائق: يدخل حساب العميل وتصفية السمك وتأكيد السائق، وتعديل ومرتجع وحذف', { timeout: 90000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); await a.quiet(); };
+  const look = () => a.page.evaluate(() => { const st = HOST.book.state, E = HOST.engine, l = [...st.feed.lines.values()].find(l => l.name === 'ذرة' && l.sold) || {}, n = E.feedNet(st); return { left: l.left, cl: st.feed.clients.get('c1').left / 100, dist: n.distribution / 100, sup: n.supply / 100, cash: [...st.cash].reduce((t, [, v]) => t + v, 0) / 100 }; });
+  const save = async () => { await a.page.waitForTimeout(450); await a.F(await a.feed.locator('.ov [data-w=save]').count() ? '.ov [data-w=save]' : '[data-w=save]:visible'); await a.page.waitForTimeout(150); await a.quiet(); };
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'ops'); await W('grp', 'dis'); await W('op', 'dist'); await W('pick', 'cl|c1');
+  const b0 = await look(), n = (await a.ledger()).length; await a.feed.locator('[data-w=srm]:visible').last().click(); await a.quiet();
+  await a.feed.locator('[data-w=src]:visible', { hasText: 'ذرة' }).first().click(); await a.quiet(); await a.type('lines.0.kg', 2); await a.type('lines.0.price', 15000); await a.F('[data-w=drv]:visible', 1); await a.F('[data-w=trip]:visible'); await a.quiet();
+  const fr = +(await a.feed.locator('[data-n=fr]:visible').inputValue()).replace(/,/g, ''); await save();
+  const r = (await a.ledger()).slice(n).find(r => r.type === 'feed_sale'); assert.ok(r, await a.feed.locator('main').innerText()); assert.equal(r.kg, 2000);
+  const b1 = await look(); assert.deepEqual([b1.cl - b0.cl, b1.dist - b0.dist, b1.sup, b1.cash], [30000 + fr, 30000, b0.sup, b0.cash], 'النقل على العميل ومش في التوزيع، والسائق بيستنى التأكيد');
+  await a.page.evaluate(() => HOST.show('screens')); await a.f.locator('nav [data-v=home]').click(); await a.tap('[data-a=sec][data-v=cf]'); if (await a.f.locator('[data-g=trip] [data-a=mor]').count()) await a.tap('[data-g=trip] [data-a=mor]');
+  assert.ok(await a.f.locator(`[data-g=trip] .ftw [data-v^="${r.id}~"]`).count(), 'رحلة الخامة مستنية التأكيد'); await a.f.locator(`[data-g=trip] .ftw [data-v^="${r.id}~"][data-v$="|y"]`).click(); await a.quiet(); assert.equal((await look()).cash, b0.cash + fr);
+  const [ret] = await a.run('feedReturn', { saleId: r.id, kg: 500, date: r.date }); const b2 = await look(); assert.equal(b2.left, b1.left + 500); assert.equal(b1.cl - b2.cl, 7500);
+  await a.run('cancel', { id: ret.id }); assert.deepEqual((await look()).cl, b1.cl);
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
+
+test('دفتر العلف والتحليلات: نفس صافي المحرك ومخزنه في كل شاشة، وتعديل سطر من الدفتر، وورقة PDF، والرجوع', { timeout: 120000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); await a.quiet(); await a.page.waitForTimeout(80); };
+  const f = v => (v < 0 ? '−' : '') + (Math.abs(v) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 }), T = () => a.feed.locator('main').innerText();
+  const day = await a.page.evaluate(() => HOST.today?.() || new Date().toLocaleDateString('en-CA')), back30 = new Date(Date.parse(day) - 29 * 864e5).toISOString().slice(0, 10);
+  const want = (from, to) => a.page.evaluate(([from, to]) => { const E = HOST.engine, s = HOST.book.state, n = E.feedNet(s, { from, to }); return [n.distribution, n.supply, n.net, Math.round(E.feedStock(s, { to }).total / 100) * 100]; }, [from, to]);
+  const same = async (name, from, to) => { const t = await T(); for (const v of await want(from, to)) assert.ok(t.includes(f(v)), `${name}: ${f(v)}\n${t.slice(0, 700)}`); };
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor();
+  const modes = [['m', day.slice(0, 8) + '01'], ['y', day.slice(0, 5) + '01-01'], ['d', back30]];
+  const all = async () => { for (const [m, from] of modes) {
+    const to = m === 'd' ? day : '9999';
+    await W('tab', 'home'); await W('np', m); await same('الرئيسية ' + m, from, to);
+    await W('tab', 'acc'); await W('ks', 'reps'); await W('rep', 'r|net'); await W('rp', m); await same('التقرير ' + m, from, to); await W('back');
+    await W('rep', 'r|stat'); await W('stp', m); await same('التحليلات ' + m, from, to); await W('back');
+  } };
+  await all();
+  // تعديل سطر من صفحة الدفتر: يفتح مقفول، والتعديل يغيّر مجموع اليوم وكل الشاشات
+  await W('tab', 'home'); await W('book'); await W('bkk', 'd'); for (let i = 0; i < 9 && !await a.feed.locator('.lf .be').count(); i++) { await W('bkg', '-1'); await a.page.waitForTimeout(400); }
+  const iso = async () => (await a.feed.locator('.lf .bd .n').first().innerText()).split('/').reverse().join('-'), total = async () => a.feed.locator('.lf .tt .a').first().innerText();
+  const d = await iso(), [sold] = await want(d, d); assert.equal(await total(), f(sold));
+  await a.feed.locator('.lf .be').first().click(); await a.quiet(); assert.equal((await want(d, d))[0], sold); await W('askok');
+  const kg = a.feed.locator('.ov [data-n="lines.0.kg"]'), was = +(await kg.inputValue()).replace(/,/g, ''); await a.feed.locator('.ov [data-n="lines.0.kg"]').click(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.type(String(was + 1));
+  await a.page.waitForTimeout(450); await a.F('.ov [data-w=save]'); await a.page.waitForTimeout(200); await a.quiet(); if (await a.feed.locator('[role=alertdialog] [data-w=askok]').count()) await W('askok');
+  assert.equal(await iso(), d, 'رجع لنفس الصفحة'); const [now] = await want(d, d); assert.ok(now > sold); assert.equal(await total(), f(now));
+  // التقليب والورقة
+  const turn = async v => { await W('bkg', v); await a.page.waitForTimeout(400); }; await turn('-1'); assert.ok(await iso() < d); await turn('1'); assert.equal(await iso(), d);
+  await W('bkp', ''); await W('bpk'); const [file] = await Promise.all([a.page.waitForEvent('download'), a.feed.locator('[data-w=pds]:visible').click()]); assert.equal(fs.readFileSync(await file.path()).subarray(0, 5).toString(), '%PDF-');
+  await a.page.goBack(); await a.page.waitForTimeout(250); assert.equal(await a.feed.locator('.lf').count(), 1, 'الرجوع من الورقة للدفتر');
+  await a.page.goBack(); await a.page.waitForTimeout(250); assert.equal(await a.feed.locator('.lf').count(), 0); assert.ok(await a.page.evaluate(() => document.querySelector('iframe.on').src.includes('feed')));
+  await all();
+  assert.deepEqual(a.errors, []); await a.c.close();
+});

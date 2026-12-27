@@ -3,7 +3,7 @@ import { fail } from './errors.js';
 import { rootOf } from './ref.js';
 import { feedTrips } from './feed.js';
 import { maker, filled } from './make.js';
-import { clientDelta, clientOf, closeOver, needSource, amountOf, NO_TRIP } from './feed-rules.js';
+import { clientDelta, clientOf, closeOver, needSource, materialOf, amountOf, NO_TRIP } from './feed-rules.js';
 
 const simple = type => (state, input, ctx) => [maker(ctx)(type, input)];
 export const openFeed = simple('opening_feed');
@@ -43,8 +43,9 @@ export function saleTrips(state, old, patch) {
 export function feedSale(state, raw, ctx) {
   const { trips, ...rest } = filled(raw), input = trips === undefined ? asTrip(state, rest) : { ...rest, trips: fill(state, trips) };
   const price = input.price ?? state.feed.sources.get(input.source)?.salePrice;
-  if (!price) { needSource(state.idx, input); fail('FIELD', 'اكتب سعر الطن'); }
-  return [maker(ctx)('feed_sale', { ...input, price })];
+  const material = materialOf(state.idx, input.source); // خامة: بوحدة بندها، ومالهاش سعر بيع متسجّل
+  if (!price) { if (!material) needSource(state.idx, input); fail('FIELD', material ? 'اكتب سعر البيع' : 'اكتب سعر الطن'); }
+  return [maker(ctx)('feed_sale', { ...input, price, ...(material?.unit && { unit: material.unit }) })];
 }
 // رحلة توزيعة. freight بيختار أنهي رحلة لو السواق ليه اتنين، ومابيغيّرش الأجرة: الأجرة بتتعدّل من التوزيعة
 const markTrip = (type, make, t) => make(type, { saleId: t.saleId, driverId: t.driverId, routeId: t.routeId, freight: t.freight, date: t.date });
