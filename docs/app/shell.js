@@ -16,7 +16,7 @@ import { shareFile, download, pickFile } from './files.js';
 import { makeCloud } from './cloud.js';
 import { boards, phone } from './phone.js';
 
-const VERSION = '0.1.13', NAME = 'الشادر';
+const VERSION = '0.1.14', NAME = 'الشادر';
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
 const sample = q.has('sample'), DB = sample ? 'daftar2-sample' : 'daftar2', KEY = (sample ? 'shader-sample-' : 'shader-');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

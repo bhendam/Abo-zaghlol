@@ -12,7 +12,7 @@ const android = async (tag = '') => {
   await c.addInitScript(tag => {
     if (window !== top) return;
     const L = window.asked = [], say = (id, v) => setTimeout(() => window.fromApp(id, v), 20);
-    window.ShaderNative = { version: () => '0.1.12', share: (id, name, type, d) => { L.push(['share', name, type, atob(d).slice(0, 4)]); say(id, window.shareSays || 'ok'); }, save: (id, name, type, d) => { L.push(['save', name, type, atob(d).length]); say(id, 'ok'); }, open: u => L.push(['open', u]), quietDone: () => L.push(['quiet']), widgets: j => { window.board = JSON.parse(j); }, newest: id => say(id, tag) };
+    window.ShaderNative = { version: () => '0.1.14', share: (id, name, type, d) => { L.push(['share', name, type, atob(d).slice(0, 4)]); say(id, window.shareSays || 'ok'); }, save: (id, name, type, d) => { L.push(['save', name, type, atob(d).length]); say(id, 'ok'); }, open: u => L.push(['open', u]), quietDone: () => L.push(['quiet']), widgets: j => { window.board = JSON.parse(j); }, newest: id => say(id, tag) };
   }, tag);
   return c;
 };
@@ -75,7 +75,7 @@ test('المشاركة والتنزيل من أندرويد، والتحديث �
   assert.equal(await a.page.evaluate(() => HOST.info().update && HOST.info().persisted), true);
   await a.page.evaluate(() => HOST.update()); assert.deepEqual((await asked(a)).at(-1), ['open', 'https://github.com/bhendam/Abo-zaghlol/releases/download/v0.2.0/shader-0.2.0.apk']);
   await c.close();
-  const c2 = await android('v0.1.12'), a2 = await app(c2, s.url); await a2.page.waitForTimeout(100); assert.equal(await a2.page.evaluate(() => HOST.info().update), false); await c2.close();
+  const c2 = await android('v0.1.14'), a2 = await app(c2, s.url); await a2.page.waitForTimeout(100); assert.equal(await a2.page.evaluate(() => HOST.info().update), false); await c2.close();
 });
 
 test('مسح كل البيانات بيفضّي الودجتين', { timeout: 30000 }, async () => {
