@@ -29,6 +29,8 @@ async function attach() {
   await page.waitForFunction(() => window.HOST && !document.getElementById('splash') && document.querySelector('iframe.on'), null, { timeout: 60000 });
   return page;
 }
+// أندرويد قفل التطبيق عشان الذاكرة: غير «فرض الإيقاف»، اللي بيوقف الودجت والنسخ لحد ما يتفتح
+const die = async () => { const p = sh('pidof', PKG, '||', 'true'); if (p) sh('su', '0', 'kill', '-9', p); await sleep(1500); };
 const start = async () => { sh('am', 'start', '-W', '-n', PKG + '/.MainActivity'); return attach(); };
 const run = (op, input) => page.evaluate(async ([op, input]) => { const t = HOST.book.begin().add([{ op, input }]); await HOST.book.commit(t, { from: 'test' }); }, [op, input]);
 const count = () => page.evaluate(() => HOST.store.ledger.length);
@@ -93,8 +95,8 @@ await test('الودجتين: بيتضافوا، ونفس الأرقام، وا�
   assert.equal(await page.evaluate(() => HOST.book.state.cash.get('m1')), 1000000); key(3); await sleep(2000);
   assert.ok(await page_(/^10,000$/), 'الودجت بعد التحصيل'); shot('buyers-after'); assert.ok(await see(/^20,800\.5$/, 'الإجمالي بعد التحصيل'));
   // والتطبيق مقفول خالص
-  sh('am', 'force-stop', PKG); await sleep(1500); key(3); await sleep(1000); const at2 = await page_(/^مبيع التاني$/); shot('stopped'); const s2 = screen(), r2 = s2.find(n => n.text === 'مبيع التاني');
-  if (r2) { tap(s2.filter(n => n.text === 'تحصيل').sort((a, b) => Math.abs(a.y - r2.y) - Math.abs(b.y - r2.y))[0]); await until(() => /shader/.test(front()), 'فتح من مقفول'); await attach(); await f().locator('.ov').waitFor(); assert.match(await f().locator('.ov').innerText(), /مبيع التاني/); } else console.log('الودجت اختفى بعد فرض الإيقاف، زي ما أندرويد بيعمل');
+  await die(); key(3); await sleep(1000); const r2 = await page_(/^مبيع التاني$/), s2 = screen(); assert.ok(r2, 'الودجت بعد قفل التطبيق'); shot('killed');
+  tap(s2.filter(n => n.text === 'تحصيل').sort((a, b) => Math.abs(a.y - r2.y) - Math.abs(b.y - r2.y))[0]); await until(() => /shader/.test(front()), 'فتح من مقفول'); await attach(); await f().locator('.ov').waitFor(); assert.match(await f().locator('.ov').innerText(), /مبيع التاني/);
 });
 await test('الربط: صفحة كروم بتسلّم الرد للتطبيق', async () => {
   await start(); sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', "'shader://oauth?state=apk.zz&code=1'"); await sleep(2500); await attach(); assert.equal(page.url(), HOME); assert.equal(await page.locator('#dlg:not([hidden])').count(), 0);
@@ -111,7 +113,7 @@ await test('الربط: صفحة كروم بتسلّم الرد للتطبيق',
 await test('النسخ والتطبيق مقفول: بيشتغل ويوصل لجوجل الحقيقية', async () => {
   // ربط وهمي: جوجل لازم ترفضه، وده بيثبت إن الكود اشتغل في الضل والطلب وصل والرد اتقرا
   await page.evaluate(() => { localStorage.setItem('shader-drive', JSON.stringify({ id: 'none.apps.googleusercontent.com', secret: 'none', refresh: 'none', linkedAt: Date.now() })); }); await sleep(1500);
-  key(3); await sleep(1500); sh('am', 'kill', PKG); await sleep(1500); if (sh('pidof', PKG, '||', 'true')) console.log('لسه في الذاكرة'); adb('logcat', '-c');
+  key(3); await sleep(1500); await die(); adb('logcat', '-c');
   console.log(sh('cmd', 'jobscheduler', 'run', '-f', PKG, '1')); await until(() => /quiet end/.test(adb('logcat', '-d', '-s', 'shader').toString()), 'الشغل خلص', 80);
   assert.doesNotMatch(front(), /shader/); await start(); const d = await page.evaluate(() => JSON.parse(localStorage.getItem('shader-drive'))); console.log('drive', JSON.stringify(d)); assert.equal(d.err?.code, 'CLIENT'); await sleep(500); shot('drive-refused'); await page.evaluate(() => localStorage.removeItem('shader-drive'));
 });
