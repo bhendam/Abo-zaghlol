@@ -87,7 +87,7 @@ function openOrders(idx, live) {
   return all.filter(o => o.left).map(({ at, ...o }) => o);
 }
 
-function supply(idx, live) {
+export function supply(idx, live) {
   const lines = new Map();
   for (const r of live) if (r.type === 'feed_line') lines.set(rootOf(r), lineRow(idx, r));
   // خامة اتباعت زي ما هي: بتنقص من بندها، والمرتجع بيرجعله
