@@ -3,6 +3,8 @@
 import { makeDrive, readClient } from './drive.js';
 import { pickFile } from './files.js';
 
+// drive.file بيشوف ملفات نفس مشروع جوجل بس: مشروع جديد مابيشوفش نسخ القديم، فمانقولش «مافيش» وخلاص
+const OTHER = 'إذا كانت لديك نسخ في مجلد «الشادر - نسخ احتياطية» على Drive، فقد أُنشئت بملف ربط آخر. نزّل أحدث ملف منها، ثم اختر استرجاع من ملف على الهاتف.';
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const WHY = {
   NET: 'لا يوجد اتصال بالإنترنت، أو الاتصال ضعيف.', BUSY: 'خدمة Google لم تستجب.', BAD: 'الملف لم يصل كاملًا إلى Drive.', GONE: 'الملف غير موجود على Drive.',
@@ -23,7 +25,8 @@ export function makeCloud({ store, box, key, sample, here, ui, changed, recover,
   const why = e => WHY[e.code] || words(e.message);
   const mark = () => store().backup;
   // Drive هو الحكم: ربط بحساب جديد، أو آخر نسخة اتمسحت من هناك = مافيش نسخة، مهما كان متسجّل على الموبايل
-  const lost = () => linked() && (!drive.last || !!keys.get().gone);
+  // gone بيفضل بعد فك الربط: النسخة لسه مش هناك
+  const lost = () => !sample && (!!keys.get()?.gone || (linked() && !drive.last));
   const status = () => lost() ? { done: false, since: new Set(store().ledger.map(r => r.opId)).size, at: null } : mark();
 
   let job = null, next = 0, tries = 0;
@@ -52,9 +55,11 @@ export function makeCloud({ store, box, key, sample, here, ui, changed, recover,
     looking = true;
     try {
       await s.checking;
-      if (!hurt() && drive.last && !keys.get().gone && now() - (keys.get().seen || 0) > DAY) {
+      // وعطل اتصلّح من بره (خدمة اتفعّلت مثلاً) بيتعرف من نفس السؤال. المساحة بس بتتعرف من رفع بجد
+      const err = keys.get().err?.code, heal = STOP.includes(err) && err !== 'FULL';
+      if (!hurt() && drive.last && !keys.get().gone && (heal || now() - (keys.get().seen || 0) > DAY)) {
         const ok = await drive.still();
-        note({ seen: now(), ...(!ok && { gone: true }) });
+        note({ seen: now(), ...(!ok && { gone: true }), ...(heal && { err: null }) });
       }
       if (s.backupDue() || (!hurt() && lost())) await upload(); else changed();
     } catch (e) {
@@ -94,7 +99,7 @@ export function makeCloud({ store, box, key, sample, here, ui, changed, recover,
       if (!store().ledger.length) {
         const L = await drive.list();
         changed();
-        return L.length ? 'restore' : tellUser('تم الربط', `الحساب: ${mail}.\nالدفتر فارغ، والنسخ يبدأ مع أول عملية.${testing()}`);
+        return L.length ? 'restore' : tellUser('تم الربط', `الحساب: ${mail}.\nالدفتر فارغ، ولم تظهر نسخ لهذا الربط.\n${OTHER}\nإذا كان هذا أول استخدام، فالنسخ يبدأ مع التسجيل.${testing()}`);
       }
       const p = await upload();
       return tellUser('تم الربط ووصلت أول نسخة', `الحساب: ${mail}.\n${ops(p.about.count)} على Drive، في مجلد «الشادر - نسخ احتياطية».${testing()}`);
@@ -114,12 +119,12 @@ export function makeCloud({ store, box, key, sample, here, ui, changed, recover,
     if (v === 'link') return connect();
   }
   async function unlink() {
-    if (await ask({ t: 'إلغاء الربط مع Drive', x: 'يتوقف النسخ التلقائي. النسخ الموجودة على Drive تبقى.', b: [['y', 'إلغاء الربط', 'no']], no: 'رجوع' })) { await drive.unlink(); changed(); }
+    if (await ask({ t: 'إلغاء الربط مع Drive', x: 'يتوقف النسخ التلقائي. النسخ الموجودة على Drive تبقى.', b: [['y', 'إلغاء الربط', 'no']], no: 'رجوع' })) { const gone = lost(); await drive.unlink(); if (gone) keys.set({ gone }); changed(); }
   }
   // اختيار نسخة ترجع. التالفة لطريق لوحده، وعلى موبايل فاضي بس
   async function pick() {
     let L; try { L = await drive.list(); } catch (e) { await tellUser('لم تُقرأ النسخ من Drive', why(e)); return null; }
-    if (!L.length) { await tellUser('لا توجد نسخ', `لا توجد نسخ من هذا البرنامج على ${keys.get()?.mail || 'هذا الحساب'}.`); return null; }
+    if (!L.length) { await tellUser('لم تظهر نسخ', `الحساب: ${keys.get()?.mail || 'غير معروف'}.\n${OTHER}`); return null; }
     const book = store().ledger[0]?.id;
     const v = await ask({ t: 'اختيار نسخة من Drive', html: L.slice(0, 40).map((c, i) => `<div class="rw"><span>${esc(stamp(c.at))}<br><small>${ops(c.count)}${book && c.book !== book ? ' · دفتر آخر' : ''}${c.damaged ? ' · تالفة' : ''}</small></span><button data-v="${i}">اختيار</button></div>`).join('') });
     if (v === null) return null;

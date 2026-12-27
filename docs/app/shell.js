@@ -133,7 +133,7 @@ async function getFile() {
   const f = await pickFile($('#file'));
   return f && new Blob([await f.arrayBuffer()]);
 }
-const backup = () => { if (cloud.linked) return cloud.status(); const a = st.shared, b = st.backup; return b.at && (!a.at || b.at > a.at) ? b : a; };
+const backup = () => { if (cloud.linked) return cloud.status(); const a = st.shared, b = cloud.status(); return b.at && (!a.at || b.at > a.at) ? b : a; };
 let working = false;
 const once = f => async (...a) => { if (working) return; working = true; try { return await f(...a); } catch (e) { console.error(e); await tellUser('لم تتم العملية', formal(e.message)); } finally { working = false; refreshAll(); } };
 const backupNow = once(() => cloud.linked && st.ledger.length ? cloud.send() : saveFile());
