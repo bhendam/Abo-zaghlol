@@ -148,3 +148,15 @@ test('عطل اتصلّح من بره: الشريط الأحمر بيروح لو
   await a.page.reload(); await a.up(); await a.page.waitForTimeout(500); assert.equal(await a.page.locator('#strip .bad').count(), 1, 'لسه عطلان');
   g.fail = null; await a.page.reload(); await a.up(); await a.page.locator('#strip .bad').waitFor({ state: 'detached', timeout: 5000 }); assert.equal(await since(a), 1); await c.close(); g.close();
 });
+
+test('الربط من تطبيق أندرويد: صفحة الموقع بتسلّم رد جوجل للتطبيق من غير ما تفتح الدفتر', { timeout: 30000 }, async () => {
+  const c = await b.newContext(PHONE), p = await c.newPage();
+  await p.goto(s.url + P + '?state=apk.x_1&code=4%2Fab-c&scope=x');
+  const to = await p.locator('#splash a').getAttribute('href');
+  assert.match(to, /^intent:\/\/oauth\?state=apk\.x_1&code=4%2Fab-c&scope=x#Intent;scheme=shader;package=io\.github\.bhendam\.shader;end$/);
+  assert.equal(p.url(), s.url + P); assert.equal(await p.evaluate(() => !!window.HOST?.store), false);
+  // رفض من جوجل بيتسلّم برضه، والرجوع العادي بيفتح البرنامج
+  await p.goto(s.url + P + '?state=apk.x_1&error=access_denied'); assert.match(await p.locator('#splash a').getAttribute('href'), /error=access_denied/);
+  await p.goto(s.url + P); await p.waitForFunction(() => window.HOST && !document.getElementById('splash'));
+  await c.close();
+});
