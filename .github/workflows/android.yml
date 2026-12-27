@@ -5,7 +5,8 @@ on:
     branches: ['claude/project-thread-tmdk8f', main]
     paths: ['android/**', 'docs/**', 'app/app.json', '.github/workflows/android.yml']
   workflow_dispatch:
-permissions: { contents: read }
+permissions: { contents: write } # الناتج والصور في إصدار مسودة اسمه android-ci، مش ظاهر لحد بره
+env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
 concurrency: { group: 'android-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   build:
@@ -20,6 +21,9 @@ jobs:
       - run: gradle -p android --no-daemon lintRelease assembleDebug assembleRelease
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: 'android/app/build/outputs/apk/**/*.apk', if-no-files-found: error }
+      - run: |
+          gh release view android-ci >/dev/null 2>&1 || gh release create android-ci --draft --title android-ci --notes 'ناتج البناء، من غير توقيع'
+          gh release upload android-ci android/app/build/outputs/apk/release/app-release-unsigned.apk --clobber
       - if: always()
         run: cat android/app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt || true
   test:
@@ -45,5 +49,4 @@ jobs:
           disable-animations: true
           script: node android/test/device.mjs apk/debug/app-debug.apk shots
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: 'shots-${{ matrix.api }}', path: shots }
+        run: tar czf shots-${{ matrix.api }}.tgz shots && gh release upload android-ci shots-${{ matrix.api }}.tgz --clobber
