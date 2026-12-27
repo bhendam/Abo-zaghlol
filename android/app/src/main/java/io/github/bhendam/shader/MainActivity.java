@@ -42,6 +42,7 @@ public final class MainActivity extends Activity implements Page.Owner, Native.P
   private boolean chosen;
   private final BroadcastReceiver onChosen = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { chosen = true; } };
 
+  @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag") // قبل أندرويد 13 مافيش العلامة، والخبر نفسه مافيهوش بيانات
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
     QuietJob.giveWay(); // الدفتر بيتكتب من مكان واحد

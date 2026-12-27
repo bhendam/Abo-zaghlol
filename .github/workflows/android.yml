@@ -20,8 +20,8 @@ jobs:
       - run: gradle -p android --no-daemon lintRelease assembleDebug assembleRelease
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: 'android/app/build/outputs/apk/**/*.apk', if-no-files-found: error }
-      - if: failure()
-        run: cat android/app/build/reports/lint-results-release.txt || true
+      - if: always()
+        run: cat android/app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt || true
   test:
     needs: build
     runs-on: ubuntu-latest
