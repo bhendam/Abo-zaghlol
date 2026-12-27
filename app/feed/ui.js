@@ -91,7 +91,7 @@ const setD=(d,v)=>{d.date=v;d.sd=0;d.tc=1;if(!d.id){if(S.dt?.day!=today())S.dt={
 // فورم جديد مااتكتبش فيه رقم ولا ملاحظة بياخد تاريخ النهارده، فالبرنامج المفتوح بعد نص الليل مايسجّلش على امبارح
 const newDay=()=>{const d=S.d;if(!d||d.id||d.wr||!NEW[d.op])return 0;const v=dayOf(d.op);if(d.date==v)return 0;d.date=v;return 1};
 const NEW={};const begin=(op,x)=>{stash();if(!x&&S.fm[op])S.fm[op].act='';S.op=op;S.lo[gOf(op)[0]]=op;S.tab='ops';S.top=1;S.more=0;S.d=NEW[op]?(!x&&S.fm[op])||{op,date:dayOf(op),act:'',...NEW[op](),...x}:null};
-const back=()=>{if(cur())cur().act='';if(S.ask)ACT.askno();else if(S.pdf){S.pdf=null}else if(S.fq!=null)S.fq=null;else if(S.ov)S.ov=null;else if(S.more)S.more=0;else if(S.hist.length){const h=S.hist.pop();stash();Object.assign(S,h);if(S.tab=='ops'&&NEW[S.op])S.d=S.fm[S.op]||{op:S.op,date:today(),act:'',...NEW[S.op]()};if(S.d)S.d.act=''}else if(S.tab!='home'){stash();S.tab='home'}else return false;return true};
+const back=()=>{if(cur())cur().act='';if(S.ask)ACT.askno();else if(S.pdf){S.pdf=null}else if(S.bp)S.bp=null;else if(S.bi)S.bi='';else if(S.fq!=null)S.fq=null;else if(S.ov)S.ov=null;else if(S.more)S.more=0;else if(S.hist.length){const h=S.hist.pop();stash();Object.assign(S,h);if(S.tab=='ops'&&NEW[S.op])S.d=S.fm[S.op]||{op:S.op,date:today(),act:'',...NEW[S.op]()};if(S.d)S.d.act=''}else if(S.tab!='home'){stash();S.tab='home'}else return false;return true};
 const err=e=>say(e?.message||'لم يتم الحفظ');
 // سؤال قبل الحفظ (e.ask من الدفتر): تاريخ بعد اليوم، أو تصحيح جوه دورة مغلقة ومعاه سبب. التأكيد بيعيد نفس الحفظ بالموافقة
 const run=(op,i)=>B.run(op,i,S.opt),trap=(e,again)=>{if(e?.ask){S.ask={...e.ask,again}}else{S.opt=null;err(e)}};
