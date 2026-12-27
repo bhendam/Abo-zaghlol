@@ -18,6 +18,7 @@ final class Native {
     void open(String url);
     void quietDone();
     void tell(String id, String what);
+    String take();
   }
   private final Context app;
   private final Phone phone;
@@ -30,6 +31,8 @@ final class Native {
   @JavascriptInterface public void save(String id, String name, String type, String b64) { byte[] b = bytes(b64); main.execute(() -> phone.save(id, name, type, b)); }
   @JavascriptInterface public void open(String url) { main.execute(() -> phone.open(url)); }
   @JavascriptInterface public void quietDone() { main.execute(phone::quietDone); }
+  /** المكان المطلوب من الودجت، مرة واحدة. */
+  @JavascriptInterface public String take() { return phone.take(); }
   @JavascriptInterface public void widgets(String json) { Board.keep(app, json); }
 
   /** يعرض على المستخدم إضافة ودجت للشاشة الرئيسية. الرد: ok اتعرضت، no الشاشة الرئيسية مابتدعمش. */

@@ -62,6 +62,7 @@ public final class QuietJob extends JobService implements Page.Owner, Native.Pho
   @Override public void died() { end(); }
   @Override public void outside(Uri to) { }
   @Override public void open(String url) { }
+  @Override public String take() { return ""; }
   @Override public void tell(String id, String what) { }
   @Override public void share(String id, String name, String type, byte[] data) { }
   @Override public void save(String id, String name, String type, byte[] data) { }

@@ -123,6 +123,8 @@ const oldQ=(d,draw)=>{const x=d.rep&&ready(d)?sFix(d):{};if(!x.old||!x.df)return
 
 APP.refresh=()=>{if(tx||busy)return;fresh();S.hold=S.hold.filter(d=>!d.rep||X.live.some(r=>r.id==d.rep));if(S.d?.rep&&!X.live.some(r=>r.id==S.d.rep))S.d=null;for(const k of['sid'])if(S[k]&&!X.E[S[k]]){S.tab='home';S.sid=''}draw()};
 APP.run=(a,v)=>APP.act(()=>{X2[a](v);draw()});
+// ورقة مفتوحة فيها كتابة ومالهاش مسودة: تعديل حركة، أو عملية اتفتحت من كشف
+APP.unsaved=()=>!!(S.ed||S.d&&!S.d.inl&&(S.d.rep||S.d.tc||S.d.n));
 APP.toast=t=>{tell(t);draw()};
 APP.view=()=>({S,db,X});
 // التقارير في إطار لوحده. اللي يتفتح منها هنا يرجع لها لما يخلص، ومعاه رسالة الحفظ والتراجع

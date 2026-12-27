@@ -12,10 +12,12 @@ const android = async (tag = '') => {
   await c.addInitScript(tag => {
     if (window !== top) return;
     const L = window.asked = [], say = (id, v) => setTimeout(() => window.fromApp(id, v), 20);
-    window.ShaderNative = { version: () => '0.1.14', share: (id, name, type, d) => { L.push(['share', name, type, atob(d).slice(0, 4)]); say(id, window.shareSays || 'ok'); }, save: (id, name, type, d) => { L.push(['save', name, type, atob(d).length]); say(id, 'ok'); }, open: u => L.push(['open', u]), quietDone: () => L.push(['quiet']), widgets: j => { window.board = JSON.parse(j); }, newest: id => say(id, tag) };
+    window.ShaderNative = { version: () => '0.1.14', share: (id, name, type, d) => { L.push(['share', name, type, atob(d).slice(0, 4)]); say(id, window.shareSays || 'ok'); }, save: (id, name, type, d) => { L.push(['save', name, type, atob(d).length]); say(id, 'ok'); }, open: u => L.push(['open', u]), quietDone: () => L.push(['quiet']), widgets: j => { window.board = JSON.parse(j); }, newest: id => say(id, tag), take: () => { const w = sessionStorage.go || ''; delete sessionStorage.go; return w; } };
   }, tag);
   return c;
 };
+// ضغطة على الودجت والتطبيق مفتوح
+const press = (a, w) => a.page.evaluate(w => { sessionStorage.go = w; return HOST.wake(); }, w);
 const asked = a => a.page.evaluate(() => window.asked), board = a => a.page.evaluate(() => window.board);
 async function book(a) {
   for (const [entityId, kind, name, x] of [['c', 'client', 'عميل أ'], ['f', 'farm', 'مزرعة أ', { clientId: 'c' }], ['m1', 'merchant', 'مبيع أ'], ['m2', 'merchant', 'مبيع ب'], ['m3', 'merchant', 'مبيع ج'], ['t', 'feed_type', 'علف 25']]) await a.run('setEntity', { entityId, kind, name, ...x });
@@ -41,18 +43,21 @@ test('الودجتين: نفس أرقام الشاشات، وبيتحدّثوا 
 test('تحصيل من الودجت: الشاشة بتفتح على المبيع، والحفظ بينزّل رصيده في الودجت', { timeout: 60000 }, async () => {
   const c = await android(), a = await app(c, s.url); await book(a);
   // التطبيق مفتوح على العلف
-  await a.page.evaluate(() => HOST.show('feed')); await a.page.evaluate(() => HOST.go('coll|m1'));
+  await a.page.evaluate(() => HOST.show('feed')); await press(a, 'coll|m1');
   await a.f.locator('.ov').waitFor(); assert.match(await a.f.locator('.ov').innerText(), /مبيع أ/);
   await a.put('n', 2500); await a.save();
   const L = await a.ledger(), r = L.at(-1); assert.deepEqual([r.type, r.merchantId, r.amount], ['collection', 'm1', 250000]);
   assert.equal((await board(a)).buyers.list[0].num, '10,000');
   // التطبيق كان مقفول
-  await a.page.goto(s.url + P + '?go=coll%7Cm2'); await a.up(); await a.f.locator('.ov').waitFor(); assert.match(await a.f.locator('.ov').innerText(), /مبيع ب/); assert.equal(a.page.url(), s.url + P);
+  await a.page.evaluate(() => { sessionStorage.go = 'coll|m2'; }); await a.page.reload(); await a.up(); await a.f.locator('.ov').waitFor(); assert.match(await a.f.locator('.ov').innerText(), /مبيع ب/)
+  // مكتوب ولسه مااتحفظش: بيسأل الأول، ولو رجع بيلاقيه زي ما هو
+  await a.put('n', 77); const w = press(a, 'coll|m1'); await a.page.locator('#dlg h2', { hasText: 'لم تُحفظ' }).waitFor(); await a.dlg(null); await w; assert.equal(await a.val('n'), '77'); assert.match(await a.f.locator('.ov').innerText(), /مبيع ب/);
+  const w2 = press(a, 'coll|m1'); await a.dlg('y'); await w2; assert.equal(await a.val('n'), ''); assert.match(await a.f.locator('.ov').innerText(), /عليه 10,000/);
   assert.equal(await a.page.evaluate(() => HOST.back()), true);
-  await a.page.evaluate(() => HOST.go('orders')); assert.match(await a.feed.locator('main').innerText(), /طلب/);
-  await a.page.evaluate(() => HOST.go('st|m1')); assert.match(await a.rep.locator('#app').innerText(), /مبيع أ/);
+  await press(a, 'orders'); assert.match(await a.feed.locator('main').innerText(), /طلب/);
+  await press(a, 'st|m1'); assert.match(await a.rep.locator('#app').innerText(), /مبيع أ/);
   // مبيع مش موجود أو كلام غريب: مافيش حاجة تتفتح
-  const n = (await a.ledger()).length; await a.page.evaluate(() => Promise.all(['coll|x', 'coll|f', 'zz', ''].map(HOST.go))); assert.equal((await a.ledger()).length, n);
+  const n = (await a.ledger()).length; for (const w of ['coll|x', 'coll|f', 'zz', '']) await press(a, w); assert.equal((await a.ledger()).length, n);
   assert.deepEqual(a.errors, []); await c.close();
 });
 

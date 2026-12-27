@@ -14,6 +14,7 @@ export const phone = app ? {
   version: app.version(),
   share: async file => { const d = await b64(file); return ask(id => app.share(id, file.name, type(file), d)); },
   save: async file => { const d = await b64(file); return ask(id => app.save(id, file.name, type(file), d)); },
+  take: () => app.take(),
   quietDone: () => app.quietDone(),
   widgets: x => app.widgets(JSON.stringify(x)),
   pin: key => ask(id => app.pin(id, key)),

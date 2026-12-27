@@ -257,7 +257,7 @@ const HOST = window.HOST = {
   info: () => ({ app: !!phone, hide: hidden(), persisted, update: !!update, offline, asides: asideN }),
   update: () => { if (book.busy) return; if (phone) return phone.update(update); update?.postMessage('update'); },
   pin: once(async key => { if (await phone.pin(key) === 'no') await tellUser('أضف الودجت يدويًا', 'اضغط مطولًا على الشاشة الرئيسية، ثم اختر الأدوات (Widgets)، ثم الشادر.'); }),
-  back, go, hideMoney(on) { box.set(KEY + 'hide', on ? '1' : null); widgets(); },
+  back, wake, hideMoney(on) { box.set(KEY + 'hide', on ? '1' : null); widgets(); },
   // نسخ والتطبيق مقفول، أو مفتوح ورا
   quiet: async () => { try { await cloud.quiet(); } finally { phone.quietDone(); } },
   ready(name, api) { const v = views[name]; v.api = api; theme(); v.ok(api); },
@@ -279,9 +279,15 @@ function widgets() {
   phone.widgets(boards({ state: st.state, ages: st.buyerAges(), hide: hidden(), days: daysOf, at: `آخر تحديث ${d.getDate()}/${d.getMonth() + 1} ${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'ص' : 'م'}` }));
 }
 // coll|رقم المبيع تحصيل · st|رقم المبيع كشفه · buyers المبايع · orders طلبات العلف. الحفظ من نفس شاشة كل يوم
+let opened = false;
+async function wake() { if (!opened) return; const w = phone.take(); if (w) await go(w); }
 async function go(where) {
   if (closeDlg || sample) return;
   const [what, id] = where.split('|');
+  if (now === 'screens' && what !== 'orders' && views.screens.api.unsaved()) {
+    if (!await ask({ t: 'لديك عملية لم تُحفظ', x: 'الفتح من الودجت يغلقها دون حفظ.', b: [['y', 'إغلاقها والمتابعة', 'no']], no: 'العودة إلى العملية' })) return;
+    views.screens.f.contentDocument.activeElement?.blur(); // الخانة المفتوحة بتفضل بكلامها القديم
+  }
   if (what === 'orders') return show('feed', a => a.go('ord'));
   if (id && st.state.idx.entities.get(id)?.kind !== 'merchant') return;
   if (what === 'coll' && id) return show('screens', a => a.open('go', 'coll|a|' + id, ''));
@@ -323,7 +329,7 @@ async function boot() {
   if (wiped) await tellUser('تم المسح', 'الدفتر الآن فارغ. ابدأ من «بدء الدفتر» في الرئيسية: الأسماء والأرصدة الافتتاحية.');
   if (r.lost) await tellUser('عملية لم تُحفظ', 'آخر عملية قبل إغلاق البرنامج لم تُحفظ. راجعها واكتبها من جديد.');
   if (reply && await cloud.back(reply) === 'restore') await once(async () => { const f = await cloud.pick(); if (f) await restoreText(f); })();
-  if (phone) { if (q.has('go')) { const w = q.get('go'); history.replaceState(null, '', here); await go(w); } newest(); setInterval(newest, 12 * 3600e3); }
+  if (phone) { opened = true; await wake(); newest(); setInterval(newest, 12 * 3600e3); }
   cloud.tick();
   addEventListener('online', cloud.online);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) cloud.tick(); });

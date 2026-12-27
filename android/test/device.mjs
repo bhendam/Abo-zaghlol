@@ -23,9 +23,10 @@ const key = c => sh('input', 'keyevent', c);
 
 let dev, page;
 async function attach() {
-  await dev?.close().catch(() => {});
+  assert.ok(await until(() => sh('pidof', PKG, '||', 'true'), 'التطبيق شغّال')); await dev?.close().catch(() => {});
   [dev] = await _android.devices(); dev.setDefaultTimeout(30000);
-  page = await (await dev.webView({ pkg: PKG })).page();
+  // أول محاولة ممكن تمسك صفحة العملية اللي اتقفلت
+  const get = () => dev.webView({ pkg: PKG }, { timeout: 15000 }); page = await (await get().catch(async () => { await dev.close(); [dev] = await _android.devices(); return get(); })).page();
   await page.waitForFunction(() => window.HOST && !document.getElementById('splash') && document.querySelector('iframe.on'), null, { timeout: 60000 });
   return page;
 }
@@ -51,13 +52,13 @@ await test('التسجيل يفضل بعد فرض الإيقاف', async () => {
   for (const [kg, date] of [[2500, '2026-12-20'], [4000, '2026-12-22']]) await run('feedOrder', { clientId: 'c', feedTypeId: 't', kg, date });
   const n = await count(); sh('am', 'force-stop', PKG); await start(); assert.equal(await count(), n); await sleep(500); shot('home');
 });
-await test('التثبيت فوق القديم بيسيب الدفتر', async () => { const n = await count(); adb('install', '-r', apk); await start(); assert.equal(await count(), n); });
+await test('التثبيت فوق القديم بيسيب الدفتر', async () => { const n = await count(); adb('install', '-r', apk); await sleep(4000); await start(); assert.equal(await count(), n); });
 await test('زرار الرجوع: يقفل المفتوح، ومن الرئيسية يخرج من غير ما يتقفل', async () => {
   await page.evaluate(() => HOST.show('feed')); key(4); await page.waitForFunction(() => document.querySelector('iframe.on').src.endsWith('screens.html')); assert.match(front(), /shader/);
   key(4); await until(() => !/shader/.test(front()), 'خرج'); await start();
 });
 await test('الكيبورد مابيغطيش خانة المبلغ', async () => {
-  await page.evaluate(() => HOST.go('coll|m1')); const f = page.frames().find(x => x.url().includes('screens.html')), i = f.locator('.ov [data-n=n]').first();
+  await page.evaluate(() => HOST.api('screens').open('go', 'coll|a|m1', '')); const f = page.frames().find(x => x.url().includes('screens.html')), i = f.locator('.ov [data-n=n]').first();
   const b0 = await page.evaluate(() => innerHeight), b = await i.boundingBox(), dpr = await page.evaluate(() => devicePixelRatio), top = screen().find(n => n.pkg === PKG && n.b[1] > 0)?.b[1] || 0;
   sh('input', 'tap', Math.round((b.x + b.width / 2) * dpr), Math.round((b.y + b.height / 2) * dpr) + top); await sleep(2500); shot('keyboard');
   const h = await page.evaluate(() => innerHeight), c = await i.boundingBox(); console.log('height', b0, '->', h, 'field', c);

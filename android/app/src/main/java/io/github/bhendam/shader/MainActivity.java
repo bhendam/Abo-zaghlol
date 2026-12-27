@@ -77,24 +77,29 @@ public final class MainActivity extends Activity implements Page.Owner, Native.P
     });
     root.addView(web, 0, new FrameLayout.LayoutParams(-1, -1));
     String reply = reply(i);
-    web.loadUrl(Page.HOME + (reply != null ? "?" + reply : go(i) != null ? "?go=" + Uri.encode(go(i)) : ""));
+    web.loadUrl(Page.HOME + (reply != null ? "?" + reply : ""));
+    if (go(i) != null) wanted = go(i);
   }
   // رد جوجل اللي صفحة الموقع سلّمته. مابيتاخدش غير اللي بدأ من هنا، والتأكد من السر نفسه في drive.js
   private static String reply(Intent i) {
     Uri u = i == null ? null : i.getData();
-    if (u == null || !"shader".equals(u.getScheme()) || !"oauth".equals(u.getHost())) return null;
+    if (u == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0 || !"shader".equals(u.getScheme()) || !"oauth".equals(u.getHost())) return null;
     String state = u.getQueryParameter("state");
     if (state == null || !state.startsWith("apk.")) return null;
     Uri.Builder q = new Uri.Builder().appendQueryParameter("state", state);
     for (String k : new String[] { "code", "error" }) if (u.getQueryParameter(k) != null) q.appendQueryParameter(k, u.getQueryParameter(k));
     return q.build().getEncodedQuery();
   }
-  private static String go(Intent i) { return i != null && GO.equals(i.getAction()) ? i.getStringExtra("go") : null; }
+  // الفتح من «آخر التطبيقات» بيعيد نفس الطلب القديم، فمابيتحسبش
+  private static String go(Intent i) { return i != null && GO.equals(i.getAction()) && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0 ? i.getStringExtra("go") : null; }
+  // المكان المطلوب من الودجت بيستنى هنا لحد ما البرنامج يجهز وياخده: ممكن أندرويد يكون لسه بيفتحه من الأول
+  private volatile String wanted = "";
+  @Override public String take() { String w = wanted; wanted = ""; return w; }
   @Override protected void onNewIntent(Intent i) {
     super.onNewIntent(i);
     String reply = reply(i);
     if (reply != null) web.loadUrl(Page.HOME + "?" + reply);
-    else if (go(i) != null) js("window.HOST?.go?.(" + org.json.JSONObject.quote(go(i)) + ")");
+    else if (go(i) != null) { wanted = go(i); js("window.HOST?.wake?.()"); }
   }
 
   void js(String code) { if (web != null) web.evaluateJavascript(code, null); }

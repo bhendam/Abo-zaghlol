@@ -163,7 +163,7 @@ test('الربط من تطبيق أندرويد: صفحة الموقع بتسل�
 
 test('تطبيق أندرويد: الربط بيرجع من كروم، والنسخ بيتم والتطبيق مقفول من غير شاشات', { timeout: 60000 }, async () => {
   const g = await google(), c = await phone(g);
-  await c.addInitScript(() => { window.ShaderNative = { version: () => '9.0.0', newest: id => setTimeout(() => window.fromApp(id, '')), widgets() {}, quietDone() { window.quiet = 1; } }; });
+  await c.addInitScript(() => { window.ShaderNative = { version: () => '9.0.0', newest: id => setTimeout(() => window.fromApp(id, '')), widgets() {}, take: () => '', quietDone() { window.quiet = 1; } }; });
   const a = await app(c, s.url); await add(a, 2);
   await settings(a); await a.f.locator('[data-a=bkcon]').click();
   const [ch] = await Promise.all([a.page.waitForEvent('filechooser'), a.page.locator('#dlg [data-v=file]').click()]);
