@@ -91,3 +91,14 @@ test('خامة اتباعت من غير تصنيع: سطر في التوزيع،
   assert.deepEqual([p.totals.materialSales, p.totals.feedKg, mats(p)], [-EGP(12500), 0, { 'دُرة': 10000 }]);
   bookAgrees(b.s);
 });
+
+test('دفعة المورد في يومها وبره إجمالي الوارد، ويوم مافيهوش غير دفعة ليه صفحة، ورصيد البداية مالوش', () => {
+  const { b } = example();
+  b.do('payFeedSupplier', { date: '2026-12-10', supplierId: 'v1', amount: EGP(90000) });
+  b.do('payFeedSupplier', { date: '2026-12-18', supplierId: 'v2', amount: EGP(4000), note: 'نقدًا' });
+  const p = feedPage(b.s, '2026-12-10'), q = feedPage(b.s, '2026-12-18');
+  assert.deepEqual([p.payments.map(x => [x.supplierId, x.amount]), p.totals.paid, p.totals.supply], [[['v1', EGP(90000)]], EGP(90000), EGP(292000)]);
+  assert.deepEqual([q.payments[0].note, q.totals.supply, q.lines], ['نقدًا', 0, []]);
+  assert.deepEqual(feedBookDays(b.s).at(-1), { date: '2026-12-18', out: 0, in: 0, paid: 1, feedKg: 0 });
+  bookAgrees(b.s);
+});

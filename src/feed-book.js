@@ -4,14 +4,14 @@ import { amountOf, returnAmount, returnPrice, freightOf, tripsOf } from './feed-
 import { supply } from './feed.js';
 
 const OUT = ['feed_sale', 'feed_return', 'feed_clear', 'feed_waste'], IN = ['feed_line', 'feed_batch'];
-const onPage = r => OUT.includes(r.type) || IN.includes(r.type);
+const PAY = 'feed_payment', kindOf = r => OUT.includes(r.type) ? 'out' : IN.includes(r.type) ? 'in' : r.type === PAY ? 'paid' : null;
 
-// الأيام اللي ليها صفحة، الأقدم الأول: out وin كام حركة، وfeedKg العلف اللي اتباع ناقص المرتجع (من غير الخامات)
+// الأيام اللي ليها صفحة، الأقدم الأول: out وin وpaid كام حركة، وfeedKg العلف اللي اتباع ناقص المرتجع (من غير الخامات)
 export function feedBookDays(state) {
   const m = new Map();
-  for (const r of state.live) if (onPage(r)) {
-    const d = m.get(r.date) || { date: r.date, out: 0, in: 0, feedKg: 0 };
-    d[OUT.includes(r.type) ? 'out' : 'in']++;
+  for (const r of state.live) if (kindOf(r)) {
+    const d = m.get(r.date) || { date: r.date, out: 0, in: 0, paid: 0, feedKg: 0 };
+    d[kindOf(r)]++;
     const back = r.type === 'feed_return', sale = back ? state.idx.current.get(r.saleId) : r;
     if ((back || r.type === 'feed_sale') && state.feed.sources.has(sale.source)) d.feedKg += back ? -r.kg : r.kg;
     m.set(r.date, d);
@@ -21,12 +21,12 @@ export function feedBookDays(state) {
 
 /* صفحة يوم واحد.
    out اللي خرج بترتيب كتابته: sale وreturn (سالب في المجاميع) وclear وwaste. item هو البند لو خامة اتباعت أو هلكت من غير تشغيلة
-   lines بنود التوريد، و batches تشغيلات اليوم
+   lines بنود التوريد، و batches تشغيلات اليوم، و payments المدفوع للموردين: للعلم، بره supply. مجموعه paid
    totals: sales − returns = distribution من غير النقل. feedKg علف جاهز بس، صافي بعد المرتجع. unpriced بنود من غير سعر
    left المخزن في آخر اليوم ده، مش النهارده: types لكل نوع علف (in طلع أو اتورّد أو رجع · out اتباع أو اتصفّى)، و materials لكل خامة بوحدتها */
 export function feedPage(state, date) {
-  const { idx } = state, F = state.feed, out = [], lines = [], batches = [];
-  const totals = { feedKg: 0, sales: 0, returns: 0, freight: 0, materialSales: 0, supply: 0, office: 0, unpriced: 0 };
+  const { idx } = state, F = state.feed, out = [], lines = [], batches = [], payments = [];
+  const totals = { feedKg: 0, sales: 0, returns: 0, freight: 0, materialSales: 0, supply: 0, office: 0, unpriced: 0, paid: 0 };
   const types = new Map(), type = id => types.get(id) || types.set(id, { feedTypeId: id, sold: 0, amount: 0, in: 0, out: 0, left: 0 }).get(id);
   const from = source => { const s = F.sources.get(source); return s ? { source, feedTypeId: s.feedTypeId, item: null } : { source, feedTypeId: null, item: source }; };
   for (const r of state.live) {
@@ -49,6 +49,7 @@ export function feedPage(state, date) {
       out.push({ ...base, ...src, kg: r.kg });
       if (!src.item) type(src.feedTypeId).out += r.kg;
     } else if (r.type === 'feed_waste') out.push({ ...base, source: r.line, feedTypeId: null, item: r.line, kg: r.kg, qty: r.qty });
+    else if (r.type === PAY) { payments.push({ id: base.id, recId: r.id, supplierId: r.supplierId, amount: r.amount, note: r.note }); totals.paid += r.amount; }
     else if (r.type === 'feed_batch') { batches.push(base.id); if (r.kg) type(r.feedTypeId).in += r.kg; }
     else if (r.type === 'feed_line') {
       const l = F.lines.get(base.id);
@@ -66,5 +67,5 @@ export function feedPage(state, date) {
     const k = `${l.name}|${l.unit}`, m = materials.get(k) || { name: l.name, unit: l.unit, left: 0 };
     m.left += l.left; materials.set(k, m);
   }
-  return { date, out, lines, batches, totals, left: { types: [...types.values()].sort((a, b) => b.left - a.left), materials: [...materials.values()] } };
+  return { date, out, lines, batches, payments, totals, left: { types: [...types.values()].sort((a, b) => b.left - a.left), materials: [...materials.values()] } };
 }
