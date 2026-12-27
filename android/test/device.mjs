@@ -14,7 +14,7 @@ const until = async (f, what, n = 40) => { for (let i = 0; i < n; i++) { const v
 let k = 0; const shot = n => fs.writeFileSync(path.join(shots, `${String(++k).padStart(2, '0')}-${n}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 }));
 const front = () => sh('dumpsys', 'activity', 'activities').match(/(?:topResumedActivity|ResumedActivity)[=:].*?\s(\S+\/\S+)/)?.[1] || '';
 // شاشة أندرويد نفسها: كل عنصر بكلامه ومكانه
-const screen = () => { try { sh('timeout', '20', 'uiautomator', 'dump', '/sdcard/w.xml'); } catch { return []; } return [...sh('cat', '/sdcard/w.xml').matchAll(/<node [^>]*>/g)].map(([t]) => { const g = n => (t.match(new RegExp(`${n}="([^"]*)"`)) || [])[1] || '', b = g('bounds').match(/\d+/g)?.map(Number) || [0, 0, 0, 0]; return { text: g('text'), desc: g('content-desc'), id: g('resource-id'), pkg: g('package'), x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1, b }; }); };
+const screen = () => { let xml; try { sh('rm', '-f', '/sdcard/w.xml'); sh('timeout', '20', 'uiautomator', 'dump', '/sdcard/w.xml'); xml = sh('cat', '/sdcard/w.xml'); } catch { return []; } return [...xml.matchAll(/<node [^>]*>/g)].map(([t]) => { const g = n => (t.match(new RegExp(`${n}="([^"]*)"`)) || [])[1] || '', b = g('bounds').match(/\d+/g)?.map(Number) || [0, 0, 0, 0]; return { text: g('text'), desc: g('content-desc'), id: g('resource-id'), pkg: g('package'), x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1, b }; }); };
 const see = (re, what) => until(() => screen().find(n => re.test(n.text) || re.test(n.desc)), what || String(re), 20);
 const tap = n => sh('input', 'tap', n.x, n.y);
 // صفحات الشاشة الرئيسية: يدوّر فيها على كلمة
