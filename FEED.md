@@ -15,7 +15,8 @@
 | `payFeedSupplier` · `openFeed` | `supplierId` `amount` |
 | `feedBatch` | `feedTypeId` `makerId؟` `kg؟` اللي طلع `salePrice؟` `parts: [{ line, kg }]` أو `{ line, qty }` لبند ليه `unit`، أو `{ line, amount }` لخدمة، أو `{ line }` = الباقي كله · `extras؟: [{ name, amount }]` أو `{ name, kg, price }` بسعر الطن: تكلفة على التشغيلة بس |
 | `feedSale` | `clientId` `source` `kg` `price؟` من المصدر · `driverId؟` `routeId؟` `freight؟` من المشوار، أو لكذا سواق `trips؟: [{ driverId, routeId؟, freight؟, kg؟ }]` من غير الخانات دي. في `edit` ابعت القايمة كاملة، و`null` أو `[]` بيشيلهم |
-| `feedReturn` | `saleId` `kg` `price؟`. من غيره، أو لو هو سعر التوزيعة، بيفضل ماشي معاها |
+| `feedSale` لخامة | `source` = `id` بند التوريد (بند بكمية من غير `feedTypeId`) · `kg`، أو `qty` لو البند ليه `unit` · `price` لازم، بوحدة البند. `unit` بتتكتب لوحدها، وفي `edit` ابعتها لو `source` اتغيّر. أكبر من الفاضل = `MATERIAL` و`max` |
+| `feedReturn` | `saleId` `kg` `price؟`، و`qty` بدل `kg` لو التوزيعة بـ`qty`. من غيره، أو لو هو سعر التوزيعة، بيفضل ماشي معاها |
 | `feedClear` | `source` `kg؟` كل الفاضل |
 | `feedWaste` | `line` ومعاه `kg؟` أو `qty؟` بوحدة البند، ومن غيرهم كل الفاضل · `note؟` السبب. خامة مادخلتش تشغيلة: بتخرج من الفاضل بنصيبها من المبلغ، والتوريد والصافي وحساب المورد مابيتغيّروش. أكبر من الفاضل = `WASTE` و`max` |
 | `feedOrder` | `clientId` `feedTypeId` `kg` (الكمية كلها، مش الباقي) |
@@ -36,6 +37,7 @@
 - `lines` `{ id, recId, date, supplierId, billId, name, kg, qty, price, amount, feedTypeId, unit, left, leftAmount, batches, unpriced }`. `unit` و`left`: `kg` بند بالطن وفاضله كيلو · `kilo` جرام · `piece` عدد · `money` خدمة وفاضلها قروش
 - `bills` `{ id, recId, date, supplierId, closed, lines, total, unpriced }`
 - `sources` المخزن الافتراضي، الأقدم الأول `{ id, recId, kind: batch|ready, feedTypeId, makerId, supplierId, made, sold, returned, cleared, left, over, overPct, cost (بالبنود الحرة), extras: [{ …, total }], extraCost, perTon, leftCost, salePrice, incomplete, revenue, result, status: making|available|done }`
+- في `lines` للخامة المباعة: `sold` و`returned` بوحدة `left`، و`revenue` تمن المبيع بعد المرتجع، و`soldCost` نصيبه من مبلغ البند. الخامة مابتدخلش `sources`
 - `wastes` هالك الخامات `{ id, recId, date, line, name, supplierId, unit, kg, qty, amount قيمته, note }`، وفي `lines` خانة `wasted`، و`feedNet().waste` قيمته في المدة (للعلم، جوه `supply` أصلاً)
 - `orders` المفتوح بس `{ id, recId, date, clientId, feedTypeId, kg, delivered, left }`
 
@@ -49,6 +51,7 @@
 
 `feed.js`:
 - `feedNet(state, { from, to })` ← `{ sales, returns, distribution, supply, office, net, freight, stock: { feed, materials, making, incomplete } }`. **`stock` يتعرض جنب الصافي في نفس المكان**: من غيره شهر الشراء بيبان خسارة
+- `feedNet().materials` الخامات المباعة بعد المرتجع، للعلم: جوه `distribution` أصلاً. وفي `feedClient().totals` و`cycles`: `kg` علف بس، و`materials` و`materialGrams` للخامات (جوه `amount`)، وفي السطر `material` اسمها و`unit` و`qty`
 - `feedBatchWeight(state, parts, { batchId؟ })` ← `{ kg, missing }` الوزن المقترح للتشغيلة، و`missing` بنود بالوحدة من غير وزن تقريبي. `batchId` لو بتتعدّل
 - `feedOrderTotals(state)` المطلوب لكل نوع
 - `feedSupplies(state, { supplierId, billId, text, free, from, to })` سجل التوريد، و`free` اللي لسه ينفع يدخل تشغيلة
@@ -57,4 +60,4 @@
 - `feedAtSettlement(state, { farmId, date } أو { settlementId })` ← `{ previous, fresh, total, deducted, left }`. نفسها في `settleSuggestion().feed`
 - `feedAlerts(state)` ← `know` (`feed_over` `feed_line_over`) و`confirm` (`feed_trip` `feed_trip_changed` `feed_unpriced`). **التجاهل**، هنا وفي `alerts()`: كل تنبيه ليه تجاهل معاه `key` و`print`، ابعتهم زي ما هم لـ`ignoreAlert({ key, print })`. المتجاهَل بيتنقل من `items` و`count` لـ`know.ignored`، و`showAlert({ key })` بيرجّعه
 
-المعاينة قبل الحفظ: `preview().feed` ← `{ clients, suppliers, sources }`. `npm run feed` بيطبع مثال المواصفة خطوة بخطوة.
+المعاينة قبل الحفظ: `preview().feed` ← `{ clients, suppliers, sources, materials }`. `npm run feed` بيطبع مثال المواصفة خطوة بخطوة.

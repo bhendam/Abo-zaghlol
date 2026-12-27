@@ -18,6 +18,10 @@ const UN={'':['طن','الطن'],kg:['كيلو','الكيلو'],pc:['وحدة','
 // وزن البند بالكيلو في المجاميع. اللي بالعدد مالوش وزن فيها
 const wK=l=>l.kind=='s'||l.u=='pc'?0:l.u=='kg'?Math.round(l.kg/1000):l.kg||0,mixU=L=>L.some(l=>l.u);
 const twinT=(k,x)=>k=='item'?`«${x.name}» مسجّل من قبل في ${x.kind=='s'?'الخدمات':'الخامات'}`:'الاسم مسجّل من قبل';
+// خامة بتتباع زي ما هي: نوعها مكتوب جوه رقمه، فكل مكان بيعرض النوع بيعرضها من غير حالة خاصة
+const rawT=s=>`raw:${s.u||''}:${s.item}`,rawN=id=>typeof id=='string'&&id.startsWith('raw:')?'خامة '+id.split(':').slice(2).join(':'):'';
+// بند الخامة كمصدر للتوزيع، بنفس شكل التشغيلة والعلف الجاهز. الكمية بوحدة البند
+const matS=s=>({k:'m',id:s.id,date:s.date,type:rawT(s),item:s.item,u:s.u||'',maker:s.sup,made:s.kg,left:Math.max(0,s.left),over:0,per:s.np||!s.kg?0:Math.round(s.amt*1000/s.kg),sale:0,np:s.np,parts:[],extras:[]});
 const lineAmt=(kg,price)=>Math.round(kg*price/1000);
 // البند داخل في أنهي تشغيلات، وليه مابيتمسحش
 const outB=(s,dm)=>s?.outs?.length?`خرج منه هالك بتاريخ ${dm(s.outs[0].date)}`:'';

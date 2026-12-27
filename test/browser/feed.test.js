@@ -181,3 +181,20 @@ test('عمليات العلف بالشكل البسيط: تعديل وحذف ب�
   }
   assert.deepEqual(a.errors, []); await a.c.close();
 });
+
+test('بيع خامة من التوزيع بسائق: يدخل حساب العميل وتصفية السمك وتأكيد السائق، وتعديل ومرتجع وحذف', { timeout: 90000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); await a.quiet(); };
+  const look = () => a.page.evaluate(() => { const st = HOST.book.state, E = HOST.engine, l = [...st.feed.lines.values()].find(l => l.name === 'ذرة' && l.sold) || {}, n = E.feedNet(st); return { left: l.left, cl: st.feed.clients.get('c1').left / 100, dist: n.distribution / 100, sup: n.supply / 100, cash: [...st.cash].reduce((t, [, v]) => t + v, 0) / 100 }; });
+  const save = async () => { await a.page.waitForTimeout(450); await a.F(await a.feed.locator('.ov [data-w=save]').count() ? '.ov [data-w=save]' : '[data-w=save]:visible'); await a.page.waitForTimeout(150); await a.quiet(); };
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'ops'); await W('grp', 'dis'); await W('op', 'dist'); await W('pick', 'cl|c1');
+  const b0 = await look(), n = (await a.ledger()).length; await a.feed.locator('[data-w=srm]:visible').last().click(); await a.quiet();
+  await a.feed.locator('[data-w=src]:visible', { hasText: 'ذرة' }).first().click(); await a.quiet(); await a.type('lines.0.kg', 2); await a.type('lines.0.price', 15000); await a.F('[data-w=drv]:visible', 1); await a.F('[data-w=trip]:visible'); await a.quiet();
+  const fr = +(await a.feed.locator('[data-n=fr]:visible').inputValue()).replace(/,/g, ''); await save();
+  const r = (await a.ledger()).slice(n).find(r => r.type === 'feed_sale'); assert.ok(r, await a.feed.locator('main').innerText()); assert.equal(r.kg, 2000);
+  const b1 = await look(); assert.deepEqual([b1.cl - b0.cl, b1.dist - b0.dist, b1.sup, b1.cash], [30000 + fr, 30000, b0.sup, b0.cash], 'النقل على العميل ومش في التوزيع، والسائق بيستنى التأكيد');
+  await a.page.evaluate(() => HOST.show('screens')); await a.f.locator('nav [data-v=home]').click(); await a.tap('[data-a=sec][data-v=cf]'); if (await a.f.locator('[data-g=trip] [data-a=mor]').count()) await a.tap('[data-g=trip] [data-a=mor]');
+  assert.ok(await a.f.locator(`[data-g=trip] .ftw [data-v^="${r.id}~"]`).count(), 'رحلة الخامة مستنية التأكيد'); await a.f.locator(`[data-g=trip] .ftw [data-v^="${r.id}~"][data-v$="|y"]`).click(); await a.quiet(); assert.equal((await look()).cash, b0.cash + fr);
+  const [ret] = await a.run('feedReturn', { saleId: r.id, kg: 500, date: r.date }); const b2 = await look(); assert.equal(b2.left, b1.left + 500); assert.equal(b1.cl - b2.cl, 7500);
+  await a.run('cancel', { id: ret.id }); assert.deepEqual((await look()).cl, b1.cl);
+  assert.deepEqual(a.errors, []); await a.c.close();
+});

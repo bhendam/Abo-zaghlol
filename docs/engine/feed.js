@@ -11,24 +11,27 @@ const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
 function lineRow(idx, r) {
   const { id, name, date, billId, kg, qty, price, feedTypeId, salePrice, note } = r;
   return { id: rootOf(r), recId: id, date, supplierId: billId ? idx.current.get(billId).supplierId : r.supplierId, billId, name, kg, qty, price, amount: amountOf(r), feedTypeId, salePrice, note,
-    unpriced: !!(kg || qty) && !amountOf(r), unit: r.unit || (kg ? 'kg' : 'money'), left: 0, leftAmount: 0, batches: [], wasted: 0 };
+    unpriced: !!(kg || qty) && !amountOf(r), unit: r.unit || (kg ? 'kg' : 'money'), left: 0, leftAmount: 0, batches: [], wasted: 0, sold: 0, returned: 0, revenue: 0, soldCost: 0 };
 }
 
 /* توزيع البند على تشغيلاته بترتيبها: كل جزء بنصيبه من المبلغ، والجزء اللي بيقفل البند بياخد باقي القروش.
    «الباقي كله» بياخد اللي فضل بعد الأجزاء المحددة. بيرجّع تكلفة كل تشغيلة.
-   الهالك بعد التشغيلات كلها، فتسجيله مابيغيّرش تكلفة تشغيلة، ونصيبه من المبلغ بيتكتب في amount بتاعه */
+   المبيع زي ما هو، وبعده الهالك، بعد التشغيلات كلها، فتسجيلهم مابيغيّرش تكلفة تشغيلة.
+   تكلفة المبيع بعد المرتجع في soldCost، ونصيب الهالك من المبلغ بيتكتب في amount بتاعه */
 function allocate(lines, batches, wastes) {
   const parts = new Map(), costs = new Map();
   for (const b of batches) for (const p of b.parts) parts.set(p.line, [...(parts.get(p.line) || []), { batch: rootOf(b), p }]);
+  for (const l of lines.values()) if (l.sold - l.returned > 0) parts.set(l.id, [...(parts.get(l.id) || []), { sale: true, p: { [l.qty ? 'qty' : 'kg']: l.sold - l.returned } }]);
   for (const w of wastes.values()) parts.set(w.line, [...(parts.get(w.line) || []), { w, p: w }]);
   for (const l of lines.values()) {
     if (l.feedTypeId) continue;
     const size = sizeOf(l), mine = parts.get(l.id) || [], given = mine.reduce((t, { p }) => t + sizeOf(p), 0);
     let used = 0;
-    for (const { batch, w, p } of mine) {
+    for (const { batch, w, sale, p } of mine) {
       const take = isRest(p) ? Math.max(0, size - given) : sizeOf(p);
       const cost = shareOf(l.amount, used + take, size) - shareOf(l.amount, used, size);
       used += take;
+      if (sale) { l.soldCost = cost; continue; }
       if (w) { w.amount = cost; l.wasted += take; continue; }
       l.batches.push(batch);
       const c = costs.get(batch) || { cost: 0, incomplete: false };
@@ -87,6 +90,12 @@ function openOrders(idx, live) {
 function supply(idx, live) {
   const lines = new Map();
   for (const r of live) if (r.type === 'feed_line') lines.set(rootOf(r), lineRow(idx, r));
+  // خامة اتباعت زي ما هي: بتنقص من بندها، والمرتجع بيرجعله
+  for (const r of live) {
+    const sale = r.type === 'feed_sale' ? r : r.type === 'feed_return' && idx.current.get(r.saleId), l = sale && lines.get(sale.source);
+    if (!l || l.feedTypeId) continue;
+    if (sale === r) { l.sold += sizeOf(r); l.revenue += amountOf(r); } else { l.returned += sizeOf(r); l.revenue -= returnAmount(idx, r); }
+  }
   const wastes = new Map();
   for (const r of live) if (r.type === 'feed_waste' && lines.has(r.line)) { const l = lines.get(r.line); wastes.set(rootOf(r), { id: rootOf(r), recId: r.id, date: r.date, line: r.line, name: l.name, supplierId: l.supplierId, unit: l.unit, kg: r.kg, qty: r.qty, amount: 0, unpriced: l.unpriced, note: r.note }); }
   return { lines, wastes, sources: stockOf(idx, live, lines, allocate(lines, live.filter(r => r.type === 'feed_batch'), wastes)) };
@@ -129,7 +138,7 @@ export function feedBatchWeight(state, parts, { batchId } = {}) {
   for (const p of parts) {
     const l = state.feed.lines.get(p.line);
     if (!l || l.unit === 'money') continue;
-    const taken = others.filter(q => q.line === p.line), rest = taken.some(isRest) ? 0 : Math.max(0, sizeOf(l) - taken.reduce((t, q) => t + sizeOf(q), 0));
+    const taken = others.filter(q => q.line === p.line), rest = taken.some(isRest) ? 0 : Math.max(0, sizeOf(l) - l.sold + l.returned - taken.reduce((t, q) => t + sizeOf(q), 0));
     const g = gramsOf(l, isRest(p) ? rest : sizeOf(p), state.settings.feedUnits.find(u => u.name === l.name)?.grams);
     if (g === undefined) missing.push(p.line); else grams += g;
   }
@@ -144,6 +153,9 @@ export function feedNet(state, period = {}) {
   const n = { sales: sum('feed_sale', amountOf), returns: sum('feed_return', r => returnAmount(state.idx, r)), supply: 0, office: 0, freight: sum('feed_sale', freightOf) };
   for (const l of state.feed.lines.values()) if (within(period)(l)) { n.supply += l.amount; if (l.supplierId === OFFICE) n.office += l.amount; }
   n.distribution = n.sales - n.returns;
+  // الخامات المباعة لوحدها، للعلم: هي جوه distribution أصلاً
+  const raw = r => { const l = state.feed.lines.get((r.saleId ? state.idx.current.get(r.saleId) : r).source); return !!l && !l.feedTypeId; };
+  n.materials = sum('feed_sale', r => raw(r) ? amountOf(r) : 0) - sum('feed_return', r => raw(r) ? returnAmount(state.idx, r) : 0);
   n.waste = [...state.feed.wastes.values()].filter(within(period)).reduce((t, w) => t + w.amount, 0);
   n.net = n.distribution - n.supply;
   const { lines, sources } = period.to ? supply(state.idx, live.filter(within({ to: period.to }))) : state.feed;
@@ -185,7 +197,8 @@ export function feedSupplier(state, id, period = {}) {
 
 /* حساب العميل: «أخد» قد إيه. taken بيتجمّع من أول الدورة، والخصم والدفع سطور للعلم (info) مابتغيّرهوش.
    cycles كل دورة لحد قفلها: closedOn اتقفلت على كام، و left الباقي بأرقام النهارده، فلو اختلفوا يبقى اتصحّح فيها بعد القفل */
-const blank = () => ({ kg: 0, amount: 0, freight: 0, returnedKg: 0, returned: 0, total: 0, deducted: 0, paid: 0 });
+// kg علف بس. الخامات: materials تمنها بعد المرتجع (جوه amount)، و materialGrams وزنها من غير اللي بالعدد
+const blank = () => ({ kg: 0, materials: 0, materialGrams: 0, amount: 0, freight: 0, returnedKg: 0, returned: 0, total: 0, deducted: 0, paid: 0 });
 export function feedClient(state, id, period = {}) {
   const { idx } = state, rows = [], totals = blank(), cycles = [], inside = within(period);
   let c = null; // الدورة المفتوحة، بتبدأ مع أول حركة بعد القفل
@@ -201,13 +214,15 @@ export function feedClient(state, id, period = {}) {
     }
     c.left += clientDelta(idx, r);
     const sale = r.type === 'feed_sale' ? r : idx.current.get(r.saleId), back = r.type === 'feed_return', goods = back || r.type === 'feed_sale';
+    const l = goods && state.feed.lines.get(sale.source), material = l && !l.feedTypeId ? l : null, kg = material ? 0 : r.kg;
     for (const t of inside(r) ? [c, totals] : [c]) {
-      if (r.type === 'feed_sale') { t.kg += r.kg; t.amount += amountOf(r); t.freight += freightOf(r); t.total += clientDelta(idx, r); }
-      else if (r.type === 'feed_return') { t.kg -= r.kg; t.amount -= returnAmount(idx, r); t.returnedKg += r.kg; t.returned += returnAmount(idx, r); t.total += clientDelta(idx, r); }
+      if (material) { const s = back ? -1 : 1; t.materials += s * (back ? returnAmount(idx, r) : amountOf(r)); t.materialGrams += s * (gramsOf(material, sizeOf(r)) || 0); }
+      if (r.type === 'feed_sale') { t.kg += kg; t.amount += amountOf(r); t.freight += freightOf(r); t.total += clientDelta(idx, r); }
+      else if (r.type === 'feed_return') { t.kg -= kg; t.amount -= returnAmount(idx, r); t.returnedKg += kg; t.returned += returnAmount(idx, r); t.total += clientDelta(idx, r); }
       else t[r.type === 'feed_deduct' ? 'deducted' : 'paid'] += r.amount;
     }
     const src = goods && state.feed.sources.get(sale.source);
-    if (inside(r)) rows.push({ ...base, ...(goods ? { kg: r.kg, price: back ? returnPrice(idx, r) : r.price, amount: back ? returnAmount(idx, r) : amountOf(r), freight: freightOf(r), trips: tripsOf(r), total: clientDelta(idx, r), source: sale.source, feedTypeId: src?.feedTypeId, makerId: src?.makerId, driverId: r.driverId, saleId: r.saleId } : { info: r.amount, settlementId: r.settlementId }), taken: c.total });
+    if (inside(r)) rows.push({ ...base, ...(goods ? { kg: r.kg, qty: r.qty, unit: material?.unit, material: material?.name, price: back ? returnPrice(idx, r) : r.price, amount: back ? returnAmount(idx, r) : amountOf(r), freight: freightOf(r), trips: tripsOf(r), total: clientDelta(idx, r), source: sale.source, feedTypeId: src?.feedTypeId, makerId: src?.makerId, driverId: r.driverId, saleId: r.saleId } : { info: r.amount, settlementId: r.settlementId }), taken: c.total });
   }
   return { rows, totals, cycles, left: c?.left ?? 0 };
 }
