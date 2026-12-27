@@ -120,3 +120,31 @@ test('وضع Testing بيتقال بتاريخه، ودفتر التجربة ع�
   const n = g.log.length; await a.page.goto(s.url + P + '?sample'); await a.up(); await a.page.waitForTimeout(2000); await settings(a);
   assert.equal(await a.f.locator('[data-a=bkcon]').count(), 0); assert.equal(g.log.length, n); await c.close(); g.close();
 });
+
+test('النسخة اتمسحت والرفع فشل واتفك الربط: مايرجعش يقول «آخر نسخة: اليوم»', { timeout: 60000 }, async () => {
+  const g = await google(), c = await phone(g), a = await app(c, s.url); await add(a, 3); await link(a, g); await title(a, 'وصلت'); await a.dlg('ok');
+  g.files.clear(); g.fail = ({ u }) => u.pathname.startsWith('/upload') ? bad(503, 'backendError') : undefined;
+  await a.page.evaluate(() => { const k = JSON.parse(localStorage['shader-drive']); k.seen = 0; localStorage['shader-drive'] = JSON.stringify(k); });
+  await a.page.reload(); await a.up(); await until(async () => await since(a) === 3, 'ماعرفش إنها اتمسحت');
+  await settings(a); await a.f.locator('[data-a=bkoff]').click(); await a.dlg('y'); await a.f.locator('[data-a=bkcon]').waitFor();
+  const none = async () => { assert.equal(await since(a), 3); assert.match(await a.f.locator('#app').innerText(), /آخر نسخة: لا توجد/); };
+  await none(); await a.page.reload(); await a.up(); await settings(a); await none();
+  g.fail = null; await link(a, g); await title(a, 'وصلت'); await a.dlg('ok'); assert.equal(await since(a), 0); await c.close(); g.close();
+});
+
+test('مشروع جوجل جديد مابيشوفش النسخ القديمة: بيقول الطريق، والملف المتنزّل بيرجع كامل', { timeout: 60000 }, async () => {
+  const g = await google(), c = await phone(g), a = await app(c, s.url); await add(a, 4); await link(a, g); await title(a, 'وصلت'); const data = g.live()[0].data; await c.close();
+  const g2 = await google({ id: 'app-2', secret: 'sir-2' }), c2 = await phone(g2), z = await app(c2, s.url); await link(z, g2); await title(z, 'تم الربط');
+  assert.match(await z.page.locator('#dlg').innerText(), /لم تظهر نسخ[\s\S]*نزّل أحدث ملف/); await z.dlg('ok');
+  await settings(z); await z.f.locator('[data-a=bkin]').click(); await z.dlg('drive'); await title(z, 'لم تظهر'); await z.dlg('ok');
+  await z.f.locator('[data-a=bkin]').click(); const [ch] = await Promise.all([z.page.waitForEvent('filechooser'), z.dlg('file')]);
+  await ch.setFiles({ name: 'shader.json (1)', mimeType: 'application/gzip', buffer: data }); await z.dlg('y'); await title(z, 'تم'); assert.equal((await z.ledger()).length, 4); await c2.close(); g.close(); g2.close();
+});
+
+test('عطل اتصلّح من بره: الشريط الأحمر بيروح لوحده', { timeout: 60000 }, async () => {
+  const g = await google(), c = await phone(g), a = await app(c, s.url); await add(a, 1); await link(a, g); await title(a, 'وصلت'); await a.dlg('ok'); await add(a, 1, 'أ');
+  g.fail = ({ u }) => u.host === 'www.googleapis.com' ? bad(403, 'accessNotConfigured') : undefined;
+  await settings(a); await a.f.locator('[data-a=bknow]').click(); await title(a, 'توقف'); await a.dlg(null); assert.match(await a.page.locator('#strip .bad').innerText(), /غير مفعّلة/);
+  await a.page.reload(); await a.up(); await a.page.waitForTimeout(500); assert.equal(await a.page.locator('#strip .bad').count(), 1, 'لسه عطلان');
+  g.fail = null; await a.page.reload(); await a.up(); await a.page.locator('#strip .bad').waitFor({ state: 'detached', timeout: 5000 }); assert.equal(await since(a), 1); await c.close(); g.close();
+});
