@@ -1,0 +1,40 @@
+// تطبيق أندرويد: نفس البرنامج، واللي المتصفح مابيعملوش جوه تطبيق بيتطلب من أندرويد (android/). phone = null في المتصفح.
+// كل طلب ليه رقم، والرد بييجي على window.fromApp(رقم، كلمة).
+const app = globalThis.ShaderNative, waits = new Map();
+let n = 0;
+const ask = f => new Promise(ok => { const id = String(++n); waits.set(id, ok); f(id); });
+if (app) globalThis.fromApp = (id, v) => { waits.get(id)?.(v); waits.delete(id); };
+const b64 = async file => { const u = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(file); }); return u.slice(u.indexOf(',') + 1); };
+const type = f => f.type.split(';')[0] || 'application/octet-stream';
+const RELEASES = 'https://github.com/bhendam/Abo-zaghlol/releases/download/';
+
+export const newer = (a, b) => { const [x, y] = [a, b].map(v => v.split('.').map(Number)); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+
+export const phone = app ? {
+  version: app.version(),
+  share: async file => { const d = await b64(file); return ask(id => app.share(id, file.name, type(file), d)); },
+  save: async file => { const d = await b64(file); return ask(id => app.save(id, file.name, type(file), d)); },
+  quietDone: () => app.quietDone(),
+  widgets: x => app.widgets(JSON.stringify(x)),
+  pin: key => ask(id => app.pin(id, key)),
+  // نسخة أحدث من التطبيق منشورة؟ رقمها أو null
+  async newest() { const v = (await ask(id => app.newest(id))).match(/^v(\d+\.\d+\.\d+)$/)?.[1]; return v && newer(v, app.version()) ? v : null; },
+  update: v => app.open(`${RELEASES}v${v}/shader-${v}.apk`),
+} : null;
+
+const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 }), say = v => nf.format(v).replace('-', '−');
+/* اللي الودجتين بيعرضوه. الأرقام هي أرقام الشاشات: الرصيد من state.cash، والطلبات من state.feed.orders.
+   ages: عمر دين كل مبيع. hide: المبالغ مخفية على الشاشة الرئيسية */
+export function boards({ state, ages, at, hide = false, days }) {
+  const name = id => state.idx.entities.get(id)?.name || '', money = v => hide ? '•••' : say(v / 100);
+  const owe = [...state.idx.entities.values()].filter(e => e.kind === 'merchant').map(e => ({ id: e.entityId, v: state.cash.get(e.entityId) || 0 })).filter(b => b.v).sort((a, b) => b.v - a.v);
+  const orders = state.feed.orders.filter(o => o.left);
+  return {
+    at,
+    buyers: {
+      total: money(owe.reduce((t, b) => t + b.v, 0)),
+      list: owe.map(({ id, v }) => { const a = ages.get(id); return { who: name(id), what: v < 0 ? 'له رصيد' : a?.late ? `متأخر ${days(a.older.days)}` : '', num: money(v), go: 'st|' + id, ...(v > 0 && { collect: 'coll|' + id }) }; }),
+    },
+    orders: { total: orders.length ? say(orders.reduce((t, o) => t + o.left, 0) / 1000) + ' طن' : '', list: orders.map(o => ({ who: name(o.clientId), what: `${name(o.feedTypeId)} · ${+o.date.slice(8)}/${+o.date.slice(5, 7)}`, num: say(o.left / 1000), go: 'orders' })) },
+  };
+}

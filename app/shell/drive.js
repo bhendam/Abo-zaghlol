@@ -147,8 +147,8 @@ export function makeDrive({ fetch, keys, now = () => Date.now() }) {
     get until() { return keys.get()?.until || null; },
     get last() { return keys.get()?.last || null; },
     // صفحة جوجل اللي المستخدم يوافق فيها. بيرجع بعدها على here، والباقي في finish
-    async start({ id, secret }, here) {
-      const state = random(), verifier = random();
+    async start({ id, secret }, here, tag = '') { // tag: علامة إن الرد لتطبيق أندرويد مش للصفحة
+      const state = tag + random(), verifier = random();
       keys.set({ ...keys.get(), going: { id, secret, state, verifier, here } });
       const challenge = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
       return `${AUTH}?${new URLSearchParams({ client_id: id, redirect_uri: here, response_type: 'code', scope: SCOPE, access_type: 'offline', prompt: 'select_account consent', state, code_challenge: challenge, code_challenge_method: 'S256' })}`;

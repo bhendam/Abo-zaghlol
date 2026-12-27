@@ -1051,7 +1051,7 @@ const rep0=ACT.rep;Object.assign(ACT,{rep(v){return v=='r|stat'?ACT.stat():rep0(
 }
 // ---- الواجهة ----
 const setHost=h=>{HOST=h||{}};
-return{mount(root,book,host){ROOT=root;B=book;setHost(host);S=S0();try{const k=JSON.parse(localStorage.getItem((HOST.key||'feed-')+'form')||'null');if(k&&k.F){S.fm=Object.fromEntries(Object.entries(k.F).filter(([,d])=>dirty(d)).map(([o,d])=>[o,{...d,act:''}]));S.lo={...S.lo,...k.lo};if(FORM[k.op]||PG[k.op])S.op=k.op}}catch{}root.classList.add('feed');root.addEventListener('click',onClick);root.addEventListener('input',onInput);root.addEventListener('focusin',onFocus);root.addEventListener('focusout',onBlur);root.addEventListener('pointerdown',e=>{if(e.target.closest?.('.fxq'))e.preventDefault()});root.addEventListener('mousedown',e=>{if(e.target.closest?.('.fxq'))e.preventDefault()});root.addEventListener('change',onChange);document.addEventListener('keydown',e=>{if(!root.hidden)onKey(e)});root.addEventListener('click',e=>{const b=e.target.closest('[data-sw=fish]');if(b)HOST.toFish?.()});draw()},show(){ROOT.hidden=false;draw()},hide(){ROOT.hidden=true},redraw(){if(!S.busy)draw()},back(){const r=back();if(r)draw();return r},switchHTML,engineBook}
+return{mount(root,book,host){ROOT=root;B=book;setHost(host);S=S0();try{const k=JSON.parse(localStorage.getItem((HOST.key||'feed-')+'form')||'null');if(k&&k.F){S.fm=Object.fromEntries(Object.entries(k.F).filter(([,d])=>dirty(d)).map(([o,d])=>[o,{...d,act:''}]));S.lo={...S.lo,...k.lo};if(FORM[k.op]||PG[k.op])S.op=k.op}}catch{}root.classList.add('feed');root.addEventListener('click',onClick);root.addEventListener('input',onInput);root.addEventListener('focusin',onFocus);root.addEventListener('focusout',onBlur);root.addEventListener('pointerdown',e=>{if(e.target.closest?.('.fxq'))e.preventDefault()});root.addEventListener('mousedown',e=>{if(e.target.closest?.('.fxq'))e.preventDefault()});root.addEventListener('change',onChange);document.addEventListener('keydown',e=>{if(!root.hidden)onKey(e)});root.addEventListener('click',e=>{const b=e.target.closest('[data-sw=fish]');if(b)HOST.toFish?.()});draw()},show(){ROOT.hidden=false;draw()},hide(){ROOT.hidden=true},redraw(){if(!S.busy)draw()},back(){const r=back();if(r)draw();return r},switchHTML,engineBook,go(v){ACT.go(v);draw()}}
 
 })();
 // ---- توصيل العلف بالبرنامج ----
@@ -1064,6 +1064,6 @@ const host={engine:H.engine,ledger:()=>H.book.ledger,state:()=>H.book.state,run:
 H.theme();
 Feed.mount(document.getElementById('feed'),Feed.engineBook(host),host);
 document.addEventListener('click',()=>H.guard(),true);
-H.ready('feed',{refresh:()=>Feed.redraw(),back:()=>Feed.back(),mode:m=>{document.documentElement.dataset.m=m}});
+H.ready('feed',{refresh:()=>Feed.redraw(),go:v=>Feed.go(v),back:()=>Feed.back(),mode:m=>{document.documentElement.dataset.m=m}});
 
 }</script></body></html>

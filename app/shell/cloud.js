@@ -15,7 +15,7 @@ const WHY = {
 const STOP = ['AUTH', 'USER', 'CLIENT', 'API', 'FULL']; // مابتتحلّش لوحدها
 
 /* store: () => الدفتر · box: مكان نص على الجهاز · ui: ask وtellUser والكلام · changed: حالة النسخ اتغيّرت · recover: رجوع من نسخة تالفة على موبايل فاضي */
-export function makeCloud({ store, box, key, sample, here, ui, changed, recover, fetch = (...a) => window.fetch(...a), now = () => Date.now() }) {
+export function makeCloud({ store, box, key, sample, here, tag, ui, changed, recover, fetch = (...a) => window.fetch(...a), now = () => Date.now() }) {
   const { ask, tellUser, ops, stamp, words, esc } = ui;
   const keys = { get() { try { return JSON.parse(box.getItem(key)); } catch { return null; } }, set(v) { v ? box.setItem(key, JSON.stringify(v)) : box.removeItem(key); } };
   const note = x => { const k = keys.get(); if (k) keys.set({ ...k, ...x }); };
@@ -70,7 +70,7 @@ export function makeCloud({ store, box, key, sample, here, ui, changed, recover,
 
   async function go(client) {
     if (!navigator.onLine) return tellUser('لا يوجد إنترنت', 'الربط يحتاج اتصالًا بالإنترنت.');
-    location.href = await drive.start(client, here);
+    location.href = await drive.start(client, here, tag);
     await new Promise(ok => setTimeout(ok, 10e3)); // الصفحة خارجة لجوجل
   }
   async function connect() {
@@ -149,6 +149,8 @@ export function makeCloud({ store, box, key, sample, here, ui, changed, recover,
   return {
     get linked() { return linked(); }, status, tick, connect, back, send, unlink, pick, fix, warn,
     online() { next = 0; return tick(); },
+    // التطبيق مقفول (أندرويد بس): أي جديد يترفع من غير ما يستنى العدد. الدفتر التالف بيستنى المستخدم
+    async quiet() { if (linked() && store().canWrite && store().ledger.length && !hurt() && status().since) await upload().catch(() => {}); },
     info: () => { const k = keys.get(); return { linked: linked(), mail: k?.mail || '', busy: !!job, err: linked() && k.err ? why(k.err) : '', until: linked() ? drive.until : null }; },
   };
 }

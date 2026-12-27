@@ -8,4 +8,4 @@ const host={engine:H.engine,ledger:()=>H.book.ledger,state:()=>H.book.state,run:
 H.theme();
 Feed.mount(document.getElementById('feed'),Feed.engineBook(host),host);
 document.addEventListener('click',()=>H.guard(),true);
-H.ready('feed',{refresh:()=>Feed.redraw(),back:()=>Feed.back(),mode:m=>{document.documentElement.dataset.m=m}});
+H.ready('feed',{refresh:()=>Feed.redraw(),go:v=>Feed.go(v),back:()=>Feed.back(),mode:m=>{document.documentElement.dataset.m=m}});

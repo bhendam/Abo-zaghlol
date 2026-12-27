@@ -14,6 +14,7 @@ import { formal } from './words.js';
 import * as figures from './figures.js';
 import { shareFile, download, pickFile } from './files.js';
 import { makeCloud } from './cloud.js';
+import { boards, phone } from './phone.js';
 
 const VERSION = '%VERSION%', NAME = '%NAME%';
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
@@ -24,7 +25,7 @@ const ops = n => n === 1 ? 'حركة واحدة' : n === 2 ? 'حركتين' : `$
 // رجوع من صفحة جوجل: الرد بيتاخد من العنوان وبيتشال منه على طول
 const here = new URL('./', location.href).href, reply = q.get('state') && (q.has('code') || q.has('error')) ? q : null;
 // ربط Drive من تطبيق أندرويد: جوجل بترجّع على صفحة الموقع في كروم، والرد يتسلّم للتطبيق. الدفتر هنا مابيتفتحش
-const handOver = !window.ShaderNative && reply?.get('state').startsWith('apk.') ? `intent://oauth?${reply}#Intent;scheme=shader;package=io.github.bhendam.shader;end` : null;
+const handOver = !phone && reply?.get('state').startsWith('apk.') ? `intent://oauth?${reply}#Intent;scheme=shader;package=io.github.bhendam.shader;end` : null;
 if (reply) history.replaceState(null, '', here);
 const day = at => { const d = new Date(at); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
 const stamp = at => { const d = new Date(at), h = d.getHours(); return `${day(at)} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'ص' : 'م'}`; };
@@ -102,17 +103,19 @@ const theme = pick => { let m = pick ?? ''; if (pick === undefined) try { m = JS
 
 /* ---- زرار الرجوع: مدخل واحد في التاريخ بيتجدد. الإطار المفتوح يقفل اللي عنده الأول ---- */
 let armed = false;
-function arm() { if (!armed) { armed = true; history.pushState({ shader: 1 }, ''); } }
-addEventListener('popstate', () => {
-  armed = false;
-  if (closeDlg) { closeDlg(null); return arm(); }
-  const v = views[now];
-  if (v?.api?.back()) return arm();
-  if (now !== 'screens') { show('screens'); return arm(); }
-});
+function arm() { if (!armed && !phone) { // أندرويد بينده back بنفسه
+  armed = true; history.pushState({ shader: 1 }, ''); } }
+function back() {
+  if (closeDlg) closeDlg(null);
+  else if (views[now]?.api?.back()) return true;
+  else if (now !== 'screens') show('screens');
+  else return false;
+  return true;
+}
+addEventListener('popstate', () => { armed = false; if (back()) arm(); });
 
 /* ---- النسخ ---- */
-const cloud = makeCloud({ store: () => st, box: localStorage, key: KEY + 'drive', sample, here, changed: () => soft(), recover: (text, from) => recoverWith(text, from), ui: { ask, tellUser, ops, stamp, esc, words: m => formal(m || '') } });
+const cloud = makeCloud({ store: () => st, box: localStorage, key: KEY + 'drive', sample, here, tag: phone ? 'apk.' : '', changed: () => soft(), recover: (text, from) => recoverWith(text, from), ui: { ask, tellUser, ops, stamp, esc, words: m => formal(m || '') } });
 // النسخة بتترفع والمستخدم بيكتب: الشاشة المفتوحة تترسم تاني بس لو مافيش خانة مفتوحة، عشان الكيبورد مايقفلش
 let seen = '';
 function soft() {
@@ -222,8 +225,12 @@ const HOST = window.HOST = {
   words: e => formal(e.message),
   run: async (steps, from) => { try { return await book.run(steps, { from }); } catch (e) { if (typeof e.code !== 'string') { console.error(e); throw Object.assign(new Error('لم تُحفظ العملية. حاول مرة أخرى.'), { code: 'WRITE' }); } e.message = formal(e.message || ''); throw e; } },
   get book() { return book; }, get store() { return st; },
-  info: () => ({ persisted, update: !!update, offline, asides: asideN }),
-  update: () => { if (book.busy) return; update?.postMessage('update'); },
+  info: () => ({ app: !!phone, hide: hidden(), persisted, update: !!update, offline, asides: asideN }),
+  update: () => { if (book.busy) return; if (phone) return phone.update(update); update?.postMessage('update'); },
+  pin: once(async key => { if (await phone.pin(key) === 'no') await tellUser('أضف الودجت يدويًا', 'اضغط مطولًا على الشاشة الرئيسية، ثم اختر الأدوات (Widgets)، ثم الشادر.'); }),
+  back, go, hideMoney(on) { box.set(KEY + 'hide', on ? '1' : null); widgets(); },
+  // نسخ والتطبيق مقفول، أو مفتوح ورا
+  quiet: async () => { try { await cloud.quiet(); } finally { phone.quietDone(); } },
   ready(name, api) { const v = views[name]; v.api = api; theme(); v.ok(api); },
 };
 const refreshAll = (from) => { for (const [n, v] of Object.entries(views)) if (v.api && n !== from) { if (n === now) v.api.refresh(); else v.stale = true; } };
@@ -232,28 +239,59 @@ const refreshAll = (from) => { for (const [n, v] of Object.entries(views)) if (v
 let calDay = new Date().toDateString();
 const newDay = () => { const d = new Date().toDateString(); if (d === calDay || !book || book.busy) return; calDay = d; refreshAll(); };
 setInterval(newDay, 20e3);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { newDay(); if (st) widgets(); } });
+
+/* ---- تطبيق أندرويد: الودجتين، والفتح منهم، والنسخ وهو مقفول ---- */
+const hidden = () => !!box.get(KEY + 'hide');
+const daysOf = n => n === 1 ? 'يوم' : n === 2 ? 'يومين' : `${num(n)} ${n < 11 ? 'أيام' : 'يومًا'}`;
+function widgets() {
+  if (!phone || sample || !checked || st.broken) return;
+  const d = new Date();
+  phone.widgets(boards({ state: st.state, ages: st.buyerAges(), hide: hidden(), days: daysOf, at: `آخر تحديث ${d.getDate()}/${d.getMonth() + 1} ${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'ص' : 'م'}` }));
+}
+// coll|رقم المبيع تحصيل · st|رقم المبيع كشفه · buyers المبايع · orders طلبات العلف. الحفظ من نفس شاشة كل يوم
+async function go(where) {
+  if (closeDlg || sample) return;
+  const [what, id] = where.split('|');
+  if (what === 'orders') return show('feed', a => a.go('ord'));
+  if (id && st.state.idx.entities.get(id)?.kind !== 'merchant') return;
+  if (what === 'coll' && id) return show('screens', a => a.open('go', 'coll|a|' + id, ''));
+  if (what === 'st' && id) return show('reports', a => a.open('st', id, 'screens'));
+  if (what === 'buyers') return show('reports', a => a.open('tab', 'kk', ''));
+}
+async function newest() { const v = await phone.newest(); if (v) { update = v; views[now]?.api?.refresh?.(); } }
+// من غير شاشات ولا أسئلة. دفتر ناقص عن آخر حفظة مابيترفعش، المستخدم يشوفه الأول
+async function quietly() {
+  try {
+    st = await openStore({ name: DB });
+    await st.checking;
+    const m = read(TIP);
+    if (st.canWrite && !st.broken && (!m || holds(m))) await cloud.quiet();
+  } finally { phone.quietDone(); }
+}
 
 /* ---- الفتح ---- */
 async function boot() {
-  worker();
+  if (!phone) worker();
   st = await openStore({ name: DB });
   book = makeBook(st, box);
   if (sample && !st.ledger.length && st.canWrite) { $('#sp').textContent = 'تجهيز دفتر التجربة'; const { fillSample } = await import('./sample.js'); await fillSample(st, stepsOf); }
   if (st.canWrite) await missing();
   const r = await book.recover();
-  book.onChange(({ from }) => { strip(); refreshAll(from); setTimeout(cloud.tick, 1500); });
+  book.onChange(({ from }) => { strip(); refreshAll(from); widgets(); setTimeout(cloud.tick, 1500); });
   let was = ''; // أي تغيير في حالة الدفتر نفسها، مش حركة
   st.onChange(() => { if (st.canWrite && !checked && !closeDlg) missing().then(strip); mark(); const s = [st.canWrite, st.closed, st.broken, st.health?.ok, st.shared.at].join(); if (s !== was) { was = s; strip(); if (!book.busy) refreshAll(); } });
   strip();
-  st.persisting.then(v => { persisted = v; });
+  st.persisting.then(v => { persisted = v || !!phone; }); // تخزين التطبيق مابيتمسحش لوحده
   st.asides().then(L => { asideN = L.length; });
   let last = ''; try { last = localStorage.getItem(KEY + 'last'); } catch { /* أول مرة */ }
   await show('screens');
+  widgets();
   if (last === 'feed') await show('feed'); // يفتح على آخر قسم: السمك أو العلف
   $('#splash').remove();
   if (r.lost) await tellUser('عملية لم تُحفظ', 'آخر عملية قبل إغلاق البرنامج لم تُحفظ. راجعها واكتبها من جديد.');
   if (reply && await cloud.back(reply) === 'restore') await once(async () => { const f = await cloud.pick(); if (f) await restoreText(f); })();
+  if (phone) { if (q.has('go')) { const w = q.get('go'); history.replaceState(null, '', here); await go(w); } newest(); setInterval(newest, 12 * 3600e3); }
   cloud.tick();
   addEventListener('online', cloud.online);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) cloud.tick(); });
@@ -277,7 +315,8 @@ async function worker() {
 if (handOver) {
   $('#sp').textContent = 'تمت الموافقة. ارجع إلى تطبيق الشادر لإكمال الربط.';
   const a = document.createElement('a'); a.className = 'go'; a.href = handOver; a.textContent = 'فتح تطبيق الشادر'; $('#splash').append(a);
-} else boot().catch(e => {
+} else if (phone && q.has('quiet')) quietly().catch(console.error);
+else boot().catch(e => {
   console.error(e);
   $('#sp').textContent = formal(e.message || '') || 'لم يفتح البرنامج.';
   const b = document.createElement('button'); b.textContent = 'فتح من جديد'; b.onclick = () => location.reload(); $('#splash')?.append(b);

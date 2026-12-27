@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/row"
+  android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:gravity="center_vertical"
+  android:layoutDirection="rtl" android:orientation="horizontal">
+  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+    <TextView android:id="@+id/who" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="15sp" android:textColor="@color/text"/>
+    <TextView android:id="@+id/what" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:textColor="@color/muted"/>
+  </LinearLayout>
+  <TextView android:id="@+id/num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:maxLines="1" android:textStyle="bold" android:textSize="16sp" android:textColor="@color/text"/>
+  <FrameLayout android:id="@+id/collect" android:layout_width="wrap_content" android:layout_height="48dp" android:paddingStart="10dp" android:paddingEnd="0dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="36dp" android:layout_gravity="center_vertical" android:background="@drawable/button" android:gravity="center" android:paddingHorizontal="14dp" android:text="@string/collect" android:textStyle="bold" android:textSize="14sp" android:textColor="#ffffff"/>
+  </FrameLayout>
+</LinearLayout>
