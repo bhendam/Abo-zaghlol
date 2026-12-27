@@ -11,9 +11,9 @@ document.addEventListener('input',e=>{const k=e.target.dataset?.d,d=S.d;if(!k||!
 document.addEventListener('change',e=>{if(e.target.dataset?.d!='date'||!S.d||!e.target.value||e.target.value>today())return;const d=S.d;if(d.op=='exp'&&!d.rep)X2.day(e.target.value);else X2.dt(e.target.value);draw()});
 // زرار الرجوع بتاع الموبايل يقفل اللي مفتوح بدل ما يخرج من البرنامج
 // من البحث لأي حاجة: البحث بيقفل
-for(const k of['st','go','edit']){const f=X2[k];X2[k]=v=>{S.fnd=0;f(v)}}
+for(const k of['st','go','edit']){const f=X2[k];X2[k]=v=>{S.fnd=0;S.vw=0;f(v)}}
 let arm=0;const guard=()=>{if(!arm)try{history.pushState({s:1},'');arm=1}catch{}};document.addEventListener('click',guard);
-addEventListener('popstate',()=>{arm=0;if(S.ask)S.ask=0;else if(S.fnd)S.fnd=0;else if(S.ed){S.eh=S.ed;S.ed=null}else if(S.d&&!S.d.inl)X2.close();else if(S.more)S.more=0;else if(isSub())X2.back();else if(S.tab!='home')X2.tab('home');else if(S.sec)S.sec='';else return;draw();guard()});
+addEventListener('popstate',()=>{arm=0;if(S.ask)S.ask=0;else if(S.vw)S.vw=0;else if(S.fnd)S.fnd=0;else if(S.ed){S.eh=S.ed;S.ed=null}else if(S.d&&!S.d.inl)X2.close();else if(S.more)S.more=0;else if(isSub())X2.back();else if(S.tab!='home')X2.tab('home');else if(S.sec)S.sec='';else return;draw();guard()});
 // «+» ثابت في مكانه مهما نزلت في الصفحة
 const fabAt=()=>{const p=$('.pl');if(p)p.style.bottom=($('nav').offsetHeight+($('.tin')?.offsetHeight||0)+14)+'px'};
 setInterval(()=>{const c=$('#clk');if(c)c.textContent=clock()},15e3);

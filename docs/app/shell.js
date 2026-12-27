@@ -12,7 +12,7 @@ import { formal } from './words.js';
 import * as figures from './figures.js';
 import { shareFile, download, pickFile } from './files.js';
 
-const VERSION = '0.1.9', NAME = 'الشادر';
+const VERSION = '0.1.10', NAME = 'الشادر';
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
 const sample = q.has('sample'), DB = sample ? 'daftar2-sample' : 'daftar2', KEY = (sample ? 'shader-sample-' : 'shader-');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -122,7 +122,7 @@ const backupNow = once(async () => {
   }
   await st.confirmBackup(token, 'share');
 });
-const TYPE = { sale: 'فاتورة بيع', collection: 'تحصيل', discount: 'خصم', forgive: 'سماح', farm_payment: 'دفع لمزرعة', driver_payment: 'دفع لسائق', driver_advance: 'سلفة سائق', factory_payment: 'دفع لمصنع ثلج', ice: 'ثلج', trip: 'رحلة', expense: 'مصروف مزرعة', company_expense: 'مصروف شركة', box: 'حركة بكش', box_swap: 'استبدال تالف', box_fix: 'تصحيح بكش', audit: 'جرد', settlement: 'تصفية', cycle_open: 'فتح دورة', opening_cash: 'رصيد افتتاحي', opening_box: 'بكش افتتاحي', entity: 'اسم', void: 'إلغاء', day_delivery: 'تسليم يوم', feed_bill: 'فاتورة علف', feed_line: 'بند علف', feed_batch: 'تشغيلة علف', feed_sale: 'توزيع علف', feed_return: 'مرتجع علف', feed_collection: 'دفعة عميل علف', feed_payment: 'دفع لمورد علف', feed_deduct: 'خصم علف', feed_close: 'إغلاق دورة علف', feed_order: 'طلب علف', feed_trip: 'رحلة علف' };
+const TYPE = { sale: 'فاتورة بيع', collection: 'تحصيل', discount: 'خصم', forgive: 'سماح', farm_payment: 'دفع لمزرعة', driver_payment: 'دفع لسائق', driver_advance: 'سلفة سائق', factory_payment: 'دفع لمصنع ثلج', ice: 'ثلج', trip: 'رحلة', expense: 'مصروف مزرعة', company_expense: 'مصروف شركة', box: 'حركة بكش', box_swap: 'استبدال تالف', box_fix: 'تصحيح بكش', audit: 'جرد', settlement: 'تصفية', cycle_open: 'فتح دورة', opening_cash: 'رصيد افتتاحي', opening_box: 'بكش افتتاحي', entity: 'اسم', void: 'إلغاء', day_delivery: 'تسليم يوم', feed_bill: 'فاتورة علف', feed_line: 'بند علف', feed_batch: 'تشغيلة علف', feed_sale: 'توزيع علف', feed_return: 'مرتجع علف', feed_collection: 'دفعة عميل علف', feed_payment: 'دفع لمورد علف', feed_deduct: 'خصم علف', feed_close: 'إغلاق دورة علف', feed_order: 'طلب علف', feed_trip: 'رحلة علف', feed_waste: 'هالك خامات' };
 const lostList = L => L.length ? `<ul>${L.slice(0, 20).map(r => `<li>${esc(r.date || '')} ${TYPE[r.type] || 'حركة'}${r.name ? ' ' + esc(r.name) : ''}${r.amount ? ' ' + num(r.amount / 100) : ''}</li>`).join('')}</ul>${L.length > 20 ? `<p>و${num(L.length - 20)} غيرها.</p>` : ''}` : '';
 const broken = () => st.broken || st.health?.ok === false;
 const restoreText = async text => {

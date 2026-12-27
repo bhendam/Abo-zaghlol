@@ -30,3 +30,5 @@
 .c .fx .px .nu,.c .fx .px .nu::placeholder{text-align:center!important}
 .fxl .ad2{display:grid;place-items:center;margin-inline-start:-6px}.fxl .ad2 .i{width:18px;height:18px}
 .c.t-ops .swh button+button{border-inline-start:1px solid var(--ln);padding-inline-start:10px}
+.vw dl{margin:0}.vw dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;min-height:44px;padding:9px 0;border-bottom:1px solid var(--ln)}.vw dt{color:var(--mu);font-size:15px;flex:none}.vw dd{margin:0;font-size:17px;font-weight:600;text-align:end;overflow-wrap:anywhere}.vw dd.nn{font-variant-numeric:tabular-nums}.vw .et h2 small{font-weight:400;color:var(--mu);font-size:14px;margin-inline-start:6px}.vw .bd .mu{margin-top:10px}
+.c .ovw{background:#000a;display:flex;flex-direction:column;justify-content:flex-end}.c .ovw .fl{height:auto;flex:0 1 auto;max-height:88%;min-height:0;border-radius:16px 16px 0 0;overflow:hidden;background:var(--cd)}.c .ovw .et{background:none;padding:8px 16px 0;border:0}.ovw .vw dl>div:last-child{border:0}.c .ovw .bd{padding:0 16px 8px!important}.c .ovw .ft{padding-inline:16px}

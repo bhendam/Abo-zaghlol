@@ -75,6 +75,15 @@ export function feedClear(state, raw, ctx) {
   if (!input.kg && left <= 0) fail('EMPTY', 'مافيش فاضل يتصفّى');
   return [maker(ctx)('feed_clear', { kg: left, ...input })];
 }
+// خامة هلكت أو نقصت ومادخلتش تشغيلة: من غير كمية بتاخد كل الفاضل. التوريد وحساب المورد مابيتغيّروش
+export function feedWaste(state, raw, ctx) {
+  const input = filled(raw), l = state.feed.lines.get(input.line);
+  if (l && !input.kg && !input.qty && l.unit !== 'money' && !l.feedTypeId) {
+    if (l.left <= 0) fail('EMPTY', 'مافيش فاضل من البند ده');
+    input[l.unit === 'kg' ? 'kg' : 'qty'] = l.left;
+  }
+  return [maker(ctx)('feed_waste', input)];
+}
 // رحلة مكونات: على السواق بس. تمنها في التوريد بيتكتب باليد على المكتب
 export function feedTrip(state, raw, ctx) {
   const input = filled(raw), routeId = input.routeId ?? (input.fare ? undefined : defaultRoute(state));

@@ -104,3 +104,8 @@ html[data-m=dark]{color-scheme:dark}html[data-m=light]{color-scheme:light}
 .feed .fx .nwr{padding:4px 0}.feed .fx .bvd{margin-top:12px}
 @media(max-height:480px){.feed .ft~nav{display:none}.feed .fxb button{min-height:44px}.feed .t-ops .tb{position:static}}
 .feed .fxc.opi{padding:6px 12px}.feed .cr .fdw{width:120px;flex:none}.feed .cr>span:first-child{flex:1}
+.feed .ivx{padding:2px 0}.feed .ivx .fr{min-height:40px;border-bottom:1px solid var(--ln)}.feed .ivx .fr:last-child{border-bottom:0}.feed .ask .ivx{max-height:46vh;overflow:auto;overscroll-behavior:contain}.feed .ask .ivx .fl{color:var(--ink)}.feed .fm>.ivg{border-bottom:1px solid var(--ln)}.feed .ivg .rw{border-bottom:0}
+.feed .pmd{padding-bottom:8px}.feed .pvs{padding:4px 12px}
+.feed .s0 .ivg{padding:0}.feed .ivx .fl{color:var(--ink)}.feed .fm>.lnk.wd{padding-inline:12px}
+.feed .iva{display:block;min-height:44px;padding:0 12px;margin-inline-start:auto}
+.feed .ask .rdt{color:var(--no,#b3261e)}

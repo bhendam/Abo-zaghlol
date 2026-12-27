@@ -77,7 +77,7 @@ test('توزيع بسائق جديد من مكانه، وتشغيلة بأجرت
 test('تقرير اليوم وتقرير التشغيلة: كل يوم وكل مصدر بيطابق السجل، ومعاهم مرتجع، والـPDF بينزل', { timeout: 90000 }, async () => {
   const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); };
   const sold = (await a.ledger()).filter(r => r.type === 'feed_sale' && r.source === 'fdf22');
-  await a.run('feedReturn', { date: '2026-12-25', saleId: sold.at(-1).id, kg: 250 });
+  await a.run('feedReturn', { date: sold.at(-1).date, saleId: sold.at(-1).id, kg: 250 }); // بيانات التجربة تواريخها ماشية مع اليوم
   // حساب لوحده من السجل: الكمية × سعر البيع، والمرتجع بسعر توزيعته
   const { days, src } = await a.page.evaluate(() => {
     const L = HOST.book.state.live, amt = r => r.amount ?? Math.round((r.kg || 0) * (r.price || 0) / 1000), days = {}, src = {}, sale = new Map(L.filter(r => r.type === 'feed_sale').map(r => [r.id, r]));
@@ -170,7 +170,7 @@ test('عمليات العلف بالشكل البسيط: تعديل وحذف ب�
     const r = (await a.ledger()).slice(n).find(r => r.type === type); assert.ok(r, o + ' ' + await a.feed.locator('main').innerText());
     const live = () => a.page.evaluate(id => HOST.book.state.live.find(r => (r.root || r.id) === id), r.id), val = x => type === 'feed_sale' ? x.kg / 1000 : x.amount / 100;
     assert.equal(val(await live()) % 1000, v, o); const b1 = await sum();
-    await a.feed.locator('.rx [data-w=edit]:visible').first().click(); const box = a.feed.locator('.ov [data-n]:visible').first(); await box.waitFor();
+    await a.feed.locator('.rx [data-w=eok]:visible').first().click(); const box = a.feed.locator('.ov [data-n]:visible').first(); await box.waitFor();
     if (o === 'dist') { await box.click(); const q = a.feed.locator('.ov button', { hasText: 'كل المتبقي' }); await q.click(); assert.ok(+(await box.inputValue()) >= v, 'كل المتبقي وهو بيعدّل بيشمل كميته'); }
     const k = await box.getAttribute('data-n'); await a.feed.locator(`.ov [data-n="${k}"]`).click(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.type(String(v + 1)); await save();
     assert.equal(val(await live()) % 1000, v + 1, o + ' التعديل'); if (o === 'dist') assert.notEqual(await sum(), b1);

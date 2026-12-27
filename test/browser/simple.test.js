@@ -82,3 +82,30 @@ test('تغيير النسبة في تعديل تصفية بيتحفظ على ا�
   await a.f.evaluate(id => APP.open('edit', id, ''), id); await a.f.locator('.ov [data-n=xs]').click(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.press('Backspace'); await a.save(); assert.equal(await diff(), 0, 'المصاريف اتفضّت');
   assert.deepEqual(a.errors, []); await c.close();
 });
+test('الحركة المحفوظة مقفولة: بتفتح للقراءة من كل مكان، و«تعديل» بيفتح الفورم، ومن التقارير بيرجع للتقارير', { timeout: 120000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url, { path: '/Abo-zaghlol/?sample' });
+  const dr = await a.page.evaluate(() => [...HOST.book.state.idx.entities].find(([, e]) => e.kind === 'driver')[0]);
+  await a.run('advance', { driverId: dr, amount: 33300, date: '2026-12-20' });
+  const n = (await a.ledger()).length, ids = await a.page.evaluate(() => { const o = {}, st = HOST.book.state; for (const r of st.live) { const t = r.type === 'box' ? `box ${r.from?.kind || r.from}>${r.to?.kind || r.to}` : r.type; if (/^(entity|settings|feed_(?!trip)|cycle|route|commission|cost|settlement_|alert)/.test(r.type) || r.type === 'sale' && !r.amount || r.unsorted) continue; o[t] = r.id; } return o; });
+  assert.ok(ids.driver_advance && ids.settlement && ids.feed_trip, Object.keys(ids).join());
+  for (const [t, id] of Object.entries(ids)) {
+    await a.f.evaluate(id => APP.open('vw', id, ''), id); await a.quiet(); if (t !== 'settlement' && !await a.f.locator('.ovw').count()) { assert.equal(t, 'opening_feed', 'مابيفتحش'); continue; }
+    if (t === 'settlement') { assert.match(await a.f.locator('main').innerText(), /العمولة/); continue; }
+    const x = await a.f.locator('.ovw').innerText(); assert.ok(!/undefined|NaN|null|\bcl?\d+\b/.test(x), t + ': ' + x); assert.equal(await a.f.locator('.ovw input').count(), 0);
+    await a.tap('.ovw [data-a=vwx]'); assert.equal(await a.f.locator('.ovw').count(), 0, t);
+  }
+  assert.equal((await a.ledger()).length, n);
+  // من كشف التقارير: قراية ورجوع، وبعدها تعديل وحفظ، والاتنين بيرجعوا لنفس الكشف
+  const on = p => a.page.waitForFunction(p => document.querySelector('iframe.on').src.includes(p), p, { timeout: 4000 });
+  const col = await a.page.evaluate(() => HOST.book.state.live.findLast(r => r.type === 'collection'));
+  await a.page.evaluate(id => HOST.show('reports', r => r.open('st', id, 'screens')), col.merchantId); await on('reports');
+  const row = () => a.rep.locator(`[data-a=edit][data-v="${col.id}"]`).first(); await row().click(); await on('screens'); await a.f.locator('.ovw').waitFor();
+  await a.page.goBack(); await on('reports'); await row().click(); await on('screens'); await a.tap('.ovw [data-a=edit]'); await a.put('n', 777); await a.save(); await on('reports');
+  assert.equal((await a.ledger()).length, n + 1);
+  // حذف من ورقة القراءة: يرجع لنفس الكشف والحركة مش فيه
+  const last = await a.page.evaluate(m => HOST.book.state.live.findLast(r => r.type === 'collection' && r.merchantId === m).id, col.merchantId), at = a.rep.locator(`[data-a=edit][data-v="${last}"]`);
+  await at.first().click(); await on('screens'); await a.tap('.ovw [data-a=dlq]'); await a.tap('.askw [data-a=void]'); await on('reports'); assert.equal(await a.rep.evaluate(() => !!document.querySelector('main')), true); assert.equal(await at.count(), 0); assert.ok(!await a.page.evaluate(id => HOST.book.state.live.some(r => r.id === id), last));
+  // ورقة تصفية من التقارير، ورجوعها
+  await a.page.evaluate(id => HOST.api('screens').open('vw', id, 'reports'), ids.settlement); await a.page.evaluate(() => HOST.show('screens')); assert.match(await a.f.locator('main').innerText(), /العمولة/); await a.tap('main [data-a=back]'); await on('reports');
+  assert.deepEqual(a.errors, []); await c.close();
+});

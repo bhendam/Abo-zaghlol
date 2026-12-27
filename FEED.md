@@ -17,6 +17,7 @@
 | `feedSale` | `clientId` `source` `kg` `price؟` من المصدر · `driverId؟` `routeId؟` `freight؟` من المشوار، أو لكذا سواق `trips؟: [{ driverId, routeId؟, freight؟, kg؟ }]` من غير الخانات دي. في `edit` ابعت القايمة كاملة، و`null` أو `[]` بيشيلهم |
 | `feedReturn` | `saleId` `kg` `price؟`. من غيره، أو لو هو سعر التوزيعة، بيفضل ماشي معاها |
 | `feedClear` | `source` `kg؟` كل الفاضل |
+| `feedWaste` | `line` ومعاه `kg؟` أو `qty؟` بوحدة البند، ومن غيرهم كل الفاضل · `note؟` السبب. خامة مادخلتش تشغيلة: بتخرج من الفاضل بنصيبها من المبلغ، والتوريد والصافي وحساب المورد مابيتغيّروش. أكبر من الفاضل = `WASTE` و`max` |
 | `feedOrder` | `clientId` `feedTypeId` `kg` (الكمية كلها، مش الباقي) |
 | `feedCollect` | `clientId` `amount`، دفع علف مباشرة |
 | `feedTrip` | `driverId` `routeId؟` `fare؟`، رحلة مكونات |
@@ -35,6 +36,7 @@
 - `lines` `{ id, recId, date, supplierId, billId, name, kg, qty, price, amount, feedTypeId, unit, left, leftAmount, batches, unpriced }`. `unit` و`left`: `kg` بند بالطن وفاضله كيلو · `kilo` جرام · `piece` عدد · `money` خدمة وفاضلها قروش
 - `bills` `{ id, recId, date, supplierId, closed, lines, total, unpriced }`
 - `sources` المخزن الافتراضي، الأقدم الأول `{ id, recId, kind: batch|ready, feedTypeId, makerId, supplierId, made, sold, returned, cleared, left, over, overPct, cost (بالبنود الحرة), extras: [{ …, total }], extraCost, perTon, leftCost, salePrice, incomplete, revenue, result, status: making|available|done }`
+- `wastes` هالك الخامات `{ id, recId, date, line, name, supplierId, unit, kg, qty, amount قيمته, note }`، وفي `lines` خانة `wasted`، و`feedNet().waste` قيمته في المدة (للعلم، جوه `supply` أصلاً)
 - `orders` المفتوح بس `{ id, recId, date, clientId, feedTypeId, kg, delivered, left }`
 
 **رحلات التوزيعة** (الأجرة بتستنى التأكيد، والعميل بيتحسب عليه النقل على طول):

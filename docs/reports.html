@@ -1403,6 +1403,8 @@ const load=()=>{last=H.book.ledger;useFigures(H.figures.figures(last,{today:toda
 const there=(a,v)=>{toast=null;H.show('screens',s=>s.open(a,v,'reports'))};
 // اللي بيتسجّل ويتعدّل مكانه شاشات السمك، ولما يخلص يرجع هنا
 for(const a of['edit','go','op','ed','cday','tq','iq','okd','fnd'])X2[a]=v=>there(a,v);
+// الحركة المحفوظة بتفتح للقراءة، و«تعديل» من جواها. الناقصة بتفتح على خانتها
+X2.edit=v=>there('vw',v);
 {const t0=X2.tab;X2.tab=v=>{ret='';if(['hand','kk','rp'].includes(v))return t0(v);H.show('screens',s=>s.open('tab',v,''))}}
 X2.mode=()=>H.api('screens').run('mode');
 // ورقة تصفية من شاشات السمك برقم أصلها: PDF بيفتح المعاينة، وواتساب بيشارك على طول، ولو مش متاح بيفتحها
