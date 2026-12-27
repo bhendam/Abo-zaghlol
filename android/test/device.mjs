@@ -115,6 +115,12 @@ await test('النسخ والتطبيق مقفول: بيشتغل ويوصل لج
   console.log(sh('cmd', 'jobscheduler', 'run', '-f', PKG, '1')); await until(() => /quiet end/.test(adb('logcat', '-d', '-s', 'shader').toString()), 'الشغل خلص', 80);
   assert.doesNotMatch(front(), /shader/); await start(); const d = await page.evaluate(() => JSON.parse(localStorage.getItem('shader-drive'))); console.log('drive', JSON.stringify(d)); assert.equal(d.err?.code, 'CLIENT'); await sleep(500); shot('drive-refused'); await page.evaluate(() => localStorage.removeItem('shader-drive'));
 });
+await test('مسح كل البيانات: بيفتح فاضي، والربط زي ما هو، والودجت بيفضى', async () => {
+  await page.evaluate(() => { localStorage.setItem('shader-drive', JSON.stringify({ id: 'none.apps.googleusercontent.com', secret: 'none', refresh: 'none', linkedAt: Date.now() })); HOST.wipe(); });
+  await page.locator('#dlg [data-v=y]').click(); await page.locator('#dlg .nd input').fill('مسح'); await page.locator('#dlg [data-v=y]').click();
+  await page.locator('#dlg h2', { hasText: 'تم المسح' }).waitFor(); shot('wiped'); assert.equal(await count(), 0); assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('shader-drive')).refresh), 'none');
+  key(3); await sleep(1000); assert.ok(await page_(/^لا توجد مديونية$/), 'الودجت لسه فيه أسامي');
+});
 // النسخة اللي بتتسلّم نفسها (release)، بمفتاح مؤقت: من غير أدوات المتصفح، فبتتقري من على الشاشة
 if (release) await test('نسخة التسليم بتفتح وبتقفل على المتصفح أدواته', async () => {
   await dev.close(); dev = null; adb('uninstall', PKG); adb('install', release); sh('am', 'start', '-W', '-n', PKG + '/.MainActivity'); await see(/السمك/); await sleep(500); shot('release');
