@@ -109,3 +109,16 @@ test('الحركة المحفوظة مقفولة: بتفتح للقراءة من
   await a.page.evaluate(id => HOST.api('screens').open('vw', id, 'reports'), ids.settlement); await a.page.evaluate(() => HOST.show('screens')); assert.match(await a.f.locator('main').innerText(), /العمولة/); await a.tap('main [data-a=back]'); await on('reports');
   assert.deepEqual(a.errors, []); await c.close();
 });
+
+test('تصفية اتلغت فاتورتها الوحيدة: التأكيد من جديد بيتحفظ بمصاريفها بس، ومابتفضلش في «محتاج تأكيد»', { timeout: 60000 }, async () => {
+  const c = await b.newContext(PHONE), a = await app(c, s.url), T = await a.page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+  await a.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع ألف' }); await a.run('setEntity', { entityId: 'c1', kind: 'client', name: 'عميل ألف', farmId: 'f1' });
+  const sale = (await a.run('sale', { farmId: 'f1', merchantId: 'm1', amount: 1000000, date: T }, { openCycle: true })).find(r => r.type === 'sale').id;
+  await a.run('expense', { farmId: 'f1', category: 'عمال', amount: 20000, date: T }); await a.run('settle', { farmId: 'f1', date: T }); await a.run('cancel', { id: sale });
+  const st = () => a.page.evaluate(() => HOST.book.state.settlements.map(x => [x.net, !!x.pending]));
+  assert.deepEqual((await st())[0][1], true);
+  await a.f.locator('nav [data-v=home]').click(); await a.act('sec', 'cf'); await a.f.locator('main [data-a=edit]', { hasText: 'مراجعة وتأكيد' }).click(); await a.quiet();
+  assert.match(await a.f.locator('.ov').innerText(), /أُلغيت كل فواتير هذه التصفية/); await a.page.waitForTimeout(470); await a.act('save', 'k'); // الفرق 200 عليه: «لسه في حسابه»
+  assert.deepEqual(await st(), [[-20000, false]]); assert.equal(await a.cash('f1'), -200);
+  assert.deepEqual(a.errors, []); await c.close();
+});

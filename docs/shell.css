@@ -26,3 +26,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 #dlg .bs button.no{border-color:var(--no);color:var(--no)}
 #dlg .rw{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--ln);font-size:15px}#dlg .rw span{flex:1}
 #dlg .rw button{min-height:44px;padding:0 12px;border:1px solid var(--ln);border-radius:8px;background:none}
+#dlg .nd{display:grid;gap:6px;margin-top:12px;font-weight:600}#dlg .nd input{width:100%;min-width:0;box-sizing:border-box;min-height:50px;padding:0 14px;border:1px solid var(--ln);border-radius:10px;background:none;color:inherit;font:inherit;font-size:18px}
+#dlg .bs button:disabled{opacity:.4}
