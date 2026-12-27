@@ -148,3 +148,34 @@ test('عطل اتصلّح من بره: الشريط الأحمر بيروح لو
   await a.page.reload(); await a.up(); await a.page.waitForTimeout(500); assert.equal(await a.page.locator('#strip .bad').count(), 1, 'لسه عطلان');
   g.fail = null; await a.page.reload(); await a.up(); await a.page.locator('#strip .bad').waitFor({ state: 'detached', timeout: 5000 }); assert.equal(await since(a), 1); await c.close(); g.close();
 });
+
+test('الربط من تطبيق أندرويد: صفحة الموقع بتسلّم رد جوجل للتطبيق من غير ما تفتح الدفتر', { timeout: 30000 }, async () => {
+  const c = await b.newContext(PHONE), p = await c.newPage();
+  await p.goto(s.url + P + '?state=apk.x_1&code=4%2Fab-c&scope=x');
+  const to = await p.locator('#splash a').getAttribute('href');
+  assert.match(to, /^intent:\/\/oauth\?state=apk\.x_1&code=4%2Fab-c&scope=x#Intent;scheme=shader;package=io\.github\.bhendam\.shader;end$/);
+  assert.equal(p.url(), s.url + P); assert.equal(await p.evaluate(() => !!window.HOST?.store), false);
+  // رفض من جوجل بيتسلّم برضه، والرجوع العادي بيفتح البرنامج
+  await p.goto(s.url + P + '?state=apk.x_1&error=access_denied'); assert.match(await p.locator('#splash a').getAttribute('href'), /error=access_denied/);
+  await p.goto(s.url + P); await p.waitForFunction(() => window.HOST && !document.getElementById('splash'));
+  await c.close();
+});
+
+test('تطبيق أندرويد: الربط بيرجع من كروم، والنسخ بيتم والتطبيق مقفول من غير شاشات', { timeout: 60000 }, async () => {
+  const g = await google(), c = await phone(g);
+  await c.addInitScript(() => { window.ShaderNative = { version: () => '9.0.0', newest: id => setTimeout(() => window.fromApp(id, '')), widgets() {}, take: () => '', quietDone() { window.quiet = 1; } }; });
+  const a = await app(c, s.url); await add(a, 2);
+  await settings(a); await a.f.locator('[data-a=bkcon]').click();
+  const [ch] = await Promise.all([a.page.waitForEvent('filechooser'), a.page.locator('#dlg [data-v=file]').click()]);
+  await ch.setFiles(client(g)); const to = await a.page.locator('#yes').getAttribute('href'); assert.match(to, /state=apk\./);
+  await a.page.goto(to); await title(a, 'وصلت أول نسخة'); await a.dlg('ok'); assert.equal(g.live().length, 1);
+  await add(a, 1, 'أ'); assert.equal(await since(a), 1); await a.page.close();
+  const q = await c.newPage(), quiet = async () => { await q.goto(s.url + P + '?quiet'); await q.waitForFunction(() => window.quiet); };
+  await quiet(); assert.equal(g.live().length, 2); assert.equal(await q.locator('iframe').count(), 0);
+  await quiet(); assert.equal(g.live().length, 2); // مافيش جديد
+  // والتطبيق مفتوح في مكان تاني: مابيكتبش ومابيقفش
+  const d = await app(c, s.url); assert.equal(await since(d), 0); assert.equal(g.live().length, 2);
+  // دفتر ناقص عن آخر حفظة: مابيترفعش فوق الكامل
+  await d.page.evaluate(() => { const t = JSON.parse(localStorage.getItem('shader-tip')); localStorage.setItem('shader-tip', JSON.stringify({ ...t, hash: 'x' })); }); await d.page.close(); const n = g.live().length; await quiet(); assert.equal(g.live().length, n);
+  await c.close(); g.close();
+});

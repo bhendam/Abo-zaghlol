@@ -14,6 +14,7 @@ import { formal } from './words.js';
 import * as figures from './figures.js';
 import { shareFile, download, pickFile } from './files.js';
 import { makeCloud } from './cloud.js';
+import { boards, phone } from './phone.js';
 
 const VERSION = '%VERSION%', NAME = '%NAME%';
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
@@ -23,6 +24,8 @@ const nf = new Intl.NumberFormat('en-US'), num = v => nf.format(v);
 const ops = n => n === 1 ? 'حركة واحدة' : n === 2 ? 'حركتين' : `${num(n)} ${n < 11 ? 'حركات' : 'حركة'}`;
 // رجوع من صفحة جوجل: الرد بيتاخد من العنوان وبيتشال منه على طول
 const here = new URL('./', location.href).href, reply = q.get('state') && (q.has('code') || q.has('error')) ? q : null;
+// ربط Drive من تطبيق أندرويد: جوجل بترجّع على صفحة الموقع في كروم، والرد يتسلّم للتطبيق. الدفتر هنا مابيتفتحش
+const handOver = !phone && reply?.get('state').startsWith('apk.') ? `intent://oauth?${reply}#Intent;scheme=shader;package=io.github.bhendam.shader;end` : null;
 if (reply) history.replaceState(null, '', here);
 const day = at => { const d = new Date(at); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
 const stamp = at => { const d = new Date(at), h = d.getHours(); return `${day(at)} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'ص' : 'م'}`; };
@@ -33,6 +36,17 @@ const TIP = KEY + 'tip', LOST = KEY + 'lost';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { box.set(k, v && JSON.stringify(v)); } catch { /* علامة بس، والدفتر نفسه محفوظ */ } };
 let checked = false;
+/* بعد المسح: كل اللي البرنامج ده كتبه على الجهاز للدفتر القديم، من مسودات وعلامات وتجاهل. العنوان مشترك مع البرنامج القديم،
+   فمابيتلمسش غير أساميه هو. بيفضل: لون الشاشة، وربط Drive من غير آخر نسخة، لأنها بتاعت الدفتر اللي اتمسح */
+const OURS = ['samak2-ig', 'samak2-odd', 'samak2-dash', 'samak2-form', 'samak2-prev'];
+function clean() {
+  const ui = read(KEY + 'ui'), drive = read(KEY + 'drive');
+  for (const k of Object.keys(localStorage)) if (OURS.includes(k) || (k.startsWith(KEY) && !(KEY === 'shader-' && k.startsWith('shader-sample-')) && k !== KEY + 'drive')) localStorage.removeItem(k);
+  if (ui?.mode) write(KEY + 'ui', { mode: ui.mode });
+  if (drive) { const { last, gone, err, seen, ...link } = drive; if (link.refresh) write(KEY + 'drive', { ...link, linkedAt: Date.now() }); else localStorage.removeItem(KEY + 'drive'); }
+}
+// الشاشات بتحفظ مسودتها وهي بتتقفل، فبتتقفل كلها الأول
+function closeViews() { for (const n of Object.keys(views)) { views[n].f.remove(); delete views[n]; delete waiting[n]; } }
 const holds = m => st.ledger.some(r => r.hash === m.hash);
 function mark() {
   if (!checked || !st.canWrite || st.broken) return;
@@ -56,16 +70,19 @@ let st, book, update = null, offline = null, persisted = false, asideN = 0;
 
 /* ---- الأسئلة: حاجة واحدة قدام المستخدم. b: [قيمة، كلام، شكل]. الإلغاء بيرجّع null ---- */
 let closeDlg = null;
-function ask({ t, x = '', html = '', b = [], no = 'إلغاء' }) {
+// need: كلمة لازم تتكتب قبل ما الزرار الأول يشتغل
+function ask({ t, x = '', html = '', b = [], no = 'إلغاء', need = '' }) {
   closeDlg?.(null);
   return new Promise(done => {
     const d = $('#dlg');
-    d.innerHTML = `<section role="alertdialog" aria-modal="true" aria-label="${esc(t)}"><h2>${esc(t)}</h2>${x ? `<p>${esc(x)}</p>` : ''}${html}<div class="bs">${b.map(([v, l, c], i) => `<button data-v="${esc(v)}" class="${c ?? (i ? '' : 'go')}">${esc(l)}</button>`).join('')}${no ? `<button data-no>${esc(no)}</button>` : ''}</div></section>`;
+    d.innerHTML = `<section role="alertdialog" aria-modal="true" aria-label="${esc(t)}"><h2>${esc(t)}</h2>${x ? `<p>${esc(x)}</p>` : ''}${html}${need ? `<label class="nd">اكتب كلمة «${esc(need)}» للتأكيد<input autocomplete="off" autocapitalize="off" spellcheck="false"></label>` : ''}<div class="bs">${b.map(([v, l, c], i) => `<button ${need && !i ? 'disabled ' : ''}data-v="${esc(v)}" class="${c ?? (i ? '' : 'go')}">${esc(l)}</button>`).join('')}${no ? `<button data-no>${esc(no)}</button>` : ''}</div></section>`;
     d.hidden = false;
     const before = document.activeElement;
     closeDlg = v => { closeDlg = null; d.hidden = true; d.innerHTML = ''; d.onclick = null; before?.focus?.(); done(v); };
     d.onclick = e => { const k = e.target.closest('button'); if (k) closeDlg?.('no' in k.dataset ? null : k.dataset.v); };
-    d.querySelector('button')?.focus();
+    const word = need && d.querySelector('.nd input');
+    if (word) word.oninput = () => { d.querySelector('.bs button').disabled = word.value.trim() !== need; };
+    (word || d.querySelector('button'))?.focus();
     arm();
   });
 }
@@ -100,17 +117,19 @@ const theme = pick => { let m = pick ?? ''; if (pick === undefined) try { m = JS
 
 /* ---- زرار الرجوع: مدخل واحد في التاريخ بيتجدد. الإطار المفتوح يقفل اللي عنده الأول ---- */
 let armed = false;
-function arm() { if (!armed) { armed = true; history.pushState({ shader: 1 }, ''); } }
-addEventListener('popstate', () => {
-  armed = false;
-  if (closeDlg) { closeDlg(null); return arm(); }
-  const v = views[now];
-  if (v?.api?.back()) return arm();
-  if (now !== 'screens') { show('screens'); return arm(); }
-});
+function arm() { if (!armed && !phone) { // أندرويد بينده back بنفسه
+  armed = true; history.pushState({ shader: 1 }, ''); } }
+function back() {
+  if (closeDlg) closeDlg(null);
+  else if (views[now]?.api?.back()) return true;
+  else if (now !== 'screens') show('screens');
+  else return false;
+  return true;
+}
+addEventListener('popstate', () => { armed = false; if (back()) arm(); });
 
 /* ---- النسخ ---- */
-const cloud = makeCloud({ store: () => st, box: localStorage, key: KEY + 'drive', sample, here, changed: () => soft(), recover: (text, from) => recoverWith(text, from), ui: { ask, tellUser, ops, stamp, esc, words: m => formal(m || '') } });
+const cloud = makeCloud({ store: () => st, box: localStorage, key: KEY + 'drive', sample, here, tag: phone ? 'apk.' : '', changed: () => soft(), recover: (text, from) => recoverWith(text, from), ui: { ask, tellUser, ops, stamp, esc, words: m => formal(m || '') } });
 // النسخة بتترفع والمستخدم بيكتب: الشاشة المفتوحة تترسم تاني بس لو مافيش خانة مفتوحة، عشان الكيبورد مايقفلش
 let seen = '';
 function soft() {
@@ -159,7 +178,8 @@ const lostList = L => L.length ? `<ul>${L.slice(0, 20).map(r => `<li>${esc(r.dat
 const broken = () => st.broken || st.health?.ok === false;
 const restoreText = async text => {
   if (broken()) return recoverWith(text);
-  const look = await st.inspectImport(text), f = look.file;
+  const look = await st.inspectImport(text), f = look.file, dead = look.book !== st.ledger[0]?.id && st.wiped.findLast(w => w.book === look.book);
+  if (dead && !await ask({ t: 'هذا دفتر ممسوح', x: `الملف من الدفتر الذي مسحته ${stamp(dead.at)}، وليس من الدفتر الحالي.`, b: [['y', 'متابعة الاسترجاع', 'no']], no: 'رجوع' })) return;
   if (look.mode === 'nothing') return tellUser('لا جديد في الملف', 'كل ما في الملف موجود في الدفتر.');
   const info = `الملف: ${ops(f.count ?? 0)}${f.last ? `، آخرها ${day(f.last)}` : ''}.\nالدفتر الحالي: ${ops(look.mine.count)}${look.mine.last ? `، آخرها ${day(look.mine.last)}` : ''}.`;
   if (look.mode === 'merge') {
@@ -183,9 +203,23 @@ const restore = once(async () => {
   const f = await getFile();
   if (f) await restoreText(f);
 });
+// مسح كل البيانات: سؤال بالأعداد، وبعده كلمة تتكتب. القديم بيفضل على الهاتف في «نسخ مستبدلة»
+const wipe = once(async () => {
+  if (sample || !st.canWrite) return tellUser('غير متاح', sample ? 'هذا دفتر التجربة.' : 'البرنامج مفتوح في مكان آخر.');
+  if (!st.ledger.length) return tellUser('الدفتر فارغ', 'لا يوجد ما يُمسح.');
+  const L = st.ledger.map(r => r.date).filter(Boolean).sort();
+  if (!await ask({ t: 'مسح كل البيانات', x: `يُمسح دفتر السمك ودفتر العلف معًا: الأسماء والعمليات والأرصدة والإعدادات والمسودات.\nالدفتر الحالي: ${ops(st.ledger.length)}، من ${day(L[0])} إلى ${day(L.at(-1))}.\n\nيبدأ البرنامج بعدها بدفتر فارغ.`, b: [['y', 'متابعة', 'no']], no: 'رجوع' })) return;
+  const n = st.ledger.length;
+  if (!await ask({ t: 'تأكيد المسح', x: `تبقى صورة من الدفتر الممسوح على هذا الهاتف في «نسخ مستبدلة».${cloud.linked ? '\nربط Google Drive يبقى، ونسخ الدفتر الممسوح تبقى هناك باسم «دفتر ممسوح».' : ''}`, need: 'مسح', b: [['y', 'مسح كل البيانات', 'no']], no: 'رجوع' })) return;
+  try { if (book.busy) throw Object.assign(new Error('توجد عملية قيد الحفظ. حاول مرة أخرى.'), { code: 'BUSY' }); await st.wipe({ accept: n }); } catch (e) { return tellUser('لم يتم المسح', `${formal(e.message)}\nلم يتغيّر شيء.`); }
+  leave();
+});
+// المسح تمّ هنا أو في تبويب تاني: اقفل الشاشات وافتح من الأول، والفتح هو اللي بينضّف
+let leaving = false;
+function leave() { if (leaving) return; leaving = true; closeViews(); clean(); location.replace(here); }
 const asides = once(async () => {
   const L = await st.asides();
-  const v = await ask({ t: 'نسخ مستبدلة', x: 'دفاتر خرجت من الحسابات بعد استرجاع أو إصلاح.', html: L.map((a, i) => `<div class="rw"><span>${day(a.at)} · ${ops(a.count)}</span><button data-v="${i}">حفظ في ملف</button></div>`).join(''), b: [], no: 'إغلاق' });
+  const v = await ask({ t: 'نسخ مستبدلة', x: 'دفاتر خرجت من الحسابات بعد مسح أو استرجاع أو إصلاح.', html: L.map((a, i) => `<div class="rw"><span>${day(a.at)} · ${ops(a.count)}</span><button data-v="${i}">حفظ في ملف</button></div>`).join(''), b: [], no: 'إغلاق' });
   if (v === null) return;
   const file = new File([L[+v].text], `shader-old-${L[+v].at.slice(0, 10)}.txt`, { type: 'text/plain' });
   if (await shareFile(file) === 'no') download(file);
@@ -215,13 +249,17 @@ function openSample(on) { const u = new URL(location.href); u.search = on ? '?sa
 
 const HOST = window.HOST = {
   version: VERSION, name: NAME, sample, key: KEY, project, stepsOf, confirmSteps, commissionOf: money.commissionOf,
-  engine: { ...derive, ...feed, ...feedBook, ...feedMonths, ...money, alerts }, figures, ask, show, backup, backupNow, backupFile, restore, cloud: { info: cloud.info, connect: once(cloud.connect), unlink: once(cloud.unlink) }, asides, openSample, api: n => views[n]?.api, guard: arm, shareFile, download, theme,
+  engine: { ...derive, ...feed, ...feedBook, ...feedMonths, ...money, alerts }, figures, ask, show, backup, backupNow, backupFile, restore, wipe, cloud: { info: cloud.info, connect: once(cloud.connect), unlink: once(cloud.unlink) }, asides, openSample, api: n => views[n]?.api, guard: arm, shareFile, download, theme,
   loaded: load, // شاشة تجهز من غير ما تظهر
   words: e => formal(e.message),
   run: async (steps, from) => { try { return await book.run(steps, { from }); } catch (e) { if (typeof e.code !== 'string') { console.error(e); throw Object.assign(new Error('لم تُحفظ العملية. حاول مرة أخرى.'), { code: 'WRITE' }); } e.message = formal(e.message || ''); throw e; } },
   get book() { return book; }, get store() { return st; },
-  info: () => ({ persisted, update: !!update, offline, asides: asideN }),
-  update: () => { if (book.busy) return; update?.postMessage('update'); },
+  info: () => ({ app: !!phone, hide: hidden(), persisted, update: !!update, offline, asides: asideN }),
+  update: () => { if (book.busy) return; if (phone) return phone.update(update); update?.postMessage('update'); },
+  pin: once(async key => { if (await phone.pin(key) === 'no') await tellUser('أضف الودجت يدويًا', 'اضغط مطولًا على الشاشة الرئيسية، ثم اختر الأدوات (Widgets)، ثم الشادر.'); }),
+  back, wake, hideMoney(on) { box.set(KEY + 'hide', on ? '1' : null); widgets(); },
+  // نسخ والتطبيق مقفول، أو مفتوح ورا
+  quiet: async () => { try { await cloud.quiet(); } finally { phone.quietDone(); } },
   ready(name, api) { const v = views[name]; v.api = api; theme(); v.ok(api); },
 };
 const refreshAll = (from) => { for (const [n, v] of Object.entries(views)) if (v.api && n !== from) { if (n === now) v.api.refresh(); else v.stale = true; } };
@@ -230,28 +268,68 @@ const refreshAll = (from) => { for (const [n, v] of Object.entries(views)) if (v
 let calDay = new Date().toDateString();
 const newDay = () => { const d = new Date().toDateString(); if (d === calDay || !book || book.busy) return; calDay = d; refreshAll(); };
 setInterval(newDay, 20e3);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { newDay(); if (st) widgets(); } });
+
+/* ---- تطبيق أندرويد: الودجتين، والفتح منهم، والنسخ وهو مقفول ---- */
+const hidden = () => !!box.get(KEY + 'hide');
+const daysOf = n => n === 1 ? 'يوم' : n === 2 ? 'يومين' : `${num(n)} ${n < 11 ? 'أيام' : 'يومًا'}`;
+function widgets() {
+  if (!phone || sample || !checked || st.broken) return;
+  const d = new Date();
+  phone.widgets(boards({ state: st.state, ages: st.buyerAges(), hide: hidden(), days: daysOf, at: `آخر تحديث ${d.getDate()}/${d.getMonth() + 1} ${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'ص' : 'م'}` }));
+}
+// coll|رقم المبيع تحصيل · st|رقم المبيع كشفه · buyers المبايع · orders طلبات العلف. الحفظ من نفس شاشة كل يوم
+let opened = false;
+async function wake() { if (!opened) return; const w = phone.take(); if (w) await go(w); }
+async function go(where) {
+  if (closeDlg || sample) return;
+  const [what, id] = where.split('|');
+  if (now === 'screens' && what !== 'orders' && views.screens.api.unsaved()) {
+    if (!await ask({ t: 'لديك عملية لم تُحفظ', x: 'الفتح من الودجت يغلقها دون حفظ.', b: [['y', 'إغلاقها والمتابعة', 'no']], no: 'العودة إلى العملية' })) return;
+    views.screens.f.contentDocument.activeElement?.blur(); // الخانة المفتوحة بتفضل بكلامها القديم
+  }
+  if (what === 'orders') return show('feed', a => a.go('ord'));
+  if (id && st.state.idx.entities.get(id)?.kind !== 'merchant') return;
+  if (what === 'coll' && id) return show('screens', a => a.open('go', 'coll|a|' + id, ''));
+  if (what === 'st' && id) return show('reports', a => a.open('st', id, 'screens'));
+  if (what === 'buyers') return show('reports', a => a.open('tab', 'kk', ''));
+}
+async function newest() { const v = await phone.newest(); if (v) { update = v; views[now]?.api?.refresh?.(); } }
+// من غير شاشات ولا أسئلة. دفتر ناقص عن آخر حفظة مابيترفعش، المستخدم يشوفه الأول
+async function quietly() {
+  try {
+    st = await openStore({ name: DB });
+    await st.checking;
+    const m = read(TIP);
+    if (st.canWrite && !st.broken && (!m || holds(m))) await cloud.quiet();
+  } finally { phone.quietDone(); }
+}
 
 /* ---- الفتح ---- */
 async function boot() {
-  worker();
+  if (!phone) worker();
   st = await openStore({ name: DB });
+  const wiped = st.cleaning;
+  if (wiped) { clean(); if (st.canWrite) await st.wipeDone(); }
   book = makeBook(st, box);
   if (sample && !st.ledger.length && st.canWrite) { $('#sp').textContent = 'تجهيز دفتر التجربة'; const { fillSample } = await import('./sample.js'); await fillSample(st, stepsOf); }
   if (st.canWrite) await missing();
   const r = await book.recover();
-  book.onChange(({ from }) => { strip(); refreshAll(from); setTimeout(cloud.tick, 1500); });
+  book.onChange(({ from }) => { strip(); refreshAll(from); widgets(); setTimeout(cloud.tick, 1500); });
   let was = ''; // أي تغيير في حالة الدفتر نفسها، مش حركة
-  st.onChange(() => { if (st.canWrite && !checked && !closeDlg) missing().then(strip); mark(); const s = [st.canWrite, st.closed, st.broken, st.health?.ok, st.shared.at].join(); if (s !== was) { was = s; strip(); if (!book.busy) refreshAll(); } });
+  st.onChange(() => { if (st.cleaning) return leave(); if (st.canWrite && !checked && !closeDlg) missing().then(strip); mark(); const s = [st.canWrite, st.closed, st.broken, st.health?.ok, st.shared.at].join(); if (s !== was) { was = s; strip(); if (!book.busy) refreshAll(); } });
   strip();
-  st.persisting.then(v => { persisted = v; });
+  st.persisting.then(v => { persisted = v || !!phone; }); // تخزين التطبيق مابيتمسحش لوحده
   st.asides().then(L => { asideN = L.length; });
   let last = ''; try { last = localStorage.getItem(KEY + 'last'); } catch { /* أول مرة */ }
   await show('screens');
+  widgets();
   if (last === 'feed') await show('feed'); // يفتح على آخر قسم: السمك أو العلف
   $('#splash').remove();
+  if (wiped) await tellUser('تم المسح', 'الدفتر الآن فارغ. ابدأ من «بدء الدفتر» في الرئيسية: الأسماء والأرصدة الافتتاحية.');
   if (r.lost) await tellUser('عملية لم تُحفظ', 'آخر عملية قبل إغلاق البرنامج لم تُحفظ. راجعها واكتبها من جديد.');
   if (reply && await cloud.back(reply) === 'restore') await once(async () => { const f = await cloud.pick(); if (f) await restoreText(f); })();
+  if (phone) { opened = true; await wake(); newest(); setInterval(newest, 12 * 3600e3); }
   cloud.tick();
   addEventListener('online', cloud.online);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) cloud.tick(); });
@@ -272,7 +350,11 @@ async function worker() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
   } catch (e) { console.warn('sw', e); }
 }
-boot().catch(e => {
+if (handOver) {
+  $('#sp').textContent = 'تمت الموافقة. ارجع إلى تطبيق الشادر لإكمال الربط.';
+  const a = document.createElement('a'); a.className = 'go'; a.href = handOver; a.textContent = 'فتح تطبيق الشادر'; $('#splash').append(a);
+} else if (phone && q.has('quiet')) quietly().catch(console.error);
+else boot().catch(e => {
   console.error(e);
   $('#sp').textContent = formal(e.message || '') || 'لم يفتح البرنامج.';
   const b = document.createElement('button'); b.textContent = 'فتح من جديد'; b.onclick = () => location.reload(); $('#splash')?.append(b);

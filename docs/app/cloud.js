@@ -15,7 +15,7 @@ const WHY = {
 const STOP = ['AUTH', 'USER', 'CLIENT', 'API', 'FULL']; // مابتتحلّش لوحدها
 
 /* store: () => الدفتر · box: مكان نص على الجهاز · ui: ask وtellUser والكلام · changed: حالة النسخ اتغيّرت · recover: رجوع من نسخة تالفة على موبايل فاضي */
-export function makeCloud({ store, box, key, sample, here, ui, changed, recover, fetch = (...a) => window.fetch(...a), now = () => Date.now() }) {
+export function makeCloud({ store, box, key, sample, here, tag, ui, changed, recover, fetch = (...a) => window.fetch(...a), now = () => Date.now() }) {
   const { ask, tellUser, ops, stamp, words, esc } = ui;
   const keys = { get() { try { return JSON.parse(box.getItem(key)); } catch { return null; } }, set(v) { v ? box.setItem(key, JSON.stringify(v)) : box.removeItem(key); } };
   const note = x => { const k = keys.get(); if (k) keys.set({ ...k, ...x }); };
@@ -70,7 +70,7 @@ export function makeCloud({ store, box, key, sample, here, ui, changed, recover,
 
   async function go(client) {
     if (!navigator.onLine) return tellUser('لا يوجد إنترنت', 'الربط يحتاج اتصالًا بالإنترنت.');
-    location.href = await drive.start(client, here);
+    location.href = await drive.start(client, here, tag);
     await new Promise(ok => setTimeout(ok, 10e3)); // الصفحة خارجة لجوجل
   }
   async function connect() {
@@ -97,7 +97,7 @@ export function makeCloud({ store, box, key, sample, here, ui, changed, recover,
     try {
       const mail = await drive.account(); note({ mail });
       if (!store().ledger.length) {
-        const L = await drive.list();
+        const L = (await drive.list()).filter(c => !dead(c));
         changed();
         return L.length ? 'restore' : tellUser('تم الربط', `الحساب: ${mail}.\nالدفتر فارغ، ولم تظهر نسخ لهذا الربط.\n${OTHER}\nإذا كان هذا أول استخدام، فالنسخ يبدأ مع التسجيل.${testing()}`);
       }
@@ -121,12 +121,13 @@ export function makeCloud({ store, box, key, sample, here, ui, changed, recover,
   async function unlink() {
     if (await ask({ t: 'إلغاء الربط مع Drive', x: 'يتوقف النسخ التلقائي. النسخ الموجودة على Drive تبقى.', b: [['y', 'إلغاء الربط', 'no']], no: 'رجوع' })) { const gone = lost(); await drive.unlink(); if (gone) keys.set({ gone }); changed(); }
   }
+  const dead = c => c.book !== store().ledger[0]?.id && store().wiped.some(w => w.book === c.book);
   // اختيار نسخة ترجع. التالفة لطريق لوحده، وعلى موبايل فاضي بس
   async function pick() {
     let L; try { L = await drive.list(); } catch (e) { await tellUser('لم تُقرأ النسخ من Drive', why(e)); return null; }
     if (!L.length) { await tellUser('لم تظهر نسخ', `الحساب: ${keys.get()?.mail || 'غير معروف'}.\n${OTHER}`); return null; }
-    const book = store().ledger[0]?.id;
-    const v = await ask({ t: 'اختيار نسخة من Drive', html: L.slice(0, 40).map((c, i) => `<div class="rw"><span>${esc(stamp(c.at))}<br><small>${ops(c.count)}${book && c.book !== book ? ' · دفتر آخر' : ''}${c.damaged ? ' · تالفة' : ''}</small></span><button data-v="${i}">اختيار</button></div>`).join('') });
+    const book = store().ledger[0]?.id || L.find(c => !dead(c))?.book; // دفتر فاضي: الأحدث هو المقصود، والباقي متعلّم
+    const v = await ask({ t: 'اختيار نسخة من Drive', html: L.slice(0, 40).map((c, i) => `<div class="rw"><span>${esc(stamp(c.at))}<br><small>${ops(c.count)}${dead(c) ? ' · دفتر ممسوح' : book && c.book !== book ? ' · دفتر آخر' : ''}${c.damaged ? ' · تالفة' : ''}</small></span><button data-v="${i}">اختيار</button></div>`).join('') });
     if (v === null) return null;
     const c = L[+v];
     try {
@@ -149,6 +150,8 @@ export function makeCloud({ store, box, key, sample, here, ui, changed, recover,
   return {
     get linked() { return linked(); }, status, tick, connect, back, send, unlink, pick, fix, warn,
     online() { next = 0; return tick(); },
+    // التطبيق مقفول (أندرويد بس): أي جديد يترفع من غير ما يستنى العدد. الدفتر التالف بيستنى المستخدم
+    async quiet() { if (linked() && store().canWrite && store().ledger.length && !hurt() && status().since) await upload().catch(() => {}); },
     info: () => { const k = keys.get(); return { linked: linked(), mail: k?.mail || '', busy: !!job, err: linked() && k.err ? why(k.err) : '', until: linked() ? drive.until : null }; },
   };
 }

@@ -1,0 +1,14 @@
+<resources>
+  <string name="app">الشادر</string>
+  <string name="orders">طلبات العلف</string>
+  <string name="orders_about">الطلبات المفتوحة ومجموعها بالطن</string>
+  <string name="orders_none">لا توجد طلبات مفتوحة</string>
+  <string name="buyers">مديونية المبايع</string>
+  <string name="buyers_about">ما على كل مبيع، وتحصيل بضغطة</string>
+  <string name="buyers_none">لا توجد مديونية</string>
+  <string name="collect">تحصيل</string>
+  <string name="open_first">افتح الشادر مرة لعرض البيانات</string>
+  <string name="saved">نزل الملف في التنزيلات</string>
+  <string name="not_saved">لم ينزل الملف</string>
+  <string name="no_app">لا يوجد تطبيق يفتح هذا</string>
+</resources>

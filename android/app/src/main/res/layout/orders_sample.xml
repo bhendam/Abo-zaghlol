@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+  android:layoutDirection="rtl" android:background="@drawable/card" android:padding="12dp" tools:ignore="HardcodedText,UseCompoundDrawables">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/orders" android:textStyle="bold" android:textSize="16sp" android:textColor="@color/text"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="6.5 طن" android:textStyle="bold" android:textSize="16sp" android:textColor="@color/text"/>
+  </LinearLayout>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="عميل ١" android:textSize="15sp" android:textColor="@color/text"/>
+      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="علف 25%" android:textSize="13sp" android:textColor="@color/muted"/>
+    </LinearLayout>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="4" android:textStyle="bold" android:textSize="16sp" android:textColor="@color/text"/>
+  </LinearLayout>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="عميل ٢" android:textSize="15sp" android:textColor="@color/text"/>
+      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="علف 30%" android:textSize="13sp" android:textColor="@color/muted"/>
+    </LinearLayout>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="2.5" android:textStyle="bold" android:textSize="16sp" android:textColor="@color/text"/>
+  </LinearLayout>
+</LinearLayout>
