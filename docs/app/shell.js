@@ -23,6 +23,8 @@ const nf = new Intl.NumberFormat('en-US'), num = v => nf.format(v);
 const ops = n => n === 1 ? 'حركة واحدة' : n === 2 ? 'حركتين' : `${num(n)} ${n < 11 ? 'حركات' : 'حركة'}`;
 // رجوع من صفحة جوجل: الرد بيتاخد من العنوان وبيتشال منه على طول
 const here = new URL('./', location.href).href, reply = q.get('state') && (q.has('code') || q.has('error')) ? q : null;
+// ربط Drive من تطبيق أندرويد: جوجل بترجّع على صفحة الموقع في كروم، والرد يتسلّم للتطبيق. الدفتر هنا مابيتفتحش
+const handOver = !window.ShaderNative && reply?.get('state').startsWith('apk.') ? `intent://oauth?${reply}#Intent;scheme=shader;package=io.github.bhendam.shader;end` : null;
 if (reply) history.replaceState(null, '', here);
 const day = at => { const d = new Date(at); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
 const stamp = at => { const d = new Date(at), h = d.getHours(); return `${day(at)} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'ص' : 'م'}`; };
@@ -304,7 +306,10 @@ async function worker() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
   } catch (e) { console.warn('sw', e); }
 }
-boot().catch(e => {
+if (handOver) {
+  $('#sp').textContent = 'تمت الموافقة. ارجع إلى تطبيق الشادر لإكمال الربط.';
+  const a = document.createElement('a'); a.className = 'go'; a.href = handOver; a.textContent = 'فتح تطبيق الشادر'; $('#splash').append(a);
+} else boot().catch(e => {
   console.error(e);
   $('#sp').textContent = formal(e.message || '') || 'لم يفتح البرنامج.';
   const b = document.createElement('button'); b.textContent = 'فتح من جديد'; b.onclick = () => location.reload(); $('#splash')?.append(b);
