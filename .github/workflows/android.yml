@@ -38,6 +38,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: apk, path: apk }
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: | # مفتاح مؤقت لتجربة نسخة التسليم بس
+          keytool -genkeypair -keystore t.p12 -storetype PKCS12 -storepass temporary -alias t -keyalg RSA -keysize 2048 -dname CN=t
+          "$(ls -d $ANDROID_HOME/build-tools/3* | tail -1)/apksigner" sign --ks t.p12 --ks-pass pass:temporary --out release.apk apk/release/app-release-unsigned.apk
       - run: npm install --no-save --prefix android/test playwright-core@1.56.1
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -47,6 +50,6 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: node android/test/device.mjs apk/debug/app-debug.apk shots
+          script: node android/test/device.mjs apk/debug/app-debug.apk shots release.apk
       - if: always()
         run: tar czf shots-${{ matrix.api }}.tgz shots && gh release upload android-ci shots-${{ matrix.api }}.tgz --clobber

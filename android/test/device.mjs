@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-const [apk, shots] = process.argv.slice(2), PKG = 'io.github.bhendam.shader', HOME = 'https://bhendam.github.io/Abo-zaghlol/';
+const [apk, shots, release] = process.argv.slice(2), PKG = 'io.github.bhendam.shader', HOME = 'https://bhendam.github.io/Abo-zaghlol/';
 fs.mkdirSync(shots, { recursive: true });
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 28 }), sh = (...a) => adb('shell', ...a).toString().trim();
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
@@ -17,6 +17,8 @@ const front = () => sh('dumpsys', 'activity', 'activities').match(/(?:topResumed
 const screen = () => { try { sh('uiautomator', 'dump', '/sdcard/w.xml'); } catch { return []; } return [...sh('cat', '/sdcard/w.xml').matchAll(/<node [^>]*>/g)].map(([t]) => { const g = n => (t.match(new RegExp(`${n}="([^"]*)"`)) || [])[1] || '', b = g('bounds').match(/\d+/g)?.map(Number) || [0, 0, 0, 0]; return { text: g('text'), desc: g('content-desc'), id: g('resource-id'), pkg: g('package'), x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1, b }; }); };
 const see = (re, what) => until(() => screen().find(n => re.test(n.text) || re.test(n.desc)), what || String(re), 20);
 const tap = n => sh('input', 'tap', n.x, n.y);
+// صفحات الشاشة الرئيسية: يدوّر فيها على كلمة
+const page_ = async re => { for (const dir of [0, 1, 1, 1, -1, -1, -1, -1]) { if (dir) { sh('input', 'swipe', dir > 0 ? 950 : 130, 1500, dir > 0 ? 130 : 950, 1500, 150); await sleep(1500); } const n = screen().find(n => re.test(n.text)); if (n) return n; } return null; };
 const key = c => sh('input', 'keyevent', c);
 
 let dev, page;
@@ -82,15 +84,16 @@ await test('النسخ في الحافظة', async () => {
 await test('الودجتين: بيتضافوا، ونفس الأرقام، والتحصيل بيفتح على المبيع ويحدّثهم', async () => {
   for (const w of ['buyers', 'orders']) { await page.evaluate(w => { HOST.pin(w); }, w); const b = await see(/^(Add to home screen|Add automatically|إضافة إلى الشاشة الرئيسية|إضافة تلقائيًا|إضافة تلقائية)$/i, 'إضافة الودجت'); if (w === 'buyers') shot('pin'); tap(b); await sleep(1500); }
   key(3); await sleep(2500); shot('widgets');
-  let s = screen(); if (!s.some(n => n.text === 'مبيع الأول')) { sh('input', 'swipe', 900, 1000, 100, 1000, 200); await sleep(1500); shot('widgets-2'); s = screen(); if (!s.some(n => n.text === 'مبيع الأول')) { sh('input', 'swipe', 100, 1000, 900, 1000, 200); sh('input', 'swipe', 100, 1000, 900, 1000, 200); await sleep(1500); s = screen(); } }
+  assert.ok(await page_(/^علف 25% · 22\/12$/), 'سطر الطلب مش ظاهر'); assert.ok(screen().some(n => n.text === '6.5 طن')); shot('orders');
+  assert.ok(await page_(/^مبيع الأول$/), 'سطر المبيع مش ظاهر'); shot('buyers'); const s = screen();
   const row = s.find(n => n.text === 'مبيع الأول'); assert.ok(row, 'سطر المبيع مش ظاهر'); assert.ok(s.some(n => n.text === '12,500')); assert.ok(s.some(n => n.text === '23,300.5'), 'الإجمالي');
   tap(s.filter(n => n.text === 'تحصيل').sort((a, b) => Math.abs(a.y - row.y) - Math.abs(b.y - row.y))[0]);
   await until(() => /shader/.test(front()), 'التطبيق اتفتح'); await attach(); const f = () => page.frames().find(x => x.url().includes('screens.html')); await f().locator('.ov').waitFor(); assert.match(await f().locator('.ov').innerText(), /مبيع الأول/); await sleep(500); shot('collect');
   await f().locator('.ov [data-n=n]').first().fill('2500'); await sleep(600); await f().locator('[data-a=save]:not([disabled])').first().click(); await sleep(800);
-  assert.equal(await page.evaluate(() => HOST.book.state.cash.get('m1')), 1000000); key(3); await sleep(2000); shot('widgets-after');
-  assert.ok(await see(/^10,000$/, 'الودجت بعد التحصيل')); assert.ok(await see(/^20,800\.5$/, 'الإجمالي بعد التحصيل'));
+  assert.equal(await page.evaluate(() => HOST.book.state.cash.get('m1')), 1000000); key(3); await sleep(2000);
+  assert.ok(await page_(/^10,000$/), 'الودجت بعد التحصيل'); shot('buyers-after'); assert.ok(await see(/^20,800\.5$/, 'الإجمالي بعد التحصيل'));
   // والتطبيق مقفول خالص
-  sh('am', 'force-stop', PKG); await sleep(1500); key(3); await sleep(1000); const s2 = screen(), r2 = s2.find(n => n.text === 'مبيع التاني');
+  sh('am', 'force-stop', PKG); await sleep(1500); key(3); await sleep(1000); const at2 = await page_(/^مبيع التاني$/); shot('stopped'); const s2 = screen(), r2 = s2.find(n => n.text === 'مبيع التاني');
   if (r2) { tap(s2.filter(n => n.text === 'تحصيل').sort((a, b) => Math.abs(a.y - r2.y) - Math.abs(b.y - r2.y))[0]); await until(() => /shader/.test(front()), 'فتح من مقفول'); await attach(); await f().locator('.ov').waitFor(); assert.match(await f().locator('.ov').innerText(), /مبيع التاني/); } else console.log('الودجت اختفى بعد فرض الإيقاف، زي ما أندرويد بيعمل');
 });
 await test('الربط: صفحة كروم بتسلّم الرد للتطبيق', async () => {
@@ -111,6 +114,11 @@ await test('النسخ والتطبيق مقفول: بيشتغل ويوصل لج
   key(3); await sleep(1500); sh('am', 'kill', PKG); await sleep(1500); if (sh('pidof', PKG, '||', 'true')) console.log('لسه في الذاكرة'); adb('logcat', '-c');
   console.log(sh('cmd', 'jobscheduler', 'run', '-f', PKG, '1')); await until(() => /quiet end/.test(adb('logcat', '-d', '-s', 'shader').toString()), 'الشغل خلص', 80);
   assert.doesNotMatch(front(), /shader/); await start(); const d = await page.evaluate(() => JSON.parse(localStorage.getItem('shader-drive'))); console.log('drive', JSON.stringify(d)); assert.equal(d.err?.code, 'CLIENT'); await sleep(500); shot('drive-refused'); await page.evaluate(() => localStorage.removeItem('shader-drive'));
+});
+// النسخة اللي بتتسلّم نفسها (release)، بمفتاح مؤقت: من غير أدوات المتصفح، فبتتقري من على الشاشة
+if (release) await test('نسخة التسليم بتفتح وبتقفل على المتصفح أدواته', async () => {
+  await dev.close(); dev = null; adb('uninstall', PKG); adb('install', release); sh('am', 'start', '-W', '-n', PKG + '/.MainActivity'); await see(/السمك/); await sleep(500); shot('release');
+  assert.doesNotMatch(sh('cat', '/proc/net/unix'), new RegExp('webview_devtools_remote_' + sh('pidof', PKG)));
 });
 fs.writeFileSync(path.join(shots, 'results.txt'), results.join('\n') + '\n'); fs.writeFileSync(path.join(shots, 'logcat.txt'), adb('logcat', '-d', '-t', '3000'));
 await dev?.close().catch(() => {});

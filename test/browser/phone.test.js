@@ -77,3 +77,10 @@ test('المشاركة والتنزيل من أندرويد، والتحديث �
   await c.close();
   const c2 = await android('v0.1.12'), a2 = await app(c2, s.url); await a2.page.waitForTimeout(100); assert.equal(await a2.page.evaluate(() => HOST.info().update), false); await c2.close();
 });
+
+test('مسح كل البيانات بيفضّي الودجتين', { timeout: 30000 }, async () => {
+  const c = await android(), a = await app(c, s.url); await book(a); assert.equal((await board(a)).buyers.list.length, 3);
+  a.page.evaluate(() => { HOST.wipe(); }); await a.dlg('y'); await a.page.locator('#dlg .nd input').fill('مسح'); await a.page.locator('#dlg [data-v=y]').click();
+  await a.page.locator('#dlg h2', { hasText: 'تم المسح' }).waitFor();
+  const w = await board(a); assert.deepEqual([w.buyers.list, w.orders.list, w.buyers.total], [[], [], '0']); await c.close();
+});
