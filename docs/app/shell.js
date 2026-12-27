@@ -15,7 +15,7 @@ import * as figures from './figures.js';
 import { shareFile, download, pickFile } from './files.js';
 import { makeCloud } from './cloud.js';
 
-const VERSION = '0.1.11', NAME = 'الشادر';
+const VERSION = '0.1.12', NAME = 'الشادر';
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
 const sample = q.has('sample'), DB = sample ? 'daftar2-sample' : 'daftar2', KEY = (sample ? 'shader-sample-' : 'shader-');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

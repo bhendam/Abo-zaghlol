@@ -215,7 +215,7 @@ test('دفتر العلف والتحليلات: نفس صافي المحرك و�
   } };
   await all();
   // تعديل سطر من صفحة الدفتر: يفتح مقفول، والتعديل يغيّر مجموع اليوم وكل الشاشات
-  await W('tab', 'home'); await W('book'); await W('bkk', 'd'); for (let i = 0; i < 9 && !await a.feed.locator('.lf .be').count(); i++) await W('bkg', '-1');
+  await W('tab', 'home'); await W('book'); await W('bkk', 'd'); for (let i = 0; i < 9 && !await a.feed.locator('.lf .be').count(); i++) { await W('bkg', '-1'); await a.page.waitForTimeout(400); }
   const iso = async () => (await a.feed.locator('.lf .bd .n').first().innerText()).split('/').reverse().join('-'), total = async () => a.feed.locator('.lf .tt .a').first().innerText();
   const d = await iso(), [sold] = await want(d, d); assert.equal(await total(), f(sold));
   await a.feed.locator('.lf .be').first().click(); await a.quiet(); assert.equal((await want(d, d))[0], sold); await W('askok');
