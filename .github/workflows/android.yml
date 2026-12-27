@@ -43,6 +43,7 @@ jobs:
           "$(ls -d $ANDROID_HOME/build-tools/3* | tail -1)/apksigner" sign --ks t.p12 --ks-pass pass:temporary --out release.apk apk/release/app-release-unsigned.apk
       - run: npm install --no-save --prefix android/test playwright-core@1.56.1
       - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 16
         with:
           api-level: ${{ matrix.api }}
           target: google_apis

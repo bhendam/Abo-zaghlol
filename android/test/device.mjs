@@ -8,13 +8,13 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 const [apk, shots, release] = process.argv.slice(2), PKG = 'io.github.bhendam.shader', HOME = 'https://bhendam.github.io/Abo-zaghlol/';
 fs.mkdirSync(shots, { recursive: true });
-const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 28 }), sh = (...a) => adb('shell', ...a).toString().trim();
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 28, timeout: 90000 }), sh = (...a) => adb('shell', ...a).toString().trim();
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const until = async (f, what, n = 40) => { for (let i = 0; i < n; i++) { const v = await f(); if (v) return v; await sleep(500); } throw new Error('مااتحققش: ' + what); };
 let k = 0; const shot = n => fs.writeFileSync(path.join(shots, `${String(++k).padStart(2, '0')}-${n}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 }));
 const front = () => sh('dumpsys', 'activity', 'activities').match(/(?:topResumedActivity|ResumedActivity)[=:].*?\s(\S+\/\S+)/)?.[1] || '';
 // شاشة أندرويد نفسها: كل عنصر بكلامه ومكانه
-const screen = () => { try { sh('uiautomator', 'dump', '/sdcard/w.xml'); } catch { return []; } return [...sh('cat', '/sdcard/w.xml').matchAll(/<node [^>]*>/g)].map(([t]) => { const g = n => (t.match(new RegExp(`${n}="([^"]*)"`)) || [])[1] || '', b = g('bounds').match(/\d+/g)?.map(Number) || [0, 0, 0, 0]; return { text: g('text'), desc: g('content-desc'), id: g('resource-id'), pkg: g('package'), x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1, b }; }); };
+const screen = () => { try { sh('timeout', '20', 'uiautomator', 'dump', '/sdcard/w.xml'); } catch { return []; } return [...sh('cat', '/sdcard/w.xml').matchAll(/<node [^>]*>/g)].map(([t]) => { const g = n => (t.match(new RegExp(`${n}="([^"]*)"`)) || [])[1] || '', b = g('bounds').match(/\d+/g)?.map(Number) || [0, 0, 0, 0]; return { text: g('text'), desc: g('content-desc'), id: g('resource-id'), pkg: g('package'), x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1, b }; }); };
 const see = (re, what) => until(() => screen().find(n => re.test(n.text) || re.test(n.desc)), what || String(re), 20);
 const tap = n => sh('input', 'tap', n.x, n.y);
 // صفحات الشاشة الرئيسية: يدوّر فيها على كلمة
@@ -37,7 +37,8 @@ const run = (op, input) => page.evaluate(async ([op, input]) => { const t = HOST
 const count = () => page.evaluate(() => HOST.store.ledger.length);
 
 const results = []; let bad = 0;
-const test = async (name, f) => { const t = Date.now(); try { await f(); results.push(`ok   ${name} (${Date.now() - t}ms)`); } catch (e) { bad++; results.push(`FAIL ${name}\n     ${String(e.stack).split('\n').slice(0, 6).join('\n     ')}`); try { shot('FAIL'); } catch { /* الصورة مش مهمة */ } } console.log(results.at(-1)); };
+setTimeout(() => { console.log('التجربة وقفت. اللي خلص:\n' + results.join('\n')); process.exit(2); }, 12 * 60e3).unref();
+const test = async (name, f) => { const t = Date.now(); try { await f(); results.push(`ok   ${name} (${Date.now() - t}ms)`); } catch (e) { bad++; results.push(`FAIL ${name}\n     ${String(e.stack).split('\n').slice(0, 6).join('\n     ')}`); try { shot('FAIL'); } catch { /* الصورة مش مهمة */ } } console.log(results.at(-1)); fs.writeFileSync(path.join(shots, 'results.txt'), results.join('\n') + '\n'); };
 
 adb('install', '-r', apk);
 await test('أول فتح: فاضي، ومن غير نت، وعلى عنوانه', async () => {
