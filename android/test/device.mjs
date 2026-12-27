@@ -36,9 +36,11 @@ const start = async () => { sh('am', 'start', '-W', '-n', PKG + '/.MainActivity'
 const run = (op, input) => page.evaluate(async ([op, input]) => { const t = HOST.book.begin().add([{ op, input }]); await HOST.book.commit(t, { from: 'test' }); }, [op, input]);
 const count = () => page.evaluate(() => HOST.store.ledger.length);
 
+// الجهاز الوهمي البطيء بيطلّع «Pixel Launcher isn't responding» فوق كل حاجة وتاخد الضغطات. بنقفل بتاعة أندرويد بس، ولو على الشادر نفسه تبقى غلطة
+const calm = async () => { for (let i = 0; i < 6; i++) { const s = screen(), m = s.find(n => /isn.t responding|keeps stopping/i.test(n.text)); if (!m) return; assert.ok(!/شادر|shader/i.test(m.text), m.text); console.log('أندرويد:', m.text); const w = s.find(n => /^(Wait|Close app)$/i.test(n.text)); if (w) tap(w); await sleep(4000); } };
 const results = []; let bad = 0;
 setTimeout(() => { console.log('التجربة وقفت. اللي خلص:\n' + results.join('\n')); process.exit(2); }, 12 * 60e3).unref();
-const test = async (name, f) => { const t = Date.now(); try { await f(); results.push(`ok   ${name} (${Date.now() - t}ms)`); } catch (e) { bad++; results.push(`FAIL ${name}\n     ${String(e.stack).split('\n').slice(0, 6).join('\n     ')}`); try { shot('FAIL'); } catch { /* الصورة مش مهمة */ } } console.log(results.at(-1)); fs.writeFileSync(path.join(shots, 'results.txt'), results.join('\n') + '\n'); };
+const test = async (name, f) => { const t = Date.now(); try { await calm(); await f(); results.push(`ok   ${name} (${Date.now() - t}ms)`); } catch (e) { bad++; results.push(`FAIL ${name}\n     ${String(e.stack).split('\n').slice(0, 6).join('\n     ')}`); try { shot('FAIL'); } catch { /* الصورة مش مهمة */ } } console.log(results.at(-1)); fs.writeFileSync(path.join(shots, 'results.txt'), results.join('\n') + '\n'); };
 
 adb('install', '-r', apk);
 await test('أول فتح: فاضي، ومن غير نت، وعلى عنوانه', async () => {
