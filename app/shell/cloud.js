@@ -97,7 +97,7 @@ export function makeCloud({ store, box, key, sample, here, tag, ui, changed, rec
     try {
       const mail = await drive.account(); note({ mail });
       if (!store().ledger.length) {
-        const L = await drive.list();
+        const L = (await drive.list()).filter(c => !dead(c));
         changed();
         return L.length ? 'restore' : tellUser('تم الربط', `الحساب: ${mail}.\nالدفتر فارغ، ولم تظهر نسخ لهذا الربط.\n${OTHER}\nإذا كان هذا أول استخدام، فالنسخ يبدأ مع التسجيل.${testing()}`);
       }
@@ -121,12 +121,13 @@ export function makeCloud({ store, box, key, sample, here, tag, ui, changed, rec
   async function unlink() {
     if (await ask({ t: 'إلغاء الربط مع Drive', x: 'يتوقف النسخ التلقائي. النسخ الموجودة على Drive تبقى.', b: [['y', 'إلغاء الربط', 'no']], no: 'رجوع' })) { const gone = lost(); await drive.unlink(); if (gone) keys.set({ gone }); changed(); }
   }
+  const dead = c => c.book !== store().ledger[0]?.id && store().wiped.some(w => w.book === c.book);
   // اختيار نسخة ترجع. التالفة لطريق لوحده، وعلى موبايل فاضي بس
   async function pick() {
     let L; try { L = await drive.list(); } catch (e) { await tellUser('لم تُقرأ النسخ من Drive', why(e)); return null; }
     if (!L.length) { await tellUser('لم تظهر نسخ', `الحساب: ${keys.get()?.mail || 'غير معروف'}.\n${OTHER}`); return null; }
-    const book = store().ledger[0]?.id;
-    const v = await ask({ t: 'اختيار نسخة من Drive', html: L.slice(0, 40).map((c, i) => `<div class="rw"><span>${esc(stamp(c.at))}<br><small>${ops(c.count)}${book && c.book !== book ? ' · دفتر آخر' : ''}${c.damaged ? ' · تالفة' : ''}</small></span><button data-v="${i}">اختيار</button></div>`).join('') });
+    const book = store().ledger[0]?.id || L.find(c => !dead(c))?.book; // دفتر فاضي: الأحدث هو المقصود، والباقي متعلّم
+    const v = await ask({ t: 'اختيار نسخة من Drive', html: L.slice(0, 40).map((c, i) => `<div class="rw"><span>${esc(stamp(c.at))}<br><small>${ops(c.count)}${dead(c) ? ' · دفتر ممسوح' : book && c.book !== book ? ' · دفتر آخر' : ''}${c.damaged ? ' · تالفة' : ''}</small></span><button data-v="${i}">اختيار</button></div>`).join('') });
     if (v === null) return null;
     const c = L[+v];
     try {

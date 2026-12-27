@@ -55,7 +55,7 @@ function compare(local, file) {
   const mode = same === file.length ? 'nothing' : same === local.length ? 'merge' : 'replace';
   return { mode, same, leaving: local.length - same, mine: side(local), file: side(file) };
 }
-export const inspectImport = async (local, file) => compare(local, await readBook(file));
+export const inspectImport = async (local, text) => { const file = await readBook(text); return { ...compare(local, file), book: file[0]?.id }; };
 
 // الحركات اللي تتزاد على الموبايل. دفترين اتفرّعوا مايتدمجوش، لأن التحصيل اللي اتكتب في الاتنين هيتحسب مرتين
 export async function planImport(local, text) {

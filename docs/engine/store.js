@@ -54,7 +54,7 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
   }
   const bus = new BroadcastChannel(DB);
   const listeners = new Set();
-  let marks = {}, forms = [], queue = Promise.resolve(), release, epoch = 0; // epoch: السجل اتبدّل كله، فأي فحص بدأ قبلها ملوش لازمة
+  let marks = {}, forms = [], wiped = [], queue = Promise.resolve(), release, epoch = 0; // epoch: السجل اتبدّل كله، فأي فحص بدأ قبلها ملوش لازمة
 
   const st = {
     ledger: [], state: null, canWrite: false,
@@ -66,6 +66,8 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
     get shared() { return backupStatus(st.ledger, marks.share); }, // آخر مشاركة يدوية
     // حركات اتكتب نصها ولسه ماتسجّلتش. على الجهاز بس: مش في السجل ولا الأرصدة ولا النسخة
     get forms() { return forms; },
+    get wiped() { return wiped; }, // دفاتر اتمسحت من هنا: { at, book, count }، عشان نسخها على Drive ماتتحسبش الدفتر الحالي
+    cleaning: false, // المسح تمّ ولسه مسودات الشاشات وعلاماتها على الجهاز ماتشالتش
     async saveForm({ id = crypto.randomUUID(), op, input }) {
       if (typeof ops[op] !== 'function') fail('FIELD', 'عملية مش معروفة');
       const form = { id, op, input, at: new Date().toISOString() };
@@ -82,8 +84,8 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
 
     async reload() {
       const tx = await begin(['ledger', 'meta']);
-      const [ledger, mark, saved] = await Promise.all([req(tx.objectStore('ledger').getAll()), req(tx.objectStore('meta').get('backups')), req(tx.objectStore('meta').get('forms'))]);
-      st.ledger = ledger; marks = mark || {}; forms = saved || [];
+      const get = k => req(tx.objectStore('meta').get(k)), [ledger, mark, saved, gone, dirty] = await Promise.all([req(tx.objectStore('ledger').getAll()), get('backups'), get('forms'), get('wiped'), get('cleaning')]);
+      st.ledger = ledger; marks = mark || {}; forms = saved || []; wiped = gone || []; st.cleaning = !!dirty;
       try { st.state = derive(ledger); st.broken = false; } catch { st.state = derive([]); st.broken = true; }
       listeners.forEach(f => f());
     },
@@ -128,6 +130,18 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
         return r.list.length;
       });
     },
+    /* مسح كل البيانات والبدء بدفتر فاضي. القديم بيفضل على جنب، زي أي استبدال. accept عدد الحركات اللي المستخدم شافه.
+       بيعلّم cleaning في نفس الحفظ: لو البرنامج اتقفل بعده، الفتح الجاي يكمّل شيل المسودات ومايقولش «الدفتر ضاع» */
+    wipe: ({ accept } = {}) => inLine(async () => {
+      if (!st.ledger.length) fail('EMPTY', 'الدفتر فاضي');
+      if (accept !== st.ledger.length) fail('CONFIRM', 'الدفتر اتغيّر من ساعة السؤال. جرّب تاني', { count: st.ledger.length });
+      await swap([], {}, meta => {
+        meta.put([...wiped, { at: new Date().toISOString(), book: st.ledger[0].id, count: st.ledger.length }], 'wiped');
+        meta.put(true, 'cleaning');
+        meta.delete('forms'); meta.delete('backups');
+      });
+    }),
+    wipeDone: () => putMeta('cleaning', () => false, () => { st.cleaning = false; }),
     // السجلات اللي اتشالت باستبدال، وكل واحد بنص نسخته عشان يتشارك أو يرجع
     async asides() { return (await req((await begin('meta')).objectStore('meta').get('asides')) || []).map(({ at, ledger, lost = [], missing = 0 }) => ({ at, count: ledger.length, lost, missing, text: exportBook(ledger) })); },
     // file مضغوط، وبيتفحص قبل ما يخرج. التالف باسم متعلّم وملف لوحده، ومابيشيلش نسخة سليمة
@@ -182,13 +196,14 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
   }
 
   // السجل كله يتبدّل، والقديم على جنب، في transaction واحدة
-  async function swap(list, extra) {
+  async function swap(list, extra, also) {
     const rows = await chain('', list);
     const tx = await begin(['ledger', 'meta'], 'readwrite', { durability: 'strict' }), done = finished(tx);
     try {
       const store = tx.objectStore('ledger'), meta = tx.objectStore('meta');
       await checkTip(store);
       if (st.ledger.length) meta.put([...(await req(meta.get('asides')) || []), { at: new Date().toISOString(), ledger: st.ledger, ...extra }], 'asides');
+      also?.(meta);
       store.clear();
       rows.forEach((r, i) => store.add({ ...r, seq: i + 1 }));
     } catch (e) { done.catch(() => {}); tx.abort(); throw e; }

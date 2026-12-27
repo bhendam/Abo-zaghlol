@@ -134,7 +134,7 @@ const toSt=(a,v)=>{const n=S.fnd;S.fnd=0;H.show('reports',r=>r.open(a,v,'screens
 X2.st=v=>toSt('st',v);X2.stb=v=>toSt('stb',v); // stb: كشف البكش على طول
 {const s0=SG;SG=()=>{const L=s0();L.splice(-1,0,['shp','pdf','شكل التقارير','محتوى كل ورقة وترتيبها، والختم والتوقيع',SHAPES.map(([k,ic,t])=>['shp',k,ic,t,'',''])]);return L}}
 // رقم النسخة باين من غير فتح القسم
-{const s1=SG;SG=()=>s1().map(g=>g[0]=='lk'?[...g.slice(0,3),`${g[3]} · نسخة ${V0}`,...g.slice(4)]:g)}
+{const s1=SG;SG=()=>s1().map(g=>g[0]=='lk'?[...g.slice(0,3),`الألوان والنسخ ومسح البيانات · نسخة ${V0}`,...g.slice(4)]:g)}
 IC.pdf='M7 3h12l6 6v20H7zM19 3v6h6M12 16h8M12 22h8';
 X2.spdf=v=>H.show('reports',r=>r.open('spdf',v,'screens'));
 X2.swa=v=>{H.loaded('reports').then(r=>r.setWa(v)).catch(e=>{tell(words(e));draw()})};
