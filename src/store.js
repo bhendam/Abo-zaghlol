@@ -3,7 +3,7 @@ import { BookError, fail } from './errors.js';
 import { derive } from './derive.js';
 import { appendChecked } from './rules.js';
 import { chain, verifyChain } from './chain.js';
-import { exportBook, pack, inspectImport, planImport, planReplace, backupStatus, backupDue, newerMark } from './backup.js';
+import { exportBook, pack, inspectImport, planImport, planReplace, backupStatus, backupDue, newerMark, aboutBook, readDamaged } from './backup.js';
 import { planRecover } from './recover.js';
 import { preview } from './preview.js';
 import { alerts } from './alerts.js';
@@ -117,11 +117,12 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
       });
     },
     // سجل تالف: list وlost وmissing من recover.js قبل أي كتابة. text نسخة سليمة، أو من غيرها
-    inspectRecover: text => planRecover(st.ledger, text),
+    // from: ملف متعلّم تالف، لما الموبايل نفسه ضاع بعد التلف. على دفتر فاضي بس
+    inspectRecover: async (text, { from } = {}) => planRecover(await rowsOf(from), text),
     // accept: كام عملية وحركة هتضيع. اللي ضاع بيتحفظ مع السجل القديم على جنب
-    async recover(text, { accept } = {}) {
+    async recover(text, { accept, from } = {}) {
       return inLine(async () => {
-        const r = await planRecover(st.ledger, text);
+        const r = await planRecover(await rowsOf(from), text);
         if (accept !== r.lost.length + r.missing) fail('CONFIRM', 'أكّد إنك شفت اللي هيضيع ومحتاج يتكتب تاني', r);
         await swap(r.list, { lost: r.lost, missing: r.missing });
         return r.list.length;
@@ -132,7 +133,7 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
     // file مضغوط، وبيتفحص قبل ما يخرج. التالف باسم متعلّم وملف لوحده، ومابيشيلش نسخة سليمة
     async prepareBackup() {
       const ledger = st.ledger, damaged = !(await check()).ok, at = new Date().toISOString();
-      return { file: await pack(exportBook(ledger, { damaged: damaged || undefined })), name: `daftar2-${at.slice(0, 10)}-${at.slice(11, 19).replaceAll(':', '')}${damaged ? '-damaged' : ''}.json.gz`, damaged, token: { lastId: ledger.at(-1)?.id, damaged } };
+      return { file: await pack(exportBook(ledger, { damaged: damaged || undefined })), name: `daftar2-${at.slice(0, 10)}-${at.slice(11, 19).replaceAll(':', '')}${damaged ? '-damaged' : ''}.json.gz`, damaged, token: { lastId: ledger.at(-1)?.id, damaged }, about: aboutBook(ledger, damaged) };
     },
     // بعد تأكيد الوصول بس. رفع فشل = ماتتندهش، فالعدّ يفضل زي ما هو
     confirmBackup: ({ damaged, ...token }, via) => putMeta('backups', () => {
@@ -142,6 +143,11 @@ export async function openStore({ name: DB = 'daftar2' } = {}) {
     }, next => { marks = next; }),
   };
 
+  function rowsOf(from) {
+    if (!from) return st.ledger;
+    if (st.ledger.length) fail('DIVERGED', 'الملف مش تكملة للي على الموبايل، فماينفعش يتدمج');
+    return readDamaged(from);
+  }
   const isDamaged = () => st.broken || st.health?.ok === false;
   async function check() {
     const mine = epoch, health = await st.verify();

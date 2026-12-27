@@ -13,6 +13,7 @@ import { makeBook } from './book.js';
 import { formal } from './words.js';
 import * as figures from './figures.js';
 import { shareFile, download, pickFile } from './files.js';
+import { makeCloud } from './cloud.js';
 
 const VERSION = '%VERSION%', NAME = '%NAME%';
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
@@ -20,7 +21,11 @@ const sample = q.has('sample'), DB = sample ? 'daftar2-sample' : 'daftar2', KEY 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf = new Intl.NumberFormat('en-US'), num = v => nf.format(v);
 const ops = n => n === 1 ? 'حركة واحدة' : n === 2 ? 'حركتين' : `${num(n)} ${n < 11 ? 'حركات' : 'حركة'}`;
+// رجوع من صفحة جوجل: الرد بيتاخد من العنوان وبيتشال منه على طول
+const here = new URL('./', location.href).href, reply = q.get('state') && (q.has('code') || q.has('error')) ? q : null;
+if (reply) history.replaceState(null, '', here);
 const day = at => { const d = new Date(at); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`; };
+const stamp = at => { const d = new Date(at), h = d.getHours(); return `${day(at)} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'ص' : 'م'}`; };
 const box = { get: k => localStorage.getItem(k === 'wal' ? KEY + 'wal' : k), set: (k, v) => { k = k === 'wal' ? KEY + 'wal' : k; v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } };
 
 // آخر حفظة وصلت الدفتر، بره قاعدة البيانات: من غيرها القص من الآخر أو قاعدة فاضية مايبانوش عند الفتح
@@ -42,7 +47,7 @@ async function missing() {
     const empty = !st.ledger.length;
     const v = await ask({ t: empty ? 'الدفتر غير موجود على الهاتف' : 'حركات ناقصة من الدفتر', x: `آخر حفظ ${day(m.at)} كان فيه ${ops(m.n)}، و${empty ? 'الدفتر الآن فارغ' : `الموجود الآن ${ops(st.ledger.length)}`}.\nاسترجع آخر نسخة محفوظة قبل أي تسجيل جديد.`, b: [['file', 'استرجاع نسخة'], ['go', empty ? 'البدء بدفتر فارغ' : 'المتابعة بدونها', 'no']], no: '' });
     if (v === 'go') { write(LOST, m); break; }
-    if (v === 'file') try { const f = await pickFile($('#file')), was = st.ledger.at(-1)?.hash; if (f) { await restoreText(/\.gz$/i.test(f.name) ? f : await f.text()); if (st.ledger.at(-1)?.hash !== was) { if (!holds(m)) write(LOST, m); break; } } } catch (e) { console.error(e); await tellUser('لم تتم العملية', formal(e.message)); }
+    if (v === 'file') try { const was = st.ledger.at(-1)?.hash, f = await getFile(); if (f) await restoreText(f); if (f || st.ledger.at(-1)?.hash !== was) { if (st.ledger.at(-1)?.hash !== was) { if (!holds(m)) write(LOST, m); break; } } } catch (e) { console.error(e); await tellUser('لم تتم العملية', formal(e.message)); }
   }
   checked = true; mark();
 }
@@ -105,10 +110,35 @@ addEventListener('popstate', () => {
 });
 
 /* ---- النسخ ---- */
-const backup = () => { const a = st.shared, b = st.backup; return b.at && (!a.at || b.at > a.at) ? b : a; };
+const cloud = makeCloud({ store: () => st, box: localStorage, key: KEY + 'drive', sample, here, changed: () => soft(), recover: (text, from) => recoverWith(text, from), ui: { ask, tellUser, ops, stamp, esc, words: m => formal(m || '') } });
+// النسخة بتترفع والمستخدم بيكتب: الشاشة المفتوحة تترسم تاني بس لو مافيش خانة مفتوحة، عشان الكيبورد مايقفلش
+let seen = '';
+function soft() {
+  strip();
+  const s = JSON.stringify([cloud.info(), cloud.status()]);
+  if (s === seen) return;
+  seen = s;
+  for (const [n, v] of Object.entries(views)) if (v.api) {
+    if (n !== now) v.stale = true;
+    else if (!book.busy && !closeDlg && !/^(INPUT|TEXTAREA|SELECT)$/.test(v.f.contentDocument.activeElement?.tagName)) v.api.refresh();
+  }
+}
+// ملف النسخة: من Drive لو مربوط، أو من الموبايل. بيتقري كله هنا، مضغوط أو لأ مهما كان اسمه
+async function getFile() {
+  if (cloud.linked) {
+    const v = await ask({ t: 'استرجاع نسخة', b: [['drive', 'من Google Drive'], ['file', 'من ملف على الهاتف']] });
+    if (!v) return null;
+    if (v === 'drive') return cloud.pick();
+  }
+  const f = await pickFile($('#file'));
+  return f && new Blob([await f.arrayBuffer()]);
+}
+const backup = () => { if (cloud.linked) return cloud.status(); const a = st.shared, b = st.backup; return b.at && (!a.at || b.at > a.at) ? b : a; };
 let working = false;
 const once = f => async (...a) => { if (working) return; working = true; try { return await f(...a); } catch (e) { console.error(e); await tellUser('لم تتم العملية', formal(e.message)); } finally { working = false; refreshAll(); } };
-const backupNow = once(async () => {
+const backupNow = once(() => cloud.linked && st.ledger.length ? cloud.send() : saveFile());
+const backupFile = once(() => saveFile());
+async function saveFile() {
   if (!st.ledger.length) return tellUser('الدفتر فارغ', 'لا يوجد ما يُحفظ.');
   const { token, damaged } = await st.prepareBackup(), at = new Date(), p = n => String(n).padStart(2, '0');
   // نص عادي بامتداد txt: قايمة المشاركة في أندرويد بترفض gz و json
@@ -123,7 +153,7 @@ const backupNow = once(async () => {
     if (!await ask({ t: 'هل نزل الملف؟', x: `${how === 'share' ? 'المشاركة غير متاحة هنا، فنزل الملف على الهاتف.\n' : ''}تأكد من وجود «${file.name}» في التنزيلات.`, b: [['y', 'نعم، الملف موجود']], no: 'لا' })) return;
   }
   await st.confirmBackup(token, 'share');
-});
+}
 const TYPE = { sale: 'فاتورة بيع', collection: 'تحصيل', discount: 'خصم', forgive: 'سماح', farm_payment: 'دفع لمزرعة', driver_payment: 'دفع لسائق', driver_advance: 'سلفة سائق', factory_payment: 'دفع لمصنع ثلج', ice: 'ثلج', trip: 'رحلة', expense: 'مصروف مزرعة', company_expense: 'مصروف شركة', box: 'حركة بكش', box_swap: 'استبدال تالف', box_fix: 'تصحيح بكش', audit: 'جرد', settlement: 'تصفية', cycle_open: 'فتح دورة', opening_cash: 'رصيد افتتاحي', opening_box: 'بكش افتتاحي', entity: 'اسم', void: 'إلغاء', day_delivery: 'تسليم يوم', feed_bill: 'فاتورة علف', feed_line: 'بند علف', feed_batch: 'تشغيلة علف', feed_sale: 'توزيع علف', feed_return: 'مرتجع علف', feed_collection: 'دفعة عميل علف', feed_payment: 'دفع لمورد علف', feed_deduct: 'خصم علف', feed_close: 'إغلاق دورة علف', feed_order: 'طلب علف', feed_trip: 'رحلة علف', feed_waste: 'هالك خامات' };
 const lostList = L => L.length ? `<ul>${L.slice(0, 20).map(r => `<li>${esc(r.date || '')} ${TYPE[r.type] || 'حركة'}${r.name ? ' ' + esc(r.name) : ''}${r.amount ? ' ' + num(r.amount / 100) : ''}</li>`).join('')}</ul>${L.length > 20 ? `<p>و${num(L.length - 20)} غيرها.</p>` : ''}` : '';
 const broken = () => st.broken || st.health?.ok === false;
@@ -133,25 +163,25 @@ const restoreText = async text => {
   if (look.mode === 'nothing') return tellUser('لا جديد في الملف', 'كل ما في الملف موجود في الدفتر.');
   const info = `الملف: ${ops(f.count ?? 0)}${f.last ? `، آخرها ${day(f.last)}` : ''}.\nالدفتر الحالي: ${ops(look.mine.count)}${look.mine.last ? `، آخرها ${day(look.mine.last)}` : ''}.`;
   if (look.mode === 'merge') {
-    if (!await ask({ t: 'إضافة الناقص من الملف', x: info + '\nيُكمل الملف نفس الدفتر، ولا يُحذف شيء.', b: [['y', 'إضافة']] })) return;
+    if (!await ask(look.mine.count ? { t: 'إضافة الناقص من الملف', x: info + '\nيُكمل الملف نفس الدفتر، ولا يُحذف شيء.', b: [['y', 'إضافة']] } : { t: 'استرجاع الدفتر', x: info.split('\n')[0], b: [['y', 'استرجاع']] })) return;
     const n = await st.importText(text);
     await st.checking;
-    return tellUser('تم الاسترجاع', `أُضيفت ${ops(n)}.`);
+    return tellUser('تم الاسترجاع', look.mine.count ? `أُضيفت ${ops(n)}.` : `الدفتر الآن: ${ops(n)}.`);
   }
   if (!await ask({ t: st.ledger.length ? 'استبدال الدفتر الحالي' : 'استرجاع الدفتر', x: info + (look.leaving ? `\n${ops(look.leaving)} في الدفتر الحالي غير موجودة في الملف، وستخرج من الحسابات. تبقى محفوظة في «نسخ مستبدلة».` : ''), b: [['y', st.ledger.length ? 'استبدال' : 'استرجاع', look.leaving ? 'no' : 'go']] })) return;
   await st.replaceBook(text, { accept: look.leaving });
   return tellUser('تم الاسترجاع', `الدفتر الآن: ${ops(st.ledger.length)}.`);
 };
-async function recoverWith(text) {
-  const r = await st.inspectRecover(text), lost = r.lost.length + r.missing;
+async function recoverWith(text, from) {
+  const r = await st.inspectRecover(text, { from }), lost = r.lost.length + r.missing;
   if (!await ask({ t: 'إصلاح الدفتر', x: `يرجع الدفتر بـ ${ops(r.list.length)}.${lost ? `\nيُفقد ${ops(lost)}، وتُكتب من جديد:` : '\nلا يُفقد شيء.'}`, html: lostList(r.lost.flatMap(l => l.recs)), b: [['y', 'إصلاح']] })) return;
-  await st.recover(text, { accept: lost });
-  return tellUser('تم الإصلاح', 'الدفتر القديم محفوظ في «نسخ مستبدلة».');
+  await st.recover(text, { accept: lost, from });
+  return tellUser('تم الإصلاح', from ? `الدفتر الآن: ${ops(st.ledger.length)}.` : 'الدفتر القديم محفوظ في «نسخ مستبدلة».');
 }
 const restore = once(async () => {
   if (!st.canWrite) return tellUser('غير متاح', 'البرنامج مفتوح في مكان آخر.');
-  const f = await pickFile($('#file'));
-  if (f) await restoreText(/\.gz$/i.test(f.name) ? f : await f.text());
+  const f = await getFile();
+  if (f) await restoreText(f);
 });
 const asides = once(async () => {
   const L = await st.asides();
@@ -168,23 +198,24 @@ function strip() {
   else if (!st.canWrite) R.push(['', 'البرنامج مفتوح في مكان آخر. هذه للقراءة فقط.']);
   if (broken()) R.push(['bad', st.broken ? 'الدفتر تالف ولا يُقرأ. استرجع آخر نسخة.' : 'جزء من الدفتر تالف. التسجيل مستمر.', 'fix', 'إصلاح']);
   if (checked && read(LOST)) R.push(['bad', 'توجد حركات مفقودة من الدفتر.', 'lost', 'استرجاع']);
+  const w = cloud.warn(); if (w) R.push(w);
   if (sample) R.push(['', 'دفتر تجربة، بيانات متخيّلة', 'real', 'خروج']);
   $('#strip').innerHTML = R.map(([c, t, a, l]) => `<div class="${c}" role="status"><span>${t}</span>${a ? `<button data-a="${a}">${l}</button>` : ''}</div>`).join('');
 }
-$('#strip').onclick = e => ({ reload: () => location.reload(), real: () => openSample(false), lost: once(async () => {
+$('#strip').onclick = e => ({ drive: once(cloud.fix), reload: () => location.reload(), real: () => openSample(false), lost: once(async () => {
   const m = read(LOST), v = await ask({ t: 'حركات مفقودة من الدفتر', x: `حفظ ${day(m.at)} كان فيه ${ops(m.n)}.`, b: [['file', 'استرجاع نسخة'], ['hide', 'لا توجد نسخة، إخفاء التنبيه', 'no']] });
   if (v === 'hide') { write(LOST, null); strip(); }
-  if (v === 'file') { const f = await pickFile($('#file')); if (f) { await restoreText(/\.gz$/i.test(f.name) ? f : await f.text()); strip(); } }
+  if (v === 'file') { const f = await getFile(); if (f) await restoreText(f); strip(); }
 }), fix: once(async () => {
   const how = await ask({ t: 'إصلاح الدفتر', x: 'الأفضل إصلاحه بآخر نسخة محفوظة.', b: [['file', 'اختيار نسخة محفوظة'], ...(st.broken ? [] : [['self', 'إصلاح بدون نسخة']])] });
   if (how === 'self') return recoverWith();
-  if (how === 'file') { const f = await pickFile($('#file')); if (f) return recoverWith(/\.gz$/i.test(f.name) ? f : await f.text()); }
+  if (how === 'file') { const f = await getFile(); if (f) return recoverWith(f); }
 }) })[e.target.dataset.a]?.();
 function openSample(on) { const u = new URL(location.href); u.search = on ? '?sample' : ''; location.replace(u); }
 
 const HOST = window.HOST = {
   version: VERSION, name: NAME, sample, key: KEY, project, stepsOf, confirmSteps, commissionOf: money.commissionOf,
-  engine: { ...derive, ...feed, ...feedBook, ...feedMonths, ...money, alerts }, figures, ask, show, backup, backupNow, restore, asides, openSample, api: n => views[n]?.api, guard: arm, shareFile, download, theme,
+  engine: { ...derive, ...feed, ...feedBook, ...feedMonths, ...money, alerts }, figures, ask, show, backup, backupNow, backupFile, restore, cloud: { info: cloud.info, connect: once(cloud.connect), unlink: once(cloud.unlink) }, asides, openSample, api: n => views[n]?.api, guard: arm, shareFile, download, theme,
   loaded: load, // شاشة تجهز من غير ما تظهر
   words: e => formal(e.message),
   run: async (steps, from) => { try { return await book.run(steps, { from }); } catch (e) { if (typeof e.code !== 'string') { console.error(e); throw Object.assign(new Error('لم تُحفظ العملية. حاول مرة أخرى.'), { code: 'WRITE' }); } e.message = formal(e.message || ''); throw e; } },
@@ -209,9 +240,9 @@ async function boot() {
   if (sample && !st.ledger.length && st.canWrite) { $('#sp').textContent = 'تجهيز دفتر التجربة'; const { fillSample } = await import('./sample.js'); await fillSample(st, stepsOf); }
   if (st.canWrite) await missing();
   const r = await book.recover();
-  book.onChange(({ from }) => { strip(); refreshAll(from); });
+  book.onChange(({ from }) => { strip(); refreshAll(from); setTimeout(cloud.tick, 1500); });
   let was = ''; // أي تغيير في حالة الدفتر نفسها، مش حركة
-  st.onChange(() => { if (st.canWrite && !checked && !closeDlg) missing().then(strip); mark(); const s = [st.canWrite, st.closed, st.broken, st.health?.ok, st.backup.at, st.shared.at].join(); if (s !== was) { was = s; strip(); if (!book.busy) refreshAll(); } });
+  st.onChange(() => { if (st.canWrite && !checked && !closeDlg) missing().then(strip); mark(); const s = [st.canWrite, st.closed, st.broken, st.health?.ok, st.shared.at].join(); if (s !== was) { was = s; strip(); if (!book.busy) refreshAll(); } });
   strip();
   st.persisting.then(v => { persisted = v; });
   st.asides().then(L => { asideN = L.length; });
@@ -220,6 +251,11 @@ async function boot() {
   if (last === 'feed') await show('feed'); // يفتح على آخر قسم: السمك أو العلف
   $('#splash').remove();
   if (r.lost) await tellUser('عملية لم تُحفظ', 'آخر عملية قبل إغلاق البرنامج لم تُحفظ. راجعها واكتبها من جديد.');
+  if (reply && await cloud.back(reply) === 'restore') await once(async () => { const f = await cloud.pick(); if (f) await restoreText(f); })();
+  cloud.tick();
+  addEventListener('online', cloud.online);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cloud.tick(); });
+  setInterval(cloud.tick, 5 * 60e3);
 }
 async function worker() {
   if (!('serviceWorker' in navigator)) return;
