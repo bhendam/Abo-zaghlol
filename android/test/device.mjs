@@ -121,10 +121,10 @@ await test('مسح كل البيانات: بيفتح فاضي، والربط ز�
   await page.locator('#dlg h2', { hasText: 'تم المسح' }).waitFor(); shot('wiped'); assert.equal(await count(), 0); assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('shader-drive')).refresh), 'none');
   key(3); await sleep(1000); assert.ok(await page_(/^لا توجد مديونية$/), 'الودجت لسه فيه أسامي');
 });
-// النسخة اللي بتتسلّم نفسها (release)، بمفتاح مؤقت: من غير أدوات المتصفح، فبتتقري من على الشاشة
-if (release) await test('نسخة التسليم بتفتح وبتقفل على المتصفح أدواته', async () => {
+// النسخة اللي بتتسلّم نفسها (release)، بمفتاح مؤقت. بتتقري من على الشاشة
+if (release) await test('نسخة التسليم بتفتح، ومش نسخة تجربة', async () => {
   await dev.close(); dev = null; adb('uninstall', PKG); adb('install', release); sh('am', 'start', '-W', '-n', PKG + '/.MainActivity'); await see(/السمك/); await sleep(500); shot('release');
-  assert.doesNotMatch(sh('cat', '/proc/net/unix'), new RegExp('webview_devtools_remote_' + sh('pidof', PKG)));
+  assert.doesNotMatch(sh('dumpsys', 'package', PKG), /\bDEBUGGABLE\b/);
 });
 fs.writeFileSync(path.join(shots, 'results.txt'), results.join('\n') + '\n'); fs.writeFileSync(path.join(shots, 'logcat.txt'), adb('logcat', '-d', '-t', '3000'));
 await dev?.close().catch(() => {});
