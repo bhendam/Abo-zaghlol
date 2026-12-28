@@ -34,6 +34,8 @@ async function attach() {
 const die = async () => { const p = sh('pidof', PKG, '||', 'true'); if (p) sh('su', '0', 'kill', '-9', p); await sleep(1500); };
 const start = async () => { sh('am', 'start', '-W', '-n', PKG + '/.MainActivity'); return attach(); };
 const run = (op, input) => page.evaluate(async ([op, input]) => { const t = HOST.book.begin().add([{ op, input }]); await HOST.book.commit(t, { from: 'test' }); }, [op, input]);
+// كلام الورقة المفتوحة، ومعاه المكتوب في الخانات: اسم الجهة جوه خانة البحث
+const said = f => f.locator('.ov').evaluate(o => o.innerText + '\n' + [...o.querySelectorAll('input')].map(i => i.value).join('\n'));
 const count = () => page.evaluate(() => HOST.store.ledger.length);
 
 // الجهاز الوهمي البطيء بيطلّع «Pixel Launcher isn't responding» فوق كل حاجة وتاخد الضغطات. بنقفل بتاعة أندرويد بس، ولو على الشادر نفسه تبقى غلطة
@@ -94,13 +96,13 @@ await test('الودجتين: بيتضافوا، ونفس الأرقام، وا�
   assert.ok(await page_(/^مبيع الأول$/), 'سطر المبيع مش ظاهر'); shot('buyers'); const s = screen();
   const row = s.find(n => n.text === 'مبيع الأول'); assert.ok(row, 'سطر المبيع مش ظاهر'); assert.ok(s.some(n => n.text === '12,500')); assert.ok(s.some(n => n.text === '23,300.5'), 'الإجمالي');
   tap(s.filter(n => n.text === 'تحصيل').sort((a, b) => Math.abs(a.y - row.y) - Math.abs(b.y - row.y))[0]);
-  await until(() => /shader/.test(front()), 'التطبيق اتفتح'); await attach(); const f = () => page.frames().find(x => x.url().includes('screens.html')); await f().locator('.ov').waitFor(); assert.match(await f().locator('.ov').innerText(), /مبيع الأول/); await sleep(500); shot('collect');
+  await until(() => /shader/.test(front()), 'التطبيق اتفتح'); await attach(); const f = () => page.frames().find(x => x.url().includes('screens.html')); await f().locator('.ov').waitFor(); assert.match(await said(f()), /مبيع الأول/); await sleep(500); shot('collect');
   await f().locator('.ov [data-n=n]').first().fill('2500'); await sleep(600); await f().locator('[data-a=save]:not([disabled])').first().click(); await sleep(800);
   assert.equal(await page.evaluate(() => HOST.book.state.cash.get('m1')), 1000000); key(3); await sleep(2000);
   assert.ok(await page_(/^10,000$/), 'الودجت بعد التحصيل'); shot('buyers-after'); assert.ok(await see(/^20,800\.5$/, 'الإجمالي بعد التحصيل'));
   // والتطبيق مقفول خالص
   await die(); key(3); await sleep(1000); const r2 = await page_(/^مبيع التاني$/), s2 = screen(); assert.ok(r2, 'الودجت بعد قفل التطبيق'); shot('killed');
-  tap(s2.filter(n => n.text === 'تحصيل').sort((a, b) => Math.abs(a.y - r2.y) - Math.abs(b.y - r2.y))[0]); await until(() => /shader/.test(front()), 'فتح من مقفول'); await attach(); await f().locator('.ov').waitFor(); assert.match(await f().locator('.ov').innerText(), /مبيع التاني/);
+  tap(s2.filter(n => n.text === 'تحصيل').sort((a, b) => Math.abs(a.y - r2.y) - Math.abs(b.y - r2.y))[0]); await until(() => /shader/.test(front()), 'فتح من مقفول'); await attach(); await f().locator('.ov').waitFor(); assert.match(await said(f()), /مبيع التاني/);
 });
 await test('الربط: صفحة كروم بتسلّم الرد للتطبيق', async () => {
   await start(); sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', "'shader://oauth?state=apk.zz&code=1'"); await sleep(2500); await attach(); assert.equal(page.url(), HOME); assert.equal(await page.locator('#dlg:not([hidden])').count(), 0);
