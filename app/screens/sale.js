@@ -1,7 +1,7 @@
 // ---- شكل واحد لكل العمليات، زي البرنامج القديم: كل الخانات في مكانها من الأول، وكيبورد الموبايل، وتحتها آخر الحركات بتعديل وحذف ----
 const cp=(a,v,t,on,x='')=>B(a,v,t+(x?` <small>${x}</small>`:''),'cp'+(on?' on':''),`aria-pressed="${!!on}"`);
 // خانة رقم. act هي اللي بتعرف كل مفتاح بيقرا ويكتب فين
-const mnK=(d,k)=>/^(pr|ff|sp|fp|cost|xs|pc|fe)$/.test(k)||/^[ptsc]:/.test(k)||k=='n'&&!!OPS[d.op].m;
+const mnK=(d,k)=>/^(pr|ff|sp|fp|cost|xs|pc|fe)$/.test(k)||/^[ptscr]:/.test(k)||k=='n'&&!!OPS[d.op].m;
 const nI=(d,k,al,v,ph='',c='',raw=0)=>`<input class="fd nu ${c}" data-n="${esc(k)}" value="${raw?esc(v):v===''||v==null?'':blN(v)}" placeholder="${ph}" aria-label="${esc(al)}" inputmode="${mnK(d,k)?'decimal':'numeric'}" autocomplete="off" enterkeyhint="next">`;
 const misK=d=>d.er?parts(d).filter(p=>!p.ok&&!p.opt).map(p=>p.k):[];
 // صف أسامي: البحث جنب العنوان، والأكتر استعمالًا ظاهر، واللي متختار مايختفيش
@@ -45,7 +45,7 @@ const AG={sale:'حفظ وفاتورة أخرى',out:'حفظ وصادر آخر',i
 const agK=d=>({drv:d.drv||'',drvT:1,...(['sale','emp','mf','ff','mm'].includes(d.op)?{a:d.a}:{}),...(d.op=='trip'?{b:d.b,r:d.r,n:String(X.E[d.r]?.sf||'')}:{}),...(d.op=='ice'?{i:d.i,idr:d.idr,fp:d.fp,sp:d.sp}:{})});
 const foot=d=>{if(d.askD&&d.askD==d.date&&oldD(d))return askB(d);const ok=ready(d),o=d.op,del=d.rep?B('dlq',d.rep,'حذف','rd'):'',W=ftW(d)||(d.er&&!ok?`<p class="wn er" role="alert">${miss(d)}</p>`:'');
  if(kpQ(d))return`<div class="ft">${W}${kpB(d,kpQ(d))}<div class="fxb">${del}</div></div>`;
- if(['px','exp','settle'].includes(o)&&!d.rep){if(o=='px'?!pxL().length:!d.a||o=='exp'&&(!xdO(d)||xdL(d))||o=='exp'&&!ok&&!pendC(d).length&&dayS(d.a,d.date).ok)return'';return`<div class="ft">${W}<button type="button" class="go wide" data-a="save" data-v="" ${ok?'':'disabled'}>${ok?goT(d):miss(d)}</button></div>`}
+ if(['px','exp','settle'].includes(o)&&!d.rep){if(o=='px'?!pxL().length:!d.a||o=='exp'&&(!xdO(d)||xdL(d))||o=='exp'&&!ok&&!svX(d).length&&!pendC(d).length&&dayS(d.a,d.date).ok)return'';return`<div class="ft">${W}<button type="button" class="go wide" data-a="save" data-v="" ${ok?'':'disabled'}>${ok?goT(d):miss(d)}</button></div>`}
  return`<div class="ft">${W}<div class="fxb">${B('save','',d.rep?goT(d):'حفظ','go')}${d.rep?del:d.inl&&AG[o]?B('save','g',AG[o]):''}</div></div>`};
 const sheet=d=>`<div class="fl g-${grp(d.op)}"><div class="et${d.rep?' edb':''}"><h2>${d.rep?'تعديل '+ttl(d):OPS[d.op].t}</h2>${B('close','','إلغاء','edx1')}</div><div class="bd"><div class="fm">${form(d)}</div></div>${foot(d)}</div>`;
 // ---- آخر الحركات تحت الفورم: سطر نحيف، و«تعديل» و«حذف» مكتوبين ----

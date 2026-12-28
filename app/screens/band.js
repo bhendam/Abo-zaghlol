@@ -18,8 +18,8 @@ const CRD=12,crd=(k,t,h,er,c)=>band(k,c||'driver',t,`<div class="crd">${h}</div>
 function fxD(d,a,t,cur){const A=recent('driver','d'),L=cur&&X.E[cur]&&!A.some(e=>e.id==cur)?[X.E[cur],...A]:A;return A.length>CRD?fxN(d,a,t,{P:L,top:A,val:cur,add:'driver',a}):crd(a,t,L.map(e=>cp(a,e.id,esc(e.name),e.id==cur)).join('')+addD(a))}
 // ---- مصاريف التطليع: المزارع النشطة كلها تحت بعض بإجماليها، جوه المزرعة أيام تشغيلها، وجوه اليوم بنوده ----
 // اللي اتكتب ومااتحفظش في يوم بيتركن مسودة لما تتنقل، ويرجع لما ترجع لنفس المزرعة واليوم
-const XF=['tr','ic','q','qt','cv','xd','note','nt','i','sp','fp','idr'],xfH=(a,date)=>S.hold.find(h=>h.op=='exp'&&!h.rep&&h.a==a&&(!date||h.date==date));
-const xfK=d=>{if(d.op!='exp'||d.rep||!d.a||!wrD(d))return;S.hold.push({...d,inl:0,bk:null});Object.assign(d,{tr:{},ic:'',q:'',qt:0,cv:{},xd:[],note:'',nt:0})};
+const XF=['sv','tr','ic','q','qt','cv','xd','note','nt','i','sp','fp','idr'],xfH=(a,date)=>S.hold.find(h=>h.op=='exp'&&!h.rep&&h.a==a&&(!date||h.date==date));
+const xfK=d=>{if(d.op!='exp'||d.rep||!d.a||!wrD(d))return;S.hold.push({...d,inl:0,bk:null});Object.assign(d,{sv:{},tr:{},ic:'',q:'',qt:0,cv:{},xd:[],note:'',nt:0})};
 const xfR=d=>{if(d.op!='exp'||d.rep)return;const h=xfH(d.a,d.date);if(!h)return;S.hold.splice(S.hold.indexOf(h),1);for(const k of XF)d[k]=h[k];d.tc=1};
 const xfN=r=>r.type=='ice'?'ثلج':r.type=='trip'?'نقل':r.cat;
 // اليوم مقفول لحد ما يتضغط. اللي متسجّل فيه حاجة يفتح للقراءة وبزرار تعديل، واللي أول مرة يفتح جاهز للكتابة

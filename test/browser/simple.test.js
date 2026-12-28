@@ -176,3 +176,30 @@ test('مصاريف التطليع: المزارع بإجماليها، والأ�
   await a.put('c:0', 120); await a.save(); await a.page.waitForTimeout(300); const R = (await a.ledger()).slice(k); assert.ok(R.some(r => r.farmId === 'f1' && r.amount === 12000), JSON.stringify(R) + await a.toast()); assert.notDeepEqual(await net(), n0);
   assert.deepEqual(a.errors, []); await c.close();
 });
+
+test('تعديل بنود يوم مصاريف كلها في حفظة واحدة: تصحيحات مش حركات جديدة، وتراجع واحد بيرجّعهم كلهم، وبند التصفية بيتعدّل لوحده', { timeout: 90000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url), day = await a.page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+  await a.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' }); await a.run('setEntity', { entityId: 'd1', kind: 'driver', name: 'سائق' }); await a.run('setEntity', { entityId: 'i1', kind: 'factory', name: 'مصنع', price: 5000, farmPrice: 5500 });
+  await a.run('setEntity', { entityId: 'c1', kind: 'client', name: 'بحري', farmId: 'f1', farmName: 'بحري' }); await a.run('sale', { farmId: 'f1', merchantId: 'm1', boxes: 70, amount: 9600000, date: day }, { openCycle: true });
+  await a.run('setSettings', { farmItems: ['عمال', 'نثريات', 'أكياس'] });
+  const one = async (op, x) => (await a.run(op, { farmId: 'f1', date: day, ...x }))[0].id;
+  const e1 = await one('expense', { category: 'عمال', amount: 25000 }), e2 = await one('expense', { category: 'نثريات', amount: 9000, note: 'ملاحظة' }), t1 = await one('trip', { driverId: 'd1', supplierFare: 60000, farmFare: 80000 }), i1 = await one('ice', { factoryId: 'i1', qty: 40, supplierPrice: 5000, farmPrice: 5500 }); await a.run('confirmIce', { id: i1, farmPrice: 5500 }); await a.run('confirmDay', { farmId: 'f1', date: day });
+  const live = () => a.page.evaluate(() => HOST.book.state.live.filter(r => ['expense', 'trip', 'ice'].includes(r.type)).map(r => [r.type, r.root || r.id, r.amount ?? r.farmFare ?? r.qty, r.note || '', r.driverId || r.factoryId || ''])), sum = async () => JSON.stringify([await a.cash('f1'), await a.cash('d1'), await a.cash('i1'), await live()]);
+  const open = async () => { await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=cash]'); await a.page.waitForTimeout(460); await a.tap('.opc [data-v=exp]'); await a.page.waitForTimeout(460); if (!await a.f.locator('.xf.op').count()) { await a.tap('main [data-a=xfm][data-v=f1]'); await a.page.waitForTimeout(460); } if (!await a.f.locator('.xd1.op').count()) { await a.tap(`main [data-a=xdd][data-v="${day}"]`); await a.page.waitForTimeout(460); } if (await a.f.locator('main .xde').count()) await a.tap('main .xde'); };
+  await open(); const was = await sum(), n = (await a.ledger()).length;
+  // فتح وحفظ من غير تغيير مايسجّلش حاجة
+  assert.equal(await a.f.locator('#body > .ft [data-a=save]:not([disabled])').count(), 0);
+  await a.put('r:' + e1, 300); await a.put('r:' + e2, 95); await a.put('r:' + t1, 850); const i2 = await a.page.evaluate(() => HOST.book.state.live.find(r => r.type === 'ice').id); await a.put('w:' + i2, 50); await a.put('c:2', 40);
+  await a.page.waitForTimeout(300); await a.page.reload(); await a.up(); await open(); assert.equal(await a.val('r:' + e1), '300', 'المكتوب بعد القفل'); assert.equal((await a.ledger()).length, n);
+  await a.save(); await a.page.waitForTimeout(300); const L = (await a.ledger()).slice(n), ed = L.filter(r => r.replaces);
+  assert.equal(new Set(L.map(r => r.opId)).size, 1, 'عملية واحدة'); assert.deepEqual(ed.map(r => r.root).sort(), [e1, e2, t1, i1].sort(), JSON.stringify(L));
+  assert.deepEqual((await live()).map(r => r.slice(0, 4)).sort(), [['expense', e1, 30000, ''], ['expense', e2, 9500, 'ملاحظة'], ['expense', L.find(r => r.type === 'expense' && !r.replaces).id, 4000, ''], ['ice', i1, 50, ''], ['trip', t1, 85000, '']].sort());
+  assert.equal(await a.cash('d1'), 600, 'أجرة السائق ثابتة');
+  await a.tap('.tin [data-a=undo]'); await a.page.waitForTimeout(200); assert.equal(await sum(), was, 'تراجع واحد');
+  // خانة فاضية مش حذف، والحذف بسؤاله
+  await open(); await a.put('r:' + e1, ''); assert.equal(await a.f.locator('#body > .ft [data-a=save]:not([disabled])').count(), 0, 'الفاضي مايتحفظش'); await a.put('r:' + e1, 250);
+  await a.f.locator(`.xd1.op .xdl[data-v="${e2}"]`).click(); await a.page.waitForTimeout(460); await a.f.locator('.askw [data-a=void]').click(); await a.page.waitForTimeout(460); assert.ok(!(await live()).some(r => r[1] === e2)); assert.equal((await live()).length, 3);
+  // بند جوه تصفية: مالوش خانة في اليوم
+  await a.run('settle', { farmId: 'f1', num: 4, den: 96, date: day }); await a.page.reload(); await a.up(); assert.equal(await a.f.locator('[data-n^="r:"]').count(), 0);
+  assert.deepEqual(a.errors, []); await c.close();
+});

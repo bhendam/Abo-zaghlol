@@ -1,7 +1,7 @@
 // ---- عملية اتقطعت: بتفضل فوق في الرئيسية لحد ما تكمّلها أو تمسحها بنفسك ----
 const hasD=d=>!!(d.tc||(d.op=='audit'||d.au?0:d.a||d.b));
 // رحلة وتصفية أرقامهم مقترحة، فبتتعدّ لما يكتب هو (ty)
-const wrD=d=>{const v=o=>Object.values(o||{});return!!(d.note||(['trip','settle'].includes(d.op)?d.ty:[d.n,d.bad,d.cost].some(num))||d.lines?.some(l=>num(l.n)||num(l.pr))||v(d.mq).some(l=>num(l.n)||num(l.bad))||v(d.cv).some(c=>num(c?.n)||c?.t)||v(d.px).some(num)||v(d.tr).some(t=>t?.st)||d.ic||d.qt&&num(d.q)||d.rep&&d.tc)};
+const wrD=d=>{const v=o=>Object.values(o||{});return!!(svX(d).length||d.note||(['trip','settle'].includes(d.op)?d.ty:[d.n,d.bad,d.cost].some(num))||d.lines?.some(l=>num(l.n)||num(l.pr))||v(d.mq).some(l=>num(l.n)||num(l.bad))||v(d.cv).some(c=>num(c?.n)||c?.t)||v(d.px).some(num)||v(d.tr).some(t=>t?.st)||d.ic||d.qt&&num(d.q)||d.rep&&d.tc)};
 const stash=d=>{if(!d||!d.tc||!wrD(d))return;S.hold.push({...d,bk:null});say(`${d.rep?'تعديل ':''}${oT(okK(d))} لم تُحفظ، موجودة في «مسودات»`,0)};
 const unfW=d=>[d.a||d.b?esc(nm(d.a||d.b)):'',d.lines?.length?`${nW(d.lines.length,'مبيع واحد','مبيعين','مبايع')} · ${m$(sum(d.lines,l=>num(l.n)))} بكش`:num(d.n)&&d.op!='settle'?`${m$(num(d.n))} ${OPS[d.op].m?'جنيه':d.op=='ice'?'بلاطة':'بكش'}`:'',d.date!=today()?dm(d.date):''].filter(Boolean).join(' · ');
 const unfL=()=>[...Object.entries(S.fm).filter(([,d])=>wrD(d)).map(([k,d])=>['op',k,d]),...S.hold.map((d,i)=>['held',i,d])].map(([a,v,d])=>`<div class="cd unf g-${grp(d.op)}">${B(a,v,`${I(OPS[d.op].ic)}<span class="tx"><b>${d.rep?'تعديل ':''}${oT(okK(d))}</b><small>${unfW(d)}</small></span><em>متابعة</em>`)}${B('unx',a+'|'+v,I('x'),'ib','aria-label="امسحها"')}</div>`).join('');
