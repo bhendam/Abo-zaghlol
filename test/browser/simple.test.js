@@ -216,3 +216,22 @@ test('مصروف ليوم قديم من أول ضغطة: التاريخ المض
   await farm('f1'); await pick(D[0]); await save('f1', D[0], 333);
   assert.deepEqual(a.errors, []); await c.close();
 });
+
+test('رقم مكتوب ومش محفوظ في يوم متسجّل: بعد مزرعة تانية ورجوع، مسحه مابيقفلش اليوم والرقم الجديد بيتسجّل', { timeout: 90000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url), w = () => a.page.waitForTimeout(460);
+  await a.run('setSettings', { farmItems: ['عمال', 'نثريات', 'أكياس'] });
+  await a.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' });
+  for (const i of [1, 2]) { await a.run('setEntity', { entityId: 'c' + i, kind: 'client', name: 'مزرعة ' + i, farmId: 'f' + i, farmName: 'مزرعة ' + i }); await a.run('sale', { farmId: 'f' + i, merchantId: 'm1', boxes: 70, amount: 9600000 }, { openCycle: true }); }
+  const today = await a.page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+  const farm = async f => { if (!await a.f.locator(`[data-k="xf-${f}"].op`).count()) { await a.tap(`main [data-a=xfm][data-v=${f}]`); await w(); } if (!await a.f.locator('.xd1.op').count()) { await a.tap(`main [data-a=xdd][data-v="${today}"]`); await w(); } };
+  await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=cash]'); await w(); await a.tap('.opc [data-v=exp]'); await w();
+  await farm('f1'); await a.put('c:0', 100); await a.save(); await w();
+  await farm('f1'); assert.equal(await a.f.locator('main [data-n="c:0"]').count(), 0, 'اليوم المتسجّل مقفول بعد الحفظ');
+  await a.tap('main [data-a=xde]'); await w(); const id = await a.page.evaluate(() => HOST.book.state.live.find(r => r.type === 'expense').id), n = (await a.ledger()).length;
+  await a.put('r:' + id, 250); await farm('f2'); await farm('f1');
+  await a.put('r:' + id, 370); await a.save(); await w();
+  await farm('f1'); await a.tap('main [data-a=xde]'); await w(); await a.put('c:2', 250); await farm('f2'); await farm('f1');
+  await a.put('c:2', 480); await a.save(); await w();
+  const r = (await a.ledger()).slice(n).filter(r => r.type === 'expense'); assert.deepEqual(r.map(r => [r.farmId, r.amount, !!r.replaces]), [['f1', 37000, true], ['f1', 48000, false]]);
+  assert.deepEqual(a.errors, []); await c.close();
+});

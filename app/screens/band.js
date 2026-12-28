@@ -23,7 +23,7 @@ const xfK=d=>{if(d.op!='exp'||d.rep||!d.a||!wrD(d))return;S.hold.push({...d,inl:
 const xfR=d=>{if(d.op!='exp'||d.rep)return;const h=xfH(d.a,d.date);if(!h)return;S.hold.splice(S.hold.indexOf(h),1);for(const k of XF)d[k]=h[k];d.tc=1};
 const xfN=r=>r.type=='ice'?'ثلج':r.type=='trip'?'نقل':r.cat;
 // اليوم مقفول لحد ما يتضغط. اللي متسجّل فيه حاجة يفتح للقراءة وبزرار تعديل، واللي أول مرة يفتح جاهز للكتابة
-const xdO=d=>!d.inl||!!d.dop,xdL=d=>d.op=='exp'&&!d.rep&&d.inl&&d.a&&d.dop&&!d.ex&&!wrD(d)&&was(d).length>0;
+const xdO=d=>!d.inl||!!d.dop,xdL=d=>{if(d.op!='exp'||d.rep||!d.inl||!d.a||!d.dop)return false;if(wrD(d))d.ex=1;return!d.ex&&was(d).length>0}; // اللي اتكتب فيه بيفضل مفتوح ولو الخانة اتمسحت
 const xdV=(d,n)=>`<div class="xt xvw">${was(d).map(r=>`<div class="tr0 xe"><b>${r.type=='ice'?'ثلج · '+esc(nm(r.i)):r.type=='trip'?'نقل · '+esc(nm(r.d)):esc(r.cat)+(r.note?' · '+esc(r.note):'')}</b><span class="n">${r.type=='ice'?m$(r.q):''}</span><b class="n">${m$(costOn([r],d.a))}</b><span></span></div>`).join('')}</div>${B('xde','',n?`تعديل وتأكيد <span class="n">${n}</span>`:'تعديل','xde')}`;
 const xfL=d=>{const A=d.inl?plist(d,'a').top.map(e=>e.id).sort((a,b)=>short(a).localeCompare(short(b),'ar')):[],F=d.a&&!A.includes(d.a)?[d.a,...A]:A,iq=iceQ(),tq=tripQ(),DM=dayM(),wn=(f,x)=>[...iq,...tq].filter(t=>t.f==f&&(!x||t.date==x)).length,wt=n=>n?` · <i class="tw">${`<span class="n">${n}</span>`} بانتظار التأكيد</i>`:'';
  const SF=d.inl?of('farm').filter(e=>live(e)&&!F.includes(e.id)&&X.live.some(r=>r.type=='settle'&&r.f==e.id)):[];
