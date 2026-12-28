@@ -43,18 +43,20 @@ test('الودجتين: نفس أرقام الشاشات، وبيتحدّثوا 
   assert.deepEqual(a.errors, []); await c.close();
 });
 
+// اسم الجهة المختارة مكتوب في خانة البحث
+const who = a => a.f.locator('.ov [data-q]').first().inputValue();
 test('تحصيل من الودجت: الشاشة بتفتح على المبيع، والحفظ بينزّل رصيده في الودجت', { timeout: 60000 }, async () => {
   const c = await android(), a = await app(c, s.url); await book(a);
   // التطبيق مفتوح على العلف
   await a.page.evaluate(() => HOST.show('feed')); await press(a, 'coll|m1');
-  await a.f.locator('.ov').waitFor(); assert.match(await a.f.locator('.ov').innerText(), /مبيع أ/);
+  await a.f.locator('.ov').waitFor(); assert.match(await who(a), /مبيع أ/);
   await a.put('n', 2500); await a.save();
   const L = await a.ledger(), r = L.at(-1); assert.deepEqual([r.type, r.merchantId, r.amount], ['collection', 'm1', 250000]);
   assert.equal((await board(a)).buyers.list[0].num, '10,000');
   // التطبيق كان مقفول
-  await a.page.evaluate(() => { sessionStorage.go = 'coll|m2'; }); await a.page.reload(); await a.up(); await a.f.locator('.ov').waitFor(); assert.match(await a.f.locator('.ov').innerText(), /مبيع ب/)
+  await a.page.evaluate(() => { sessionStorage.go = 'coll|m2'; }); await a.page.reload(); await a.up(); await a.f.locator('.ov').waitFor(); assert.match(await who(a), /مبيع ب/)
   // مكتوب ولسه مااتحفظش: بيسأل الأول، ولو رجع بيلاقيه زي ما هو
-  await a.put('n', 77); const w = press(a, 'coll|m1'); await a.page.locator('#dlg h2', { hasText: 'لم تُحفظ' }).waitFor(); await a.dlg(null); await w; assert.equal(await a.val('n'), '77'); assert.match(await a.f.locator('.ov').innerText(), /مبيع ب/);
+  await a.put('n', 77); const w = press(a, 'coll|m1'); await a.page.locator('#dlg h2', { hasText: 'لم تُحفظ' }).waitFor(); await a.dlg(null); await w; assert.equal(await a.val('n'), '77'); assert.match(await who(a), /مبيع ب/);
   const w2 = press(a, 'coll|m1'); await a.dlg('y'); await w2; assert.equal(await a.val('n'), ''); assert.match(await a.f.locator('.ov').innerText(), /عليه 10,000/);
   assert.equal(await a.page.evaluate(() => HOST.back()), true);
   await press(a, 'orders'); assert.match(await a.feed.locator('main').innerText(), /طلب/);

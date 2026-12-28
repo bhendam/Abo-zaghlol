@@ -122,3 +122,30 @@ test('تصفية اتلغت فاتورتها الوحيدة: التأكيد من
   assert.deepEqual(await st(), [[-20000, false]]); assert.equal(await a.cash('f1'), -200);
   assert.deepEqual(a.errors, []); await c.close();
 });
+
+test('اختيار الجهة بالبحث في كل عملية: النتايج بتقفل بعد الاختيار، والاسم بيتكتب، و× يفضّي، والرجوع والمسودة سليمين', { timeout: 180000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url, { path: '/Abo-zaghlol/?sample' }), bad = []; let tried = 0;
+  const q = i => a.f.locator('main .fx [data-q]').nth(i), dd = () => a.f.locator('main .dd').count();
+  for (const [g, o, kd] of OPS) {
+    const name = [g, o, kd].join('/');
+    try {
+      await a.f.locator('nav [data-v=ops]').click(); await a.tap(`.og5 [data-v=${g}]`); await a.page.waitForTimeout(460); await a.tap(`.opc [data-v="${o}"]`); await a.page.waitForTimeout(460); if (kd) { await a.tap(`[data-a=kd][data-v="${kd}"]`); await a.page.waitForTimeout(460); }
+      for (let i = 0; i < await a.f.locator('main .fx [data-q]').count(); i++) {
+        if (await q(i).inputValue()) { await a.f.locator('main .fx .bsb').nth(i).locator('.qx').click(); await a.quiet(); assert.equal(await q(i).inputValue(), '', '× مافضّاش'); }
+        await q(i).click(); await a.f.locator('main .dd .cp:not(.ad1)').first().waitFor({ timeout: 3000 });
+        const opts = a.f.locator('main .dd .cp:not(.ad1)'), pick = opts.nth(Math.min(i + 1, await opts.count() - 1)), want = (await pick.locator('span').first().innerText()).trim();
+        await a.page.keyboard.type(want); await a.page.waitForTimeout(60); assert.ok(await opts.count(), 'مالقاش ' + want);
+        await a.f.locator('main .dd .cp:not(.ad1)', { hasText: want }).first().click(); await a.page.waitForTimeout(250); await a.quiet();
+        assert.equal(await dd(), 0, 'النتايج لسه مفتوحة'); assert.ok((await q(i).inputValue()).includes(want), `${want} ← ${await q(i).inputValue()}`); tried++;
+      }
+    } catch (e) { bad.push(name + ': ' + e.message.slice(0, 300)); await a.page.reload(); await a.up(); }
+  }
+  assert.deepEqual(bad, []); assert.ok(tried >= 19, String(tried));
+  // فاتورة من البحث لحد الحفظ، واسم مش موجود، والخروج من غير اختيار
+  await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=fish]'); await a.page.waitForTimeout(460); await a.tap('.opc [data-v=sale]'); await a.page.waitForTimeout(460);
+  for (const i of [0, 1]) { if (await q(i).inputValue()) await a.f.locator('main .fx .bsb').nth(i).locator('.qx').click(); await q(i).click(); await a.page.keyboard.type('ققققق'); await a.f.locator('main .dd', { hasText: 'لا توجد نتائج' }).waitFor(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.press('Backspace'); await a.f.locator('main .dd .cp:not(.ad1)').nth(1).click(); await a.quiet(); }
+  await a.put('n', 11); await a.put('pr', 7000); const n = (await a.ledger()).length; await a.save(); const r = (await a.ledger()).slice(n).find(x => x.type === 'sale');
+  assert.ok(r?.farmId && r.merchantId && r.boxes === 11, JSON.stringify(r));
+  await q(0).click(); await a.f.locator('main .dd').waitFor(); await a.f.locator('main .fxt, main .fxh').first().click(); await a.page.waitForTimeout(300); assert.equal(await dd(), 0, 'ضغطة بره');
+  assert.deepEqual(a.errors, []); await c.close();
+});

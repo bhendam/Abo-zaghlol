@@ -19,6 +19,7 @@ const fabAt=()=>{const p=$('.pl');if(p)p.style.bottom=($('nav').offsetHeight+($(
 setInterval(()=>{const c=$('#clk');if(c)c.textContent=clock()},15e3);
 function defs(){db.wk??={driver:4,ice:5};db.late??=7;if(S.op&&S.op!='arc')S.op=NK(S.op);db.bk??={i:db.L.length,at:Date.now(),warn:10,auto:20,h:12};if(db.bk.i>db.L.length)db.bk.i=db.L.length;if(['sale,out,in,emp,coll','sale,out,in,emp,coll,settle'].includes(db.plus.join()))db.plus=['sale','out','in','emp','coll','settle','ice']}
 function start(d){d=d||{};let o=d.o;try{o??=JSON.parse(localStorage.getItem('samak2-dash'))}catch{}if(o?.db?.v==11){db=o.db;S.mode=o.mode||''}else db=seed();if(d.S&&o?.db?.v==11)S={...S,...d.S};S.w??='price';S.hold??=[];defs();if(!d.S)try{const k=JSON.parse(localStorage.getItem('samak2-form'));if(k&&o?.db?.v==11)Object.assign(S,{fm:k.F,op:k.op,og:k.og,lo:k.lo,hold:(k.H||[]).filter(d=>!d.rep||db.L.some(r=>r.id==d.rep)&&!db.L.some(r=>r.void==d.rep||r.rep==d.rep))})}catch{}S.ask=0;migF();calc();mark=db.L.length;S.hold=S.hold.filter(wrD);store();bkAuto();draw();document.fonts?.ready.then(fabAt)}
+for(const k of['party','tf']){const f=X2[k];X2[k]=v=>{const d=S.d;f(v);if(S.d==d&&d){d.qo='';d.fs={}}xIn()}}
 const hot=self.claude?.hot;hot?.snapshot(()=>({o:{db,mode:S.mode},S}));hot?.ready?hot.ready(start):start(hot?.data);
 
 // رقم البكش جنب أي مزرعة أو مبيع يفتح حساب بكشه على طول
