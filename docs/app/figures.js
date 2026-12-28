@@ -159,10 +159,10 @@ export function figures(ledger, { today }) {
   const changes = rec => {
     const c = deliveryChanges(ledger, rec), feed = s => new Map(s.live.filter(r => isFeed(r) && r.date === rec.date && shown(r, idx)).map(r => [rootOf(r), r]));
     // المحرك بيقارن السمك بس، وقسم السائقين والتصفية فيهم علف
-    const was = feed(stateAt(ledger, rec.lastId)), now = feed(state), body = r => JSON.stringify([moneyEffects(r), r.routeId, r.clientId]);
-    for (const [root, r] of now) if (!was.has(root)) c.rows.push({ kind: 'added', root, now: r }); else if (body(was.get(root)) !== body(r)) c.rows.push({ kind: 'changed', root, was: was.get(root), now: r });
+    const past = stateAt(ledger, rec.lastId), was = feed(past), now = feed(state), body = (r, x) => JSON.stringify([moneyEffects(r), r.routeId, shown(r, x).cl]); // الاسم من توزيعة الرحلة يومها
+    for (const [root, r] of now) if (!was.has(root)) c.rows.push({ kind: 'added', root, now: r }); else if (body(was.get(root), past.idx) !== body(r, idx)) c.rows.push({ kind: 'changed', root, was: was.get(root), now: r });
     for (const [root, r] of was) if (!now.has(root)) { const n = state.live.find(x => rootOf(x) === root); c.rows.push({ kind: 'removed', root, was: r, now: n && shown(n, idx) ? n : null }); }
-    return { rows: c.rows.map(x => x.kind === 'settlement' ? { kind: x.kind, root: x.root, r: old(x.root), was: x.was.net, now: x.now.net } : { kind: x.kind, root: x.root, was: x.was && shown(x.was, idx), now: x.now && shown(x.now, idx) }), balances: c.balances };
+    return { rows: c.rows.map(x => x.kind === 'settlement' ? { kind: x.kind, root: x.root, r: old(x.root), was: x.was.net, now: x.now.net } : { kind: x.kind, root: x.root, was: x.was && shown(x.was, isFeed(x.was) ? past.idx : idx), now: x.now && shown(x.now, idx) }), balances: c.balances };
   };
 
   const root = new Map(every.filter(r => r.root).map(r => [r.id, r.root]));
