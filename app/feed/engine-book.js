@@ -43,6 +43,8 @@ function engineBook(host){
  const users=id=>{const v=V(),s=v.S.get(id),d=v.dist.find(d=>d.src==id);if(s?.parts.length)return inB(s,v.src,nm,dm);if(s?.outs.length)return outB(s,dm);return d?`موزّع منها على ${B.who(d)}`:v.ret.some(r=>r.dist==id)?'عليها مرتجع':''};
  // كلام الشاشة مكان كلام المحرك، والسؤال اللي محتاج رد بيرجع e.ask
  const wE=e=>B.who({cl:e.clientId,ac:e.farmId||e.clientId}),fA=i=>({farmId:i.ac&&i.ac!=i.cl?i.ac:null});
+ // نقل حركة من حساب دورته اتقفلت: التاريخ مابيحلهاش، الدورة لازم تتفتح الأول
+ const mvA=(o,i,t)=>{const a=i.ac||i.cl;if(o&&o.ac!=a&&!B.acct(o.ac).rows.some(r=>r.id==o.id))bad(`أعد فتح دورة ${B.who(o)} أولًا، ثم انقل ${t}.`)};
  const tell=e=>{const v=V(),o=(e.ids||[]).map(i=>v.R.find(r=>r.rec==i)).find(Boolean);
   if(e.code=='FUTURE')e.ask={t:'التاريخ بعد اليوم',x:dF(e.date),opt:{acceptFuture:true}};
   else if(e.code=='CONFIRM'&&e.closedDelta!=null||e.code=='NOTE')e.ask={t:'العملية في دورة مغلقة',x:e.closedDelta==null?'':(l=>`دورة ${esc(wE(e))}: <b class="n">${mo(l)}</b> ← <b class="n">${mo(l+e.closedDelta)}</b>`)(B.acct(e.farmId||e.clientId).cycles.find(c=>c.id==(v.x.recs.get(e.closeId).root||e.closeId)).left),why:1,opt:e.closedDelta==null?{}:{acceptClosed:e.closedDelta}};
@@ -73,22 +75,27 @@ function engineBook(host){
    return[...i.lines.map(l=>l.off?l.id?ed(l.id,{billId:null,supplierId:OFFICE,date:i.date,...lineEd(l.id,l)}):['feedLine',off(l)]:l.id?ed(l.id,lineEd(l.id,l)):['feedLine',{billId:v.id,date:v.date,...line(l)}]),...gone.map(l=>['cancel',{id:l.rec}]),ed(v.id,{date:i.date,supplierId:i.sup,closed:!i.open,note:N(i.note)})]},
   line(i){const s=V().S.get(i.id),u=users(s.id);if(i.kind!=s.kind&&u&&(s.kind=='f'||i.kind=='s'||i.kind=='f'))bad(`البند ${u}. لا يمكن تغيير نوعه.`);if((s.outs.length||s.sales)&&i.kind!='w')bad(`البند ${u}. لا يمكن تغيير نوعه.`);if(u&&i.kind=='w'&&(i.u||'')!=(s.u||''))bad(`البند ${u}. لا يمكن تغيير وحدته.`);const f=lineEd(i.id,i);return s.inv?[ed(s.id,f),ed(s.inv,{date:i.date,supplierId:i.sup})]:[ed(s.id,{...f,date:i.date,supplierId:i.sup})]},
   batch(i){need(i.type,'اختر نوع العلف');need(i.parts.length+(i.extras?.length||0)+(i.fee?1:0),'أضف بندًا');const f={date:i.date,feedTypeId:i.type,makerId:N(i.maker),kg:N(i.made),salePrice:N(i.sale),note:N(i.note),parts:i.parts.map(p=>({line:p.line,...(p.kg?(u=>u?{qty:u=='pc'?p.kg/1000:p.kg}:{kg:p.kg})(V().S.get(p.line)?.u):p.amt?{amount:p.amt}:{})}))};if(i.extras?.length||i.id&&V().src.get(i.id).extras.length)f.extras=(i.extras||[]).map(e=>e.price?{name:e.name,kg:e.kg,price:e.price}:{name:e.name,amount:e.amt});if(i.id&&!i.made&&users(i.id))bad(`التشغيلة ${users(i.id)}. الكمية المنتجة مطلوبة.`);const id=i.fee&&uuid();if(id)f.parts.push({line:id});return[...(id?[['feedLine',{id,date:i.date,supplierId:need(i.maker,'اختر المصنع'),name:i.fee.name,amount:i.fee.amt}]]:[]),i.id?ed(i.id,f):['feedBatch',f]]},
-  dist(i){i={...i,trs:trsOf(i)};need(i.cl,'اختر العميل');need(i.lines.length,'اختر العلف');return i.lines.map((l,j)=>{const T=j?[]:i.trs,o=l.id&&V().D.get(l.id).trs,f={date:i.date,clientId:i.cl,...fA(i),source:l.src,...qf(V().S.get(l.src),l.kg),price:l.price,note:N(i.note)};const same=JSON.stringify(T.map(t=>[t.drv,t.trip||'',t.fr||0,t.kg||0]))==JSON.stringify((o||[]).map(t=>[t.drv,t.trip||'',t.fr||0,t.kg||0]));if(!same)f.trips=T.length?T.map(t=>({driverId:t.drv,...(t.trip?{routeId:t.trip}:{}),freight:t.fr||0,...(t.kg?{kg:t.kg}:{})})):null;return l.id?ed(l.id,f):['feedSale',f]})},
+  dist(i){for(const l of i.lines)if(l.id)mvA(V().D.get(l.id),i,'التوزيع');i={...i,trs:trsOf(i)};need(i.cl,'اختر العميل');need(i.lines.length,'اختر العلف');return i.lines.map((l,j)=>{const T=j?[]:i.trs,o=l.id&&V().D.get(l.id).trs,f={date:i.date,clientId:i.cl,...fA(i),source:l.src,...qf(V().S.get(l.src),l.kg),price:l.price,note:N(i.note)};const same=JSON.stringify(T.map(t=>[t.drv,t.trip||'',t.fr||0,t.kg||0]))==JSON.stringify((o||[]).map(t=>[t.drv,t.trip||'',t.fr||0,t.kg||0]));if(!same)f.trips=T.length?T.map(t=>({driverId:t.drv,...(t.trip?{routeId:t.trip}:{}),freight:t.fr||0,...(t.kg?{kg:t.kg}:{})})):null;return l.id?ed(l.id,f):['feedSale',f]})},
   ret(i){const d=need(V().D.get(i.dist),'اختر التوزيع'),f={date:i.date,...qr(V().S.get(d.src),i.kg),price:i.price??d.price,note:N(i.note)};if(!i.id)return[['feedReturn',{saleId:d.id,...f}]];const o=V().by.get(i.id);if(o.dist==d.id&&f.price==o.price)delete f.price;return o.dist==d.id?[ed(i.id,f)]:[['cancel',{id:o.rec}],['feedReturn',{saleId:d.id,...f}]]},
   ord(i){const f={date:i.date,clientId:i.cl,...fA(i),feedTypeId:i.type,kg:i.kg,note:N(i.note)};return[i.id?ed(i.id,f):['feedOrder',f]]},
   waste(i){const s=need(V().S.get(i.line),'اختر البند'),f={date:i.date,...(s.u?{qty:s.u=='pc'?i.kg/1000:i.kg}:{kg:i.kg}),note:N(i.note)};return[i.id?ed(i.id,f):['feedWaste',{line:i.line,...f}]]},
   clear:i=>[['feedClear',{source:i.src,date:i.date}]],
   payS(i){const f={date:i.date,supplierId:i.sup,amount:i.amt,note:N(i.note)};return[i.id?ed(i.id,f):['payFeedSupplier',f]]},
-  payC(i){const f={date:i.date,clientId:i.cl,...fA(i),amount:i.amt,note:N(i.note)};return[i.id?ed(i.id,f):['feedCollect',f]]},
+  payC(i){if(i.id)mvA(V().by.get(i.id),i,'الدفعة');const f={date:i.date,clientId:i.cl,...fA(i),amount:i.amt,note:N(i.note)};return[i.id?ed(i.id,f):['feedCollect',f]]},
   haul(i){const f={date:i.date,driverId:i.drv,routeId:N(i.trip),fare:i.amt,note:N(i.note)};return[i.id?ed(i.id,f):['feedTrip',f]]},
   close(i){const c=B.acct(i.ac||i.cl),l=c.rows.at(-1);if(l&&i.date<l.date)bad(`آخر حركة بتاريخ ${dm(l.date)}. اختر تاريخًا بعدها.`);return[['closeFeedCycle',{clientId:i.cl,...fA(i),date:i.date,amount:c.left}]]}};
  const list=(l,f)=>go([['setSettings',{[l]:f(V().s.settings[l]||[])}]]);
+ const nqL=()=>V().s.settings.feedHaulItems,hasN=n=>/نقل/.test(n);
  const B={OFFICE,name:nm,
+  // «بند نقل» علامة على البند في الإعدادات. قبل ما المالك يغيّر أي علامة، البداية من الاسم
+  nq:n=>{const L=nqL();return L?L.includes(n):hasN(n)},
   ents:k=>k=='item'?V().items:k=='maker'?[...V().E.values()].filter(e=>e.maker&&!e.off):[...V().E.values()].filter(e=>e.k==k&&!e.off),
   ent:id=>V().E.get(id)||V().items.find(i=>i.id==id),set:()=>({over:V().s.settings.feedOverPct}),putSet:o=>go([['setSettings',{feedOverPct:o.over}]]),
   async putEnt(e){const v=V(),n=need((e.name||'').trim(),'اكتب الاسم'),sup=e.k=='supplier'||e.k=='maker',twin=[...(e.k=='item'?v.items:v.E.values())].find(x=>(sup?x.k=='supplier':x.k==e.k)&&x.id!=e.id&&!x.off&&norm(x.name)==norm(n));
    if(twin&&!(e.k=='maker'&&!e.id&&!twin.maker))bad(twinT(e.k,twin));
-   if(e.k=='item'){const l=e.kind=='s'?'feedOfficeItems':'feedItems',o=e.id&&v.items.find(i=>i.id==e.id);const us=v.s.settings.feedUnits||[],un0=us.filter(x=>x.name!=(o?.name??n)&&x.name!=n),un1=e.kind!='s'&&e.u?[...un0,{name:n,unit:UE[e.u],...(e.u=='pc'&&e.g?{grams:e.g}:{})}]:un0;if(('u'in e||o&&o.name!=n)&&JSON.stringify(us)!=JSON.stringify(un1)){if(!('u'in e)&&us.some(x=>x.name==o.name))un1.push({...us.find(x=>x.name==o.name),name:n});await go([['setSettings',{feedUnits:un1}]])}if(o&&o.l&&o.l!=l)await list(o.l,L=>L.filter(x=>x!=o.name));await list(l,L=>o&&o.l==l?L.map(x=>x==o.name?n:x):L.includes(n)?L:[...L,n]);return'item:'+n}
+   if(e.k=='item'){const l=e.kind=='s'?'feedOfficeItems':'feedItems',o=e.id&&v.items.find(i=>i.id==e.id);const us=v.s.settings.feedUnits||[],un0=us.filter(x=>x.name!=(o?.name??n)&&x.name!=n),un1=e.kind!='s'&&e.u?[...un0,{name:n,unit:UE[e.u],...(e.u=='pc'&&e.g?{grams:e.g}:{})}]:un0;if(('u'in e||o&&o.name!=n)&&JSON.stringify(us)!=JSON.stringify(un1)){if(!('u'in e)&&us.some(x=>x.name==o.name))un1.push({...us.find(x=>x.name==o.name),name:n});await go([['setSettings',{feedUnits:un1}]])}if(o&&o.l&&o.l!=l)await list(o.l,L=>L.filter(x=>x!=o.name));await list(l,L=>o&&o.l==l?L.map(x=>x==o.name?n:x):L.includes(n)?L:[...L,n]);
+    // العلامة بالاسم: أول تغيير بيكتب القايمة كاملة، والاسم القديم بيفضل بعلامته لأن بنوده القديمة متسجّلة بيه
+    if(e.kind=='s'){const was=B.nq(o?.name??n),on=e.nq??(o?was:hasN(n));if(on!=B.nq(n)){const L=new Set(nqL()||V().items.filter(i=>hasN(i.name)).map(i=>i.name));on?L.add(n):L.delete(n);await go([['setSettings',{feedHaulItems:[...L]}]])}}return'item:'+n}
    const id=e.id||twin?.id||uuid(),old=v.E.get(id),K={client:'client',driver:'driver',supplier:'feed_supplier',maker:'feed_supplier',type:'feed_type',trip:'route'},steps=[];
    if(e.k=='trip'&&!e.price)bad('اكتب سعر الرحلة');
    if(!old||old.name!=n||(e.k=='maker'&&!old.maker)||(e.k=='trip'&&old.price!=e.price))steps.push(['setEntity',{entityId:id,kind:K[e.k],name:n,...(e.k=='maker'?{maker:true}:{}),...(e.k=='trip'?{business:'feed',fare:e.price,...(old||B.ents('trip').length?{}:{isDefault:true})}:{})}]);
@@ -96,6 +103,7 @@ function engineBook(host){
    await go(steps);return id},
   async offEnt(id){const i=V().items.find(i=>i.id==id);if(i){if(i.l)await list(i.l,L=>L.filter(x=>x!=i.name));return}const e=V().x.entities.get(id);await go([['setEntity',{entityId:id,kind:e.kind,archived:true}]])},
   onEnt:id=>go([['setEntity',{entityId:id,kind:V().x.entities.get(id).kind,archived:false}]]),hidden:k=>[...V().E.values()].filter(e=>e.off&&(k=='maker'?e.maker:e.k==k)),
+  grp:id=>V().x.recs.get(id)?.opId||id,
   run:async(op,i,opt)=>go(OP[op](i),opt),
   async cancel(id,opt){const r=V().by.get(id),u=r.t=='inv'?r.lines.map(l=>users(l.id)&&`«${l.item}» ${users(l.id)}`).find(Boolean):users(id);if(u)bad(noX(u));return go([['cancel',{id:r.rec}]],opt)},
   undo:async()=>{const opId=V().x.lastOp;if(opId)return go([['undo',{opId}]])},

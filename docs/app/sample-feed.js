@@ -30,6 +30,12 @@ const inB=(s,src,nm,dm)=>`داخل في ${[...new Set(s.parts.map(p=>p.b))].map(
 const trsOf=r=>r.trs?.length?r.trs:r.drv?[{drv:r.drv,trip:r.trip||'',fr:r.fr||0,kg:0}]:[],trF=L=>({trs:L,drv:L[0]?.drv,trip:L[0]?.trip,fr:sum(L,t=>t.fr)});
 // حسابات العلف عند العميل: كل مزرعة لوحدها، والحساب الشخصي هو العميل نفسه (ac = المزرعة أو العميل).
 // عميل بمزرعة واحدة حسابه واحد من غير سؤال، إلا لو مزرعته اتسجّل عليها علف قبل كده
+// كل إجمالي توزيع بيتكتب مرتين: بدون النقل وبالنقل. الصافي على الأول.
+// نقل الخامات جزء من التوريد: أي خدمة في اسمها «نقل». «التوريد بالنقل» هو التوريد كله وهو اللي في الصافي
+const isNq=s=>s.kind=='s'&&B.nq(s.item||''),nqA=L=>sum(L.filter(isNq),s=>s.amt),supT=(a,q)=>[['التوريد بدون النقل',mo(a-q)],['التوريد بالنقل',mo(a)]];
+// التوزيع والتوريد في جدول واحد. الغامق هو الداخل في الصافي
+const dqT=(a,fr,s,q)=>`<div class="dq"><i></i><small>بدون النقل</small><small>بالنقل</small><small>التوزيع</small><b class="n">${mo(a)}</b><span class="n">${mo(a+(fr||0))}</span><small>التوريد</small><span class="n">${mo(s-q)}</span><b class="n">${mo(s)}</b></div>`;
+const dT=(a,fr)=>[['التوزيع بدون النقل',mo(a)],['التوزيع بالنقل',mo(a+(fr||0))]];
 const PSN='الحساب الشخصي',accB=B=>{
  const has=a=>{const c=B.acct(a);return c.rows.length||c.cycles.length},KS=['rawA','rawK','kg','feed','fr','back','pay','cut','total','left'],by=(k)=>(a,b)=>a[k]<b[k]?-1:a[k]>b[k]?1:0;
  // المزرعة اللي اتعملت مع العميل بتاخد اسمه: تتكتب «مزرعة باسمه» عشان ماتتلخبطش مع حسابه الشخصي

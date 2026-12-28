@@ -128,7 +128,7 @@ const TABS = "[['hand','التسليم'],['kk','الحسابات'],['rp','الت
 // العلف: ملفاته زي ما هي من غير دفتر النموذج وبياناته، والورق بأداة الـPDF بتاعة التقارير
 function feed() {
   const js = ['util', 'engine-book', 'ui', 'far', 'forms', 'pages'].map(f => F(f + '.js')).join('\n') + '\n' + patch(F('papers.js'), [['switchHTML,makeBook,engineBook,seedFeed}', 'switchHTML,engineBook,go(v){ACT.go(v);draw()}}']], 'papers');
-  const html = page(name, F('feed.css'), '<div id="feed"></div>' + script([P('font.js'), 'const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);', P('pdf.js'), "PC.feed=['#8f431b','#fbeadf'];", `const Feed=(()=>{\n${js}\n})();`, M('feed.js')].join('\n')));
+  const html = page(name, S('band.css') + '\n' + F('feed.css'), '<div id="feed"></div>' + script([P('font.js'), 'const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);', P('pdf.js'), "PC.feed=['#8f431b','#fbeadf'];", `const Feed=(()=>{\n${js}\n})();`, M('feed.js')].join('\n')));
   return patch(html, [['<style>', '<style>:root{color-scheme:light dark}html,body{height:100%}body{margin:0}']], 'feed page');
 }
 const MORE = { 'reports.html': reports, 'feed.html': feed };
