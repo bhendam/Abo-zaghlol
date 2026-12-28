@@ -1,4 +1,4 @@
-// تجربة التطبيق على أندرويد (وهمي أو موبايل متوصّل): node device.mjs <debug.apk> <مجلد الصور> [release.apk] [debug النسخة اللي مع صاحب الشغل]
+// تجربة التطبيق على أندرويد (وهمي أو موبايل متوصّل): node device.mjs <debug.apk> <مجلد الصور> [release.apk] [debug النسخ اللي ممكن تكون مع صاحب الشغل]
 // البرنامج نفسه متجرّب في test/browser. هنا اللي أندرويد بيعمله: الفتح، والرجوع، والملفات، والمشاركة، والودجت، والنسخ وهو مقفول.
 import { _android } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-const [apk, shots, release, old] = process.argv.slice(2), PKG = 'io.github.bhendam.shader', HOME = 'https://bhendam.github.io/Abo-zaghlol/';
+const [apk, shots, release, ...owned] = process.argv.slice(2), PKG = 'io.github.bhendam.shader', HOME = 'https://bhendam.github.io/Abo-zaghlol/';
 fs.mkdirSync(shots, { recursive: true });
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 28, timeout: 90000 }), sh = (...a) => adb('shell', ...a).toString().trim();
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
@@ -130,7 +130,7 @@ await test('مسح كل البيانات: بيفتح فاضي، والربط ز�
   key(3); await sleep(1000); assert.ok(await page_(/^لا توجد مديونية$/), 'الودجت لسه فيه أسامي');
 });
 // النسخة اللي على موبايل صاحب الشغل، وفوقها الجديدة: الدفتر والأرصدة والطلبات زي ما هم، والبرنامج نفسه اتغيّر
-if (old) await test('التحديث فوق النسخة اللي مع صاحب الشغل', async () => {
+for (const old of owned) await test('التحديث فوق النسخة اللي مع صاحب الشغل: ' + path.basename(old, '.apk'), async () => {
   await dev?.close().catch(() => {}); dev = null; adb('uninstall', PKG); adb('install', old); await start();
   for (const [entityId, kind, name, x] of [['c', 'client', 'عميل تجربة'], ['f', 'farm', 'مزرعة تجربة', { clientId: 'c' }], ['f2', 'farm', 'مزرعة تانية', { clientId: 'c' }], ['m1', 'merchant', 'مبيع الأول'], ['t', 'feed_type', 'علف 25%']]) await run('setEntity', { entityId, kind, name, ...x });
   await run('openCash', { entityId: 'm1', amount: 1250000, date: '2026-11-01' }); await run('feedOrder', { clientId: 'c', feedTypeId: 't', kg: 2500, date: '2026-12-20' });
