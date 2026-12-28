@@ -38,14 +38,14 @@ const form=d=>{const o=d.op,c=OPS[o],T=[fxT(d)],er=misK(d);if(o=='px')return`<di
  if(o=='exp'&&!d.rep);
  else if(o=='settle'){if(d.a)T.push(band('st','num','الحساب',setX(d),0,1))}
  else{if(pc.includes('drv'))T.push(o=='ice'?fxD(d,'idr','الناقل',idr(d)):fxD(d,'drv','السائق',d.drv));T.push(fxG(d));if(pc.includes('neg')&&d.drv)T.push(fxI('neg','سبب التلف',cp('neg','0','عادي',!d.neg)+cp('neg','1','إهمال السائق',!!d.neg)));T.push(fxH(d))}
- if(o!='exp'||d.rep||d.a)T.push(`<div class="fxe" data-k="f-e">${d.op=='settle'?'':d.nt||d.note?`<input class="tx1" data-d="note" value="${esc(d.note)}" placeholder="ملاحظة" aria-label="ملاحظة" autocomplete="off">`:B('nt','','+ ملاحظة')}${d.inl&&(d.a&&d.a!='WH'||d.b||d.tc)?B('clr','','مسح الكل','mu1'):''}</div>`);
+ if(o!='exp'||d.rep||d.a&&xdO(d)&&!xdL(d))T.push(`<div class="fxe" data-k="f-e">${d.op=='settle'?'':d.nt||d.note?`<input class="tx1" data-d="note" value="${esc(d.note)}" placeholder="ملاحظة" aria-label="ملاحظة" autocomplete="off">`:B('nt','','+ ملاحظة')}${d.inl&&(d.a&&d.a!='WH'||d.b||d.tc)?B('clr','','مسح الكل','mu1'):''}</div>`);
  return`<div class="fx">${T.join('')}</div>`};
 // اللي بيفضل بعد «حفظ وواحدة تانية»
 const AG={sale:'حفظ وفاتورة أخرى',out:'حفظ وصادر آخر',in:'حفظ ووارد آخر',emp:'حفظ وحركة أخرى',mf:'حفظ وحركة أخرى',ff:'حفظ وحركة أخرى',mm:'حفظ وحركة أخرى',trip:'حفظ ورحلة أخرى',ice:'حفظ وسحب آخر'};
 const agK=d=>({drv:d.drv||'',drvT:1,...(['sale','emp','mf','ff','mm'].includes(d.op)?{a:d.a}:{}),...(d.op=='trip'?{b:d.b,r:d.r,n:String(X.E[d.r]?.sf||'')}:{}),...(d.op=='ice'?{i:d.i,idr:d.idr,fp:d.fp,sp:d.sp}:{})});
 const foot=d=>{if(d.askD&&d.askD==d.date&&oldD(d))return askB(d);const ok=ready(d),o=d.op,del=d.rep?B('dlq',d.rep,'حذف','rd'):'',W=ftW(d)||(d.er&&!ok?`<p class="wn er" role="alert">${miss(d)}</p>`:'');
  if(kpQ(d))return`<div class="ft">${W}${kpB(d,kpQ(d))}<div class="fxb">${del}</div></div>`;
- if(['px','exp','settle'].includes(o)&&!d.rep){if(o=='px'?!pxL().length:!d.a||o=='exp'&&!ok&&!pendC(d).length&&dayS(d.a,d.date).ok)return'';return`<div class="ft">${W}<button type="button" class="go wide" data-a="save" data-v="" ${ok?'':'disabled'}>${ok?goT(d):miss(d)}</button></div>`}
+ if(['px','exp','settle'].includes(o)&&!d.rep){if(o=='px'?!pxL().length:!d.a||o=='exp'&&(!xdO(d)||xdL(d))||o=='exp'&&!ok&&!pendC(d).length&&dayS(d.a,d.date).ok)return'';return`<div class="ft">${W}<button type="button" class="go wide" data-a="save" data-v="" ${ok?'':'disabled'}>${ok?goT(d):miss(d)}</button></div>`}
  return`<div class="ft">${W}<div class="fxb">${B('save','',d.rep?goT(d):'حفظ','go')}${d.rep?del:d.inl&&AG[o]?B('save','g',AG[o]):''}</div></div>`};
 const sheet=d=>`<div class="fl g-${grp(d.op)}"><div class="et${d.rep?' edb':''}"><h2>${d.rep?'تعديل '+ttl(d):OPS[d.op].t}</h2>${B('close','','إلغاء','edx1')}</div><div class="bd"><div class="fm">${form(d)}</div></div>${foot(d)}</div>`;
 // ---- آخر الحركات تحت الفورم: سطر نحيف، و«تعديل» و«حذف» مكتوبين ----

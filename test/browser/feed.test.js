@@ -81,9 +81,9 @@ test('تقرير اليوم وتقرير التشغيلة: كل يوم وكل م
   // حساب لوحده من السجل: الكمية × سعر البيع، والمرتجع بسعر توزيعته
   const { days, src } = await a.page.evaluate(() => {
     const L = HOST.book.state.live, amt = r => r.amount ?? Math.round((r.kg || 0) * (r.price || 0) / 1000), days = {}, src = {}, sale = new Map(L.filter(r => r.type === 'feed_sale').map(r => [r.id, r]));
-    const add = (o, k, f, v) => { (o[k] ??= { dis: 0, sup: 0, kg: 0, n: 0 })[f] += v; };
+    const add = (o, k, f, v) => { (o[k] ??= { dis: 0, sup: 0, kg: 0, n: 0, fr: 0 })[f] += v; };
     for (const r of L) {
-      if (r.type === 'feed_sale') { add(days, r.date, 'dis', amt(r)); add(src, r.source, 'dis', amt(r)); add(src, r.source, 'kg', r.kg); add(src, r.source, 'n', 1); }
+      if (r.type === 'feed_sale') { add(days, r.date, 'dis', amt(r)); add(src, r.source, 'dis', amt(r)); add(src, r.source, 'kg', r.kg); add(src, r.source, 'n', 1); add(src, r.source, 'fr', (r.freight || 0) + (r.trips || []).reduce((t, x) => t + x.freight, 0)); }
       if (r.type === 'feed_return') { const s = sale.get(r.saleId), v = Math.round(r.kg * s.price / 1000); add(days, r.date, 'dis', -v); add(src, s.source, 'dis', -v); add(src, s.source, 'kg', -r.kg); add(src, s.source, 'n', 1); }
       if (r.type === 'feed_line') add(days, r.date, 'sup', amt(r));
     }
@@ -97,7 +97,7 @@ test('تقرير اليوم وتقرير التشغيلة: كل يوم وكل م
   await a.page.goBack(); await a.page.waitForTimeout(150); await W('rep', 'r|one');
   for (const [id, x] of Object.entries(src)) {
     await a.feed.locator('[data-w=rbo]').click(); await W('rb', id);
-    const [rev, kg] = await big(); assert.deepEqual([rev, kg], [x.dis / 100, x.kg / 1000], id);
+    const [rev, all, kg] = await big(); assert.deepEqual([rev, all, kg], [x.dis / 100, (x.dis + x.fr) / 100, x.kg / 1000], id); // بدون النقل، وبالنقل، والطن
   }
   await a.F('[data-w=pdf]:visible'); await a.feed.locator('canvas').first().waitFor();
   const [f] = await Promise.all([a.page.waitForEvent('download'), a.F('[data-w=pds]:visible')]); assert.equal(fs.readFileSync(await f.path()).subarray(0, 5).toString(), '%PDF-');
