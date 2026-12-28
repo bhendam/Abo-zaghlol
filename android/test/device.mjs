@@ -1,4 +1,4 @@
-// تجربة التطبيق على أندرويد (وهمي أو موبايل متوصّل): node device.mjs <debug.apk> <مجلد الصور>
+// تجربة التطبيق على أندرويد (وهمي أو موبايل متوصّل): node device.mjs <debug.apk> <مجلد الصور> [release.apk] [debug النسخة اللي مع صاحب الشغل]
 // البرنامج نفسه متجرّب في test/browser. هنا اللي أندرويد بيعمله: الفتح، والرجوع، والملفات، والمشاركة، والودجت، والنسخ وهو مقفول.
 import { _android } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-const [apk, shots, release] = process.argv.slice(2), PKG = 'io.github.bhendam.shader', HOME = 'https://bhendam.github.io/Abo-zaghlol/';
+const [apk, shots, release, old] = process.argv.slice(2), PKG = 'io.github.bhendam.shader', HOME = 'https://bhendam.github.io/Abo-zaghlol/';
 fs.mkdirSync(shots, { recursive: true });
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 28, timeout: 90000 }), sh = (...a) => adb('shell', ...a).toString().trim();
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
@@ -39,7 +39,7 @@ const count = () => page.evaluate(() => HOST.store.ledger.length);
 // الجهاز الوهمي البطيء بيطلّع «Pixel Launcher isn't responding» فوق كل حاجة وتاخد الضغطات. بنقفل بتاعة أندرويد بس، ولو على الشادر نفسه تبقى غلطة
 const calm = async () => { for (let i = 0; i < 6; i++) { const s = screen(), m = s.find(n => /isn.t responding|keeps stopping/i.test(n.text)); if (!m) return; assert.ok(!/شادر|shader/i.test(m.text), m.text); console.log('أندرويد:', m.text); const w = s.find(n => /^(Wait|Close app)$/i.test(n.text)); if (w) tap(w); await sleep(4000); } };
 const results = []; let bad = 0;
-setTimeout(() => { console.log('التجربة وقفت. اللي خلص:\n' + results.join('\n')); process.exit(2); }, 12 * 60e3).unref();
+setTimeout(() => { console.log('التجربة وقفت. اللي خلص:\n' + results.join('\n')); process.exit(2); }, 14 * 60e3).unref();
 const test = async (name, f) => { const t = Date.now(); try { await calm(); await f(); results.push(`ok   ${name} (${Date.now() - t}ms)`); } catch (e) { bad++; results.push(`FAIL ${name}\n     ${String(e.stack).split('\n').slice(0, 6).join('\n     ')}`); try { shot('FAIL'); } catch { /* الصورة مش مهمة */ } } console.log(results.at(-1)); fs.writeFileSync(path.join(shots, 'results.txt'), results.join('\n') + '\n'); };
 
 adb('install', '-r', apk);
@@ -127,9 +127,21 @@ await test('مسح كل البيانات: بيفتح فاضي، والربط ز�
   await page.locator('#dlg h2', { hasText: 'تم المسح' }).waitFor(); shot('wiped'); assert.equal(await count(), 0); assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('shader-drive')).refresh), 'none');
   key(3); await sleep(1000); assert.ok(await page_(/^لا توجد مديونية$/), 'الودجت لسه فيه أسامي');
 });
+// النسخة اللي على موبايل صاحب الشغل، وفوقها الجديدة: الدفتر والأرصدة والطلبات زي ما هم، والبرنامج نفسه اتغيّر
+if (old) await test('التحديث فوق النسخة اللي مع صاحب الشغل', async () => {
+  await dev?.close().catch(() => {}); dev = null; adb('uninstall', PKG); adb('install', old); await start();
+  for (const [entityId, kind, name, x] of [['c', 'client', 'عميل تجربة'], ['f', 'farm', 'مزرعة تجربة', { clientId: 'c' }], ['f2', 'farm', 'مزرعة تانية', { clientId: 'c' }], ['m1', 'merchant', 'مبيع الأول'], ['t', 'feed_type', 'علف 25%']]) await run('setEntity', { entityId, kind, name, ...x });
+  await run('openCash', { entityId: 'm1', amount: 1250000, date: '2026-11-01' }); await run('feedOrder', { clientId: 'c', feedTypeId: 't', kg: 2500, date: '2026-12-20' });
+  await page.evaluate(() => { localStorage.setItem('shader-drive', JSON.stringify({ id: 'none', secret: 'none', refresh: 'none', linkedAt: 1 })); });
+  const look = () => page.evaluate(() => ({ ledger: JSON.stringify(HOST.store.ledger), cash: HOST.book.state.cash.get('m1'), orders: HOST.book.state.feed.orders.map(o => [o.clientId, o.farmId || null, o.left]), drive: JSON.parse(localStorage.getItem('shader-drive')).refresh }));
+  const was = await look(); assert.equal(was.cash, 1250000); const v0 = sh('dumpsys', 'package', PKG).match(/versionName=(\S+)/)[1];
+  adb('install', '-r', apk); await sleep(4000); await start(); assert.deepEqual(await look(), was);
+  const v = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../app/app.json'))).version, shown = await page.frames().find(x => x.url().includes('screens.html')).locator('body').innerText();
+  console.log('التحديث', v0, '->', v); assert.ok(shown.includes('نسخة ' + v), 'البرنامج اللي ظاهر مش الجديد'); await run('openCash', { entityId: 'm1', amount: 1000000, date: '2026-11-01' }); await sleep(500); shot('updated');
+});
 // النسخة اللي بتتسلّم نفسها (release)، بمفتاح مؤقت. بتتقري من على الشاشة
 if (release) await test('نسخة التسليم بتفتح، ومش نسخة تجربة', async () => {
-  await dev.close(); dev = null; adb('uninstall', PKG); adb('install', release); sh('am', 'start', '-W', '-n', PKG + '/.MainActivity'); await see(/السمك/); await sleep(500); shot('release');
+  await dev?.close().catch(() => {}); dev = null; adb('uninstall', PKG); adb('install', release); sh('am', 'start', '-W', '-n', PKG + '/.MainActivity'); await see(/السمك/); await sleep(500); shot('release');
   assert.doesNotMatch(sh('dumpsys', 'package', PKG), /\bDEBUGGABLE\b/);
 });
 fs.writeFileSync(path.join(shots, 'results.txt'), results.join('\n') + '\n'); fs.writeFileSync(path.join(shots, 'logcat.txt'), adb('logcat', '-d', '-t', '3000'));
