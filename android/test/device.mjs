@@ -52,7 +52,7 @@ await test('أول فتح: فاضي، ومن غير نت، وعلى عنوانه
 await test('التسجيل يفضل بعد فرض الإيقاف', async () => {
   for (const [entityId, kind, name, x] of [['c', 'client', 'عميل تجربة'], ['f', 'farm', 'مزرعة تجربة', { clientId: 'c' }], ['m1', 'merchant', 'مبيع الأول'], ['m2', 'merchant', 'مبيع التاني'], ['m3', 'merchant', 'مبيع التالت'], ['t', 'feed_type', 'علف 25%']]) await run('setEntity', { entityId, kind, name, ...x });
   for (const [entityId, amount] of [['m1', 1250000], ['m2', 300050], ['m3', 780000]]) await run('openCash', { entityId, amount, date: '2026-11-01' });
-  for (const [kg, date] of [[2500, '2026-12-20'], [4000, '2026-12-22']]) await run('feedOrder', { clientId: 'c', feedTypeId: 't', kg, date });
+  for (const [kg, date, x] of [[2500, '2026-12-20'], [4000, '2026-12-22', { farmId: 'f' }]]) await run('feedOrder', { clientId: 'c', feedTypeId: 't', kg, date, ...x });
   const n = await count(); sh('am', 'force-stop', PKG); await start(); assert.equal(await count(), n); await sleep(500); shot('home');
 });
 await test('التثبيت فوق القديم بيسيب الدفتر', async () => { const n = await count(); adb('install', '-r', apk); await sleep(4000); await start(); assert.equal(await count(), n); });
@@ -90,7 +90,7 @@ await test('النسخ في الحافظة', async () => {
 await test('الودجتين: بيتضافوا، ونفس الأرقام، والتحصيل بيفتح على المبيع ويحدّثهم', async () => {
   for (const w of ['buyers', 'orders']) { await page.evaluate(w => { HOST.pin(w); }, w); const b = await see(/^(Add to home screen|Add automatically|إضافة إلى الشاشة الرئيسية|إضافة تلقائيًا|إضافة تلقائية)$/i, 'إضافة الودجت'); if (w === 'buyers') shot('pin'); tap(b); await sleep(1500); }
   key(3); await sleep(2500); shot('widgets');
-  assert.ok(await page_(/^علف 25% · 22\/12$/), 'سطر الطلب مش ظاهر'); assert.ok(screen().some(n => n.text === '6.5 طن')); shot('orders');
+  assert.ok(await page_(/^مزرعة تجربة · علف 25% · 22\/12$/), 'سطر الطلب مش ظاهر'); assert.ok(screen().some(n => n.text === 'الحساب الشخصي · علف 25% · 20/12'), 'الطلب القديم على الحساب الشخصي'); assert.ok(screen().some(n => n.text === '6.5 طن')); shot('orders');
   assert.ok(await page_(/^مبيع الأول$/), 'سطر المبيع مش ظاهر'); shot('buyers'); const s = screen();
   const row = s.find(n => n.text === 'مبيع الأول'); assert.ok(row, 'سطر المبيع مش ظاهر'); assert.ok(s.some(n => n.text === '12,500')); assert.ok(s.some(n => n.text === '23,300.5'), 'الإجمالي');
   tap(s.filter(n => n.text === 'تحصيل').sort((a, b) => Math.abs(a.y - row.y) - Math.abs(b.y - row.y))[0]);
@@ -135,9 +135,10 @@ if (old) await test('التحديث فوق النسخة اللي مع صاحب �
   await page.evaluate(() => { localStorage.setItem('shader-drive', JSON.stringify({ id: 'none', secret: 'none', refresh: 'none', linkedAt: 1 })); });
   const look = () => page.evaluate(() => ({ ledger: JSON.stringify(HOST.store.ledger), cash: HOST.book.state.cash.get('m1'), orders: HOST.book.state.feed.orders.map(o => [o.clientId, o.farmId || null, o.left]), drive: JSON.parse(localStorage.getItem('shader-drive')).refresh }));
   const was = await look(); assert.equal(was.cash, 1250000); const v0 = sh('dumpsys', 'package', PKG).match(/versionName=(\S+)/)[1];
+  await sleep(8000); // كروم بيكتب localStorage على الجهاز بعد ثواني، والتثبيت بيقفل العملية فورًا
   adb('install', '-r', apk); await sleep(4000); await start(); assert.deepEqual(await look(), was);
   const v = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../app/app.json'))).version, shown = await page.frames().find(x => x.url().includes('screens.html')).locator('body').innerText();
-  console.log('التحديث', v0, '->', v); assert.ok(shown.includes('نسخة ' + v), 'البرنامج اللي ظاهر مش الجديد'); await run('openCash', { entityId: 'm1', amount: 1000000, date: '2026-11-01' }); await sleep(500); shot('updated');
+  console.log('التحديث', v0, '->', v); assert.ok(shown.includes('نسخة ' + v), 'البرنامج اللي ظاهر مش الجديد'); await run('feedOrder', { clientId: 'c', farmId: 'f2', feedTypeId: 't', kg: 1000, date: '2026-12-21' }); assert.deepEqual((await look()).orders, [...was.orders, ['c', 'f2', 1000]]); await sleep(500); shot('updated');
 });
 // النسخة اللي بتتسلّم نفسها (release)، بمفتاح مؤقت. بتتقري من على الشاشة
 if (release) await test('نسخة التسليم بتفتح، ومش نسخة تجربة', async () => {
