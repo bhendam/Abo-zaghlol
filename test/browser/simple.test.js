@@ -140,12 +140,32 @@ test('اختيار الجهة بالبحث في كل عملية: النتايج 
       }
     } catch (e) { bad.push(name + ': ' + e.message.slice(0, 300)); await a.page.reload(); await a.up(); }
   }
-  assert.deepEqual(bad, []); assert.ok(tried >= 19, String(tried));
+  assert.deepEqual(bad, []); assert.ok(tried >= 17, String(tried));
   // فاتورة من البحث لحد الحفظ، واسم مش موجود، والخروج من غير اختيار
   await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=fish]'); await a.page.waitForTimeout(460); await a.tap('.opc [data-v=sale]'); await a.page.waitForTimeout(460);
   for (const i of [0, 1]) { if (await q(i).inputValue()) await a.f.locator('main .fx .bsb').nth(i).locator('.qx').click(); await q(i).click(); await a.page.keyboard.type('ققققق'); await a.f.locator('main .dd', { hasText: 'لا توجد نتائج' }).waitFor(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.press('Backspace'); await a.f.locator('main .dd .cp:not(.ad1)').nth(1).click(); await a.quiet(); }
   await a.put('n', 11); await a.put('pr', 7000); const n = (await a.ledger()).length; await a.save(); const r = (await a.ledger()).slice(n).find(x => x.type === 'sale');
   assert.ok(r?.farmId && r.merchantId && r.boxes === 11, JSON.stringify(r));
   await q(0).click(); await a.f.locator('main .dd').waitFor(); await a.f.locator('main .fxt, main .fxh').first().click(); await a.page.waitForTimeout(300); assert.equal(await dd(), 0, 'ضغطة بره');
+  assert.deepEqual(a.errors, []); await c.close();
+});
+
+test('مصاريف التطليع: المزارع بإجماليها، والأيام بالبنود، والمكتوب بيتركن مع التنقل والقفل، والحفظ والحذف بيغيّروا الإجمالي والرصيد', { timeout: 90000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url), day = await a.page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+  await a.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' });
+  for (const [i, n] of [[1, 'بحري'], [2, 'قبلي']]) { await a.run('setEntity', { entityId: 'c' + i, kind: 'client', name: n, farmId: 'f' + i, farmName: n }); await a.run('sale', { farmId: 'f' + i, merchantId: 'm1', boxes: 70, amount: 9600000, date: day }, { openCycle: true }); }
+  const open = async () => { await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=cash]'); await a.page.waitForTimeout(460); await a.tap('.opc [data-v=exp]'); await a.page.waitForTimeout(460); };
+  const farm = async f => { await a.tap(`main [data-a=xfm][data-v=${f}]`); await a.page.waitForTimeout(460); }, card = f => a.f.locator(`[data-k="xf-${f}"] .xfb`).innerText(), tot = async f => +(await a.f.locator(`[data-k="xf-${f}"] .xt0 b`).innerText()).replace(/[^\d]/g, '');
+  const cash0 = [await a.cash('f1'), await a.cash('f2')], n = (await a.ledger()).length;
+  await open(); assert.deepEqual([await tot('f1'), await tot('f2')], [0, 0]);
+  await farm('f1'); await a.put('c:0', 250); await farm('f2'); assert.match(await card('f1'), /غير محفوظ/); assert.equal(await a.val('c:0'), '');
+  await a.put('c:0', 90); await a.page.waitForTimeout(300); await a.page.reload(); await a.up(); await open();
+  assert.equal((await a.ledger()).length, n, 'اتسجّل من غير حفظ');
+  if (await a.f.locator('[data-k="xf-f1"].op').count() === 0) await farm('f1'); assert.equal(await a.val('c:0'), '250'); assert.match(await card('f2'), /غير محفوظ/);
+  await a.save(); await a.page.waitForTimeout(300); const L = (await a.ledger()).slice(n).filter(r => r.amount === 25000); assert.equal(L.length, 1); assert.equal(L[0].farmId, 'f1');
+  assert.equal(await tot('f1'), 250); assert.equal(await a.cash('f1'), cash0[0] - 250); assert.equal(await a.cash('f2'), cash0[1]); assert.match(await card('f2'), /غير محفوظ/);
+  // حذف من جوه اليوم: الصفحة ماتفضاش
+  if (await a.f.locator('[data-k="xf-f1"].op').count() === 0) await farm('f1'); await a.f.locator(`.xd1.op [data-a=vw][data-v="${L[0].id}"]`).click(); await a.f.locator('.ov [data-a=dlq]').click(); await a.page.waitForTimeout(460); await a.f.locator('.askw [data-a=void]').click(); await a.page.waitForTimeout(460);
+  assert.equal(await tot('f1'), 0); assert.equal(await a.cash('f1'), cash0[0]); assert.ok(await a.f.locator('main .xf').count() === 2);
   assert.deepEqual(a.errors, []); await c.close();
 });

@@ -6,7 +6,7 @@ const nI=(d,k,al,v,ph='',c='',raw=0)=>`<input class="fd nu ${c}" data-n="${esc(k
 const misK=d=>d.er?parts(d).filter(p=>!p.ok&&!p.opt).map(p=>p.k):[];
 // صف أسامي: البحث جنب العنوان، والأكتر استعمالًا ظاهر، واللي متختار مايختفيش
 // صف قصير: العنوان والاختيارات جنب بعض
-const fxP=(d,k)=>{const{K,c,L,top,act}=plist(d,k),o=OPS[d.op],wh=o.wh&&(d.pk=='WH'||d[k]=='WH'),sl=d.op=='sale'&&!d.rep,t=c.length>1||o.wh?{merch:'المبيع',farm:'المزرعة',driver:'السائق',ice:'المصنع'}[K]:LB(d,k),
+const fxP=(d,k)=>{const{K,c,L,top,act}=plist(d,k);if(K=='driver'&&L.length<=CRD)return crd(k,'السائق',L.map(e=>cp('party',k+'|'+e.id,esc(e.name),e.id==d[k],d.op=='dclr'&&X.neg[e.id]>0?`عليه <span class="n">${m$(X.neg[e.id])}</span>`:'')).join('')+addD(k),misK(d).includes(k));const o=OPS[d.op],wh=o.wh&&(d.pk=='WH'||d[k]=='WH'),sl=d.op=='sale'&&!d.rep,t=c.length>1||o.wh?{merch:'المبيع',farm:'المزرعة',driver:'السائق',ice:'المصنع'}[K]:LB(d,k),
  kinds=c.length>1||o.wh?fxI('pk',Array.isArray(o.to)&&!Array.isArray(o.from)?'إلى':'الجهة',(o.wh?cp('pk','WH','المخزن',wh):'')+c.map(x=>cp('pk',x,{farm:'مزرعة',merch:'مبيع',driver:'سائق',ice:'مصنع'}[x],!wh&&x==K)).join('')):'';if(wh)return kinds;
  // فاتورة البيع: الدورات المفتوحة قدامك، وأي مزرعة تانية بالبحث وبتفتح دورة
  const P=needCy(d)&&!sl?top:K=='farm'?fmO(L,act):L,ow=d.op=='pay'&&K=='farm'?new Set(oweQ()):0,T0=ow?[...L.filter(e=>ow.has(e.id)),...top.filter(e=>!ow.has(e.id))]:K=='farm'&&!OPS[d.op].m?fmO(top,act):top,T=sl&&k=='a'?(x=>x.length?x:P)([...T0,...wantCy(act)]):T0;
@@ -31,14 +31,14 @@ const fxK=d=>{if(d.inl&&/^f?coll?$/.test(d.op))return fxI('kd','من',[['coll','
 const form=d=>{const o=d.op,c=OPS[o],T=[fxT(d)],er=misK(d);if(o=='px')return`<div class="fx">${T}${pxB(d)}</div>`;const fixd=o=='settle'&&d.rep,pc=parts(d).map(p=>p.k);
  T.push(fxK(d));
  if(o=='ice'&&!d.rep||o=='ice'&&of('ice').filter(live).length>1)T.push(fxI('i','المصنع',of('ice').filter(live).map(e=>cp('fac',e.id,esc(e.name),e.id==d.i)).join('')+(of('ice').some(live)?'':B('add','ice|fac',`${I('plus')}مصنع جديد`,'cp ad1')),er.includes('i')));
- if(fixd)T.push(band('a','farm','المزرعة',`<p class="fxf">${esc(nm(d.a))}</p>`));else for(const k of['a','b'])if(Array.isArray(c[k=='a'?'from':'to']))T.push(fxP(d,k));
+ if(fixd)T.push(band('a','farm','المزرعة',`<p class="fxf">${esc(nm(d.a))}</p>`));else if(o=='exp'&&!d.rep)T.push(xfL(d));else for(const k of['a','b'])if(Array.isArray(c[k=='a'?'from':'to']))T.push(fxP(d,k));
  if(pc.includes('cat'))T.push(fxI('cat',o=='disc'?'السبب':o=='fix'?'النوع':'البند',catL(d).map(x=>cp('cat',x,esc(x),x==d.cat)).join(''),er.includes('cat')));
- if(pc.includes('rt'))T.push(fxI('rt','نوع الرحلة',of('route').filter(live).map(e=>cp('rt',e.id,rtL(e),e.id==d.r,`<span class="n">${m$(e.sf)}</span>`)).join('')||rtN(),er.includes('rt')));
+ if(pc.includes('rt')){const L=of('route').filter(live);T.push(L.length>CRD?fxN(d,'rt','نوع الرحلة',{P:L,top:L,val:d.r,a:'rt',c:'what',sub:e=>`<span class="n">${m$(e.sf)}</span>`}):crd('rt','نوع الرحلة',L.map(e=>cp('rt',e.id,rtL(e),e.id==d.r,`<span class="n">${m$(e.sf)}</span>`)).join('')||rtN(),er.includes('rt'),'what'))}
  if(pc.includes('tf')){const{L,act}=plist({op:'out',pk:'farm',a:'',b:''},'b'),P=fmO(L,act);T.push(fxN(d,'tf','المزرعة <small>اختياري</small>',{P,top:P.filter(e=>act.has(e.id)),val:d.tf,a:'tf'}))}
- if(o=='exp'&&!d.rep){if(d.a)T.push(band('day','day','اليوم',dayC(d)),band('cs','num','مصاريف اليوم',`<div data-p="cs">${costB(d)}</div>`,0,1))}
+ if(o=='exp'&&!d.rep);
  else if(o=='settle'){if(d.a)T.push(band('st','num','الحساب',setX(d),0,1))}
  else{if(pc.includes('drv'))T.push(o=='ice'?fxD(d,'idr','الناقل',idr(d)):fxD(d,'drv','السائق',d.drv));T.push(fxG(d));if(pc.includes('neg')&&d.drv)T.push(fxI('neg','سبب التلف',cp('neg','0','عادي',!d.neg)+cp('neg','1','إهمال السائق',!!d.neg)));T.push(fxH(d))}
- T.push(`<div class="fxe" data-k="f-e">${d.op=='settle'?'':d.nt||d.note?`<input class="tx1" data-d="note" value="${esc(d.note)}" placeholder="ملاحظة" aria-label="ملاحظة" autocomplete="off">`:B('nt','','+ ملاحظة')}${d.inl&&(d.a&&d.a!='WH'||d.b||d.tc)?B('clr','','مسح الكل','mu1'):''}</div>`);
+ if(o!='exp'||d.rep||d.a)T.push(`<div class="fxe" data-k="f-e">${d.op=='settle'?'':d.nt||d.note?`<input class="tx1" data-d="note" value="${esc(d.note)}" placeholder="ملاحظة" aria-label="ملاحظة" autocomplete="off">`:B('nt','','+ ملاحظة')}${d.inl&&(d.a&&d.a!='WH'||d.b||d.tc)?B('clr','','مسح الكل','mu1'):''}</div>`);
  return`<div class="fx">${T.join('')}</div>`};
 // اللي بيفضل بعد «حفظ وواحدة تانية»
 const AG={sale:'حفظ وفاتورة أخرى',out:'حفظ وصادر آخر',in:'حفظ ووارد آخر',emp:'حفظ وحركة أخرى',mf:'حفظ وحركة أخرى',ff:'حفظ وحركة أخرى',mm:'حفظ وحركة أخرى',trip:'حفظ ورحلة أخرى',ice:'حفظ وسحب آخر'};
