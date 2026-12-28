@@ -1,6 +1,7 @@
 // التطبيق غلاف حوالين docs/ زي ما هي. مافيش مكتبات من بره، والنسخة من app/app.json.
 plugins { id 'com.android.application' }
-def version = new groovy.json.JsonSlurper().parse(file('../../app/app.json')).version
+// trial: ملف تجريبي بيسبق النسخة النهائية بنفس رقمها: اسمه تحت الأيقونة «تجربة»، ورقمه الداخلي أقل بواحد عشان النهائية تتثبّت فوقه
+def app = new groovy.json.JsonSlurper().parse(file('../../app/app.json')), version = app.version
 def (major, minor, fix) = version.tokenize('.')*.toInteger()
 
 android {
@@ -10,7 +11,8 @@ android {
     applicationId 'io.github.bhendam.shader' // ثابت للأبد: لو اتغيّر أندرويد يعتبره تطبيق تاني بدفتر فاضي
     minSdk 26
     targetSdk 35
-    versionCode major * 10000 + minor * 100 + fix
+    versionCode major * 10000 + minor * 100 + fix - (app.trial ? 1 : 0)
+    manifestPlaceholders = [label: app.trial ? 'الشادر تجربة' : 'الشادر']
     versionName version
   }
   buildFeatures { buildConfig true }

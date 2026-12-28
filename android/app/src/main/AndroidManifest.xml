@@ -7,7 +7,7 @@
 
   <!-- نسخ أندرويد التلقائي مقفول: بيرجّع قاعدة بيانات ناقصة وبياخد مفتاح Drive معاه. النسخ على Drive بس -->
   <application
-    android:label="@string/app" android:icon="@mipmap/ic_launcher" android:theme="@style/App"
+    android:label="${label}" android:icon="@mipmap/ic_launcher" android:theme="@style/App"
     android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/no_backup"
     android:hasFragileUserData="true" android:usesCleartextTraffic="false" android:supportsRtl="true"
     android:enableOnBackInvokedCallback="false" tools:targetApi="36">
