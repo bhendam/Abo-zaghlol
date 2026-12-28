@@ -167,5 +167,10 @@ test('مصاريف التطليع: المزارع بإجماليها، والأ�
   // حذف من جوه اليوم: الصفحة ماتفضاش
   if (await a.f.locator('[data-k="xf-f1"].op').count() === 0) await farm('f1'); await a.f.locator(`.xd1.op [data-a=vw][data-v="${L[0].id}"]`).click(); await a.f.locator('.ov [data-a=dlq]').click(); await a.page.waitForTimeout(460); await a.f.locator('.askw [data-a=void]').click(); await a.page.waitForTimeout(460);
   assert.equal(await tot('f1'), 0); assert.equal(await a.cash('f1'), cash0[0]); assert.ok(await a.f.locator('main .xf').count() === 2);
+  // مزرعة اتصفّت ومالهاش دورة مفتوحة: مش في القايمة، ومصروفها المنسي بيدخل من سطر تحتها ويصحّح تصفيتها
+  if (await a.f.locator('[data-k="xf-f1"].op').count()) await farm('f1'); await a.run('settle', { farmId: 'f1', num: 4, den: 96, date: day }); await a.page.reload(); await a.up(); await open(); assert.equal(await a.f.locator('[data-k="xf-f1"]').count(), 0);
+  await a.tap('main [data-a=xfo]'); await a.page.waitForTimeout(460); if (!await a.f.locator('main .dd').count()) await a.f.locator('main .fx [data-q]').first().click(); await a.page.keyboard.type('بحري'); await a.page.waitForTimeout(100); await a.f.locator('main .dd .cp').first().click(); await a.page.waitForTimeout(460);
+  const net = () => a.page.evaluate(() => HOST.book.state.settlements.find(x => x.farmId === 'f1').costNow ?? HOST.book.state.settlements.find(x => x.farmId === 'f1').pending), k = (await a.ledger()).length, n0 = await net();
+  await a.put('c:0', 120); await a.save(); await a.page.waitForTimeout(300); const R = (await a.ledger()).slice(k); assert.ok(R.some(r => r.farmId === 'f1' && r.amount === 12000), JSON.stringify(R) + await a.toast()); assert.notDeepEqual(await net(), n0);
   assert.deepEqual(a.errors, []); await c.close();
 });
