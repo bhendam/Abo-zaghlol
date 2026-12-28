@@ -63,7 +63,7 @@ function create(r) {
 // المصاريف اللي صاحب الشغل كتبها = المسجّل + الفرق. المسجّل بيتقرا وقت الحفظ
 const settle = r => state => {
   const ratio = r.pc ? { num: r.pc, den: 100 } : {}, g = settleSuggestion(state, { farmId: r.f, date: r.date, ...ratio });
-  return { op: 'settle', input: { farmId: r.f, date: r.date, ...ratio, commission: c(r.comm), ...(r.xd ? { costTotal: g.costTotal + c(r.xd), costReason: r.xr } : {}), ...(r.fd ? { feedDeduct: c(r.fd) } : {}) } };
+  return { op: 'settle', input: { farmId: r.f, date: r.date, ...ratio, commission: c(r.comm), ...(r.xd ? { costTotal: g.costTotal + c(r.xd), costReason: r.xr } : {}), ...(r.fd ? { feedDeduct: c(r.fd) } : {}), ...(r.fdf ? { feedDeductFarm: c(r.fdf) } : {}) } };
 };
 
 const cancel = id => step('cancel', { id });
@@ -91,7 +91,9 @@ function edit(r, old, source, state) {
     const st = state.settlements.find(s => s.id === id);
     if (r.date === old.date) {
       // العمولة والنسبة وفرق المصاريف بيتصلّحوا على التصفية نفسها، وبعدها التأكيد في نفس الحفظة
-      const fix = { id }, diff = diffOf(state.idx, id), cut = state.live.find(x => x.type === 'feed_deduct' && x.settlementId === id), fd = c(r.fd);
+      const fix = { id }, diff = diffOf(state.idx, id);
+      // كل حساب علف وخصمه: الشخصي fd والمزرعة fdf
+      const cutOf = (own, fd) => { const cut = state.live.find(x => x.type === 'feed_deduct' && x.settlementId === id && !x.farmAccount === !own); return fd === (cut?.amount || 0) ? [] : [!cut ? step('feedDeduct', { settlementId: id, amount: fd, ...(own && { farmAccount: true }) }) : fd ? step('edit', { id: cut.id, amount: fd }) : cancel(cut.id)]; };
       if (!same(r.pc, old.pc)) Object.assign(fix, r.pc ? { num: r.pc, den: 100 } : { num: state.settings.num, den: state.settings.den });
       if (fix.num || c(r.comm) !== st.commissionNow) fix.commission = c(r.comm);
       if (c(r.xd) !== st.costDiff) Object.assign(fix, { costTotal: st.costsNow - st.costDiff + c(r.xd), costReason: r.xr });
@@ -99,7 +101,7 @@ function edit(r, old, source, state) {
       const { note, ...change } = fix;
       return [...(Object.keys(change).length > 1 ? [step('fixSettlement', change)] : []), ...(note ? [step('edit', { id: diff.id, note })] : []),
         ...confirmSteps(id, r.cl),
-        ...(fd === (cut?.amount || 0) ? [] : [!cut ? step('feedDeduct', { settlementId: id, amount: fd }) : fd ? step('edit', { id: cut.id, amount: fd }) : cancel(cut.id)])];
+        ...cutOf(false, c(r.fd)), ...cutOf(true, c(r.fdf))];
     }
     return [cancel(id), settle({ ...r, xd: r.xd || 0 })];
   }

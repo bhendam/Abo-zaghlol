@@ -24,6 +24,12 @@ export const phone = app ? {
 } : null;
 
 const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 }), say = v => nf.format(v).replace('-', '−');
+// الطلب على أنهي حساب: اسم المزرعة، أو «الحساب الشخصي» لو العميل ليه كذا مزرعة. اللي ليه مزرعة واحدة مابيتكتبش له حاجة
+function orderOn(state, o) {
+  const E = state.idx.entities, f = o.farmId && E.get(o.farmId); // المزرعة اللي اسمها اسم العميل: زي شاشات العلف
+  if (f) return `${f.name === E.get(o.clientId)?.name ? 'مزرعة باسمه' : f.name} · `;
+  return [...state.idx.entities.values()].filter(e => e.kind === 'farm' && e.clientId === o.clientId && !e.deleted && !e.archived).length > 1 ? 'الحساب الشخصي · ' : '';
+}
 /* اللي الودجتين بيعرضوه. الأرقام هي أرقام الشاشات: الرصيد من state.cash، والطلبات من state.feed.orders.
    ages: عمر دين كل مبيع. hide: المبالغ مخفية على الشاشة الرئيسية */
 export function boards({ state, ages, at, hide = false, days }) {
@@ -36,6 +42,6 @@ export function boards({ state, ages, at, hide = false, days }) {
       total: money(owe.reduce((t, b) => t + b.v, 0)),
       list: owe.map(({ id, v }) => { const a = ages.get(id); return { who: name(id), what: v < 0 ? 'له رصيد' : a?.late ? `متأخر ${days(a.older.days)}` : '', num: money(v), go: 'st|' + id, ...(v > 0 && { collect: 'coll|' + id }) }; }),
     },
-    orders: { total: orders.length ? say(orders.reduce((t, o) => t + o.left, 0) / 1000) + ' طن' : '', list: orders.map(o => ({ who: name(o.clientId), what: `${name(o.feedTypeId)} · ${+o.date.slice(8)}/${+o.date.slice(5, 7)}`, num: say(o.left / 1000), go: 'orders' })) },
+    orders: { total: orders.length ? say(orders.reduce((t, o) => t + o.left, 0) / 1000) + ' طن' : '', list: orders.map(o => ({ who: name(o.clientId), what: `${orderOn(state, o)}${name(o.feedTypeId)} · ${+o.date.slice(8)}/${+o.date.slice(5, 7)}`, num: say(o.left / 1000), go: 'orders' })) },
   };
 }

@@ -27,3 +27,19 @@ const outB=(s,dm)=>s?.outs?.length?`خرج منه هالك بتاريخ ${dm(s.o
 const inB=(s,src,nm,dm)=>`داخل في ${[...new Set(s.parts.map(p=>p.b))].map(b=>src.get(b)).map(b=>`تشغيلة ${nm(b.type)} بتاريخ ${dm(b.date)}${b.maker?` (${nm(b.maker)})`:''}`).join(' و')}`,noX=(u)=>`${u}. ${u.includes('داخل في')?'أخرجه منها أولًا بتعديل التشغيلة':'ألغِ ذلك أولًا'}.`;
 // نقل التوزيعة: سواق أو أكتر، وكل واحد رحلته وأجرته وحمولته لو اتكتبت
 const trsOf=r=>r.trs?.length?r.trs:r.drv?[{drv:r.drv,trip:r.trip||'',fr:r.fr||0,kg:0}]:[],trF=L=>({trs:L,drv:L[0]?.drv,trip:L[0]?.trip,fr:sum(L,t=>t.fr)});
+// حسابات العلف عند العميل: كل مزرعة لوحدها، والحساب الشخصي هو العميل نفسه (ac = المزرعة أو العميل).
+// عميل بمزرعة واحدة حسابه واحد من غير سؤال، إلا لو مزرعته اتسجّل عليها علف قبل كده
+const PSN='الحساب الشخصي',accB=B=>{
+ const has=a=>{const c=B.acct(a);return c.rows.length||c.cycles.length},KS=['rawA','rawK','kg','feed','fr','back','pay','cut','total','left'],by=(k)=>(a,b)=>a[k]<b[k]?-1:a[k]>b[k]?1:0;
+ // المزرعة اللي اتعملت مع العميل بتاخد اسمه: تتكتب «مزرعة باسمه» عشان ماتتلخبطش مع حسابه الشخصي
+ const fN=(cl,f)=>norm(f.name)==norm(B.name(cl))?'مزرعة باسمه':f.name;
+ // keep: حساب مختار من قبل يفضل ظاهر حتى لو المزرعة اتوقفت
+ B.accs=(cl,keep)=>{const F=B.farms(cl),L=F.filter(f=>!f.off||f.id==keep||has(f.id));return[...(F.filter(f=>!f.off).length>1||L.some(f=>f.id==keep||has(f.id))?L.map(f=>({...f,name:fN(cl,f)})):[]),{id:cl,name:PSN}]};
+ B.multi=cl=>B.accs(cl).length>1;
+ B.accN=r=>{const a=r.ac||r.cl;return a==r.cl?(B.multi(r.cl)?PSN:''):(f=>f?fN(r.cl,f):'مزرعة')(B.farms(r.cl).find(f=>f.id==a))};
+ B.who=r=>{const n=B.accN(r);return B.name(r.cl)+(n?` · ${n==PSN?'الشخصي':n}`:'')};
+ let oR,oM;const order=()=>{const R=B.recs();if(oR!==R){oR=R;oM=new Map(R.map((r,i)=>[r.id,i]))}return oM};
+ // العميل كله: مجموع حساباته، وحركاتها مع بعض بالتاريخ
+ B.client=id=>{const A=[{id,name:PSN},...B.farms(id)].filter((f,i)=>!i||has(f.id)).map(f=>B.acct(f.id));if(A.length<2)return{...A[0],id};
+  const at=order(),o={id};for(const k of KS)o[k]=sum(A,c=>c[k]||0);o.rows=A.flatMap(c=>c.rows).sort((a,b)=>at.get(a.id)-at.get(b.id));let t=0;o.rows=o.rows.map(r=>({...r,after:t+=r.feed+r.fr}));o.cycles=A.flatMap(c=>c.cycles.map(y=>({...y,ac:c.id}))).sort(by('closed'));return o};
+ return B};

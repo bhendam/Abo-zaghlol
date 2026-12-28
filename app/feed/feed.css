@@ -154,3 +154,4 @@ html[data-m=dark]{color-scheme:dark}html[data-m=light]{color-scheme:light}
 .feed .sf{font-size:14px;gap:3px}.feed .why.tw{color:var(--wa);padding-top:4px}
 .feed .tight .sr{font-size:14px;gap:3px}.feed .tight .sf{font-size:13px}.feed .tight .sr>span:last-child{font-weight:400}.feed .tight .sr>span:nth-child(4){font-weight:600}.feed .tight .sr>span:nth-child(4) small{font-weight:400}
 .feed .t-book~#w-t>div{bottom:calc(134px + env(safe-area-inset-bottom,0px))}
+.feed .acb{padding-inline:12px}

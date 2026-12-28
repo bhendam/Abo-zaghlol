@@ -33,7 +33,10 @@ test('الودجتين: نفس أرقام الشاشات، وبيتحدّثوا 
   assert.equal(sum, 1545050);
   assert.deepEqual(w.orders, { total: '', list: [] });
   await a.run('feedOrder', { clientId: 'c', feedTypeId: 't', kg: 2500, date: '2026-12-20' });
-  w = await board(a); assert.deepEqual(w.orders, { total: '2.5 طن', list: [{ who: 'عميل أ', what: 'علف 25 · 20/12', num: '2.5', go: 'orders' }] });
+  w = await board(a); assert.deepEqual(w.orders, { total: '2.5 طن', list: [{ who: 'عميل أ', what: 'الحساب الشخصي · علف 25 · 20/12', num: '2.5', go: 'orders' }] });
+  // طلب على مزرعة: الودجت بيقول أنهي مزرعة
+  const fm = await a.page.evaluate(() => [...HOST.book.state.idx.entities.values()].find(e => e.kind === 'farm' && e.clientId === 'c')); await a.run('feedOrder', { clientId: 'c', farmId: fm.entityId, feedTypeId: 't', kg: 1000, date: '2026-12-21' });
+  assert.deepEqual((await board(a)).orders.list.map(o => o.what), ['الحساب الشخصي · علف 25 · 20/12', `${fm.name === 'عميل أ' ? 'مزرعة باسمه' : fm.name} · علف 25 · 21/12`]);
   await a.page.evaluate(() => HOST.hideMoney(true)); w = await board(a);
   assert.ok(!/12,500|3,000/.test(JSON.stringify(w))); assert.equal(w.buyers.total, '•••');
   await a.page.reload(); await a.up(); assert.equal((await board(a)).buyers.total, '•••');

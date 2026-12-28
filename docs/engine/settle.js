@@ -24,8 +24,8 @@ export function settleSuggestion(state, { farmId, date, num, den }) {
   g.net = g.total - g.commission - g.costTotal;
   const days = new Set(c.sales.map(s => s.date));
   g.iceMissing = iceMissing(state).filter(d => d.farmId === farmId && days.has(d.date) && (!date || d.date <= date)).map(d => d.date); // للعلم: مابتوقّفش التصفية
-  const { previous, fresh, total } = feedAtSettlement(state, { farmId, date });
-  g.feed = { previous, fresh, total }; // علف العميل، للعلم. مش داخل الصافي
+  const { previous, fresh, total, accounts } = feedAtSettlement(state, { farmId, date });
+  g.feed = { previous, fresh, total, accounts }; // علف العميل، للعلم. مش داخل الصافي
   return Object.assign(g, leftAfter(state, farmId, date, c, g.net));
 }
 

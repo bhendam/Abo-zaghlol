@@ -9,7 +9,7 @@ import { localDay } from './engine/dates.js';
 import { buyerAges } from './engine/buyers.js';
 import { alerts, pendingCosts, drafts } from './engine/alerts.js';
 import { settleSuggestion } from './engine/settle.js';
-import { isFeed } from './engine/ref.js';
+import { isFeed, feedWho } from './engine/ref.js';
 import { feedAlerts } from './engine/feed.js';
 
 const KIND = { client: 'client', farm: 'farm', merchant: 'merch', driver: 'driver', factory: 'ice', route: 'route' };
@@ -51,8 +51,8 @@ const SHOW = {
   // العلف اللي بيمس حساب سائق أو مزرعة. باقي العلف في شاشاته
   feed_trip: r => ({ type: 'ftrip', d: r.driverId, r: r.routeId, sf: r.fare }),
   // رحلة توزيعة بعد تأكيدها، سطر لكل رحلة. التوزيعة نفسها لو رحلاتها مستنية تأكيد مابتلمسش السواق
-  feed_sale_trip: (r, idx) => ({ type: 'fcar', d: r.driverId, r: r.routeId, cl: (idx.current.get(r.saleId) || idx.recs.get(r.saleId))?.clientId, sf: r.freight }),
-  feed_sale: r => r.freight ? { type: 'fcar', d: r.driverId, r: r.routeId, cl: r.clientId, sf: r.freight } : null,
+  feed_sale_trip: (r, idx) => ({ type: 'fcar', d: r.driverId, r: r.routeId, cl: feedWho(idx.current.get(r.saleId) || idx.recs.get(r.saleId)), sf: r.freight }),
+  feed_sale: r => r.freight ? { type: 'fcar', d: r.driverId, r: r.routeId, cl: feedWho(r), sf: r.freight } : null,
   feed_deduct: r => ({ type: 'fded', f: r.farmId, st: r.settlementId, amt: r.amount }),
 };
 const forgive = (r, E) => { const k = { merchant: 'm', farm: 'f', driver: 'd', factory: 'i' }[E.get(r.entityId).kind]; return k === 'm' ? { type: 'disc', m: r.entityId, amt: r.amount, why: 'سماح' } : { type: 'fgv', [k]: r.entityId, amt: r.amount }; };
@@ -134,7 +134,7 @@ export function figures(ledger, { today }) {
   // رحلات توزيعات العلف: مستنية تأكيد، أو توزيعتها اتغيّرت أو اتلغت بعد التأكيد
   const FEED_WAIT = x => x.kind === 'feed_trip' ? 'fcar' : x.kind === 'feed_trip_changed' ? x.removed ? 'fcar0' : 'fcar2' : '';
   const wait = () => alerts(state, { today }).confirm.items.map(x => ({ k: WAIT[x.kind] || 'other', date: x.date, f: x.farmId || x.from, d: x.driverId, n: x.count, ...(['settlement', 'trip_changed', 'unsorted'].includes(x.kind) ? { id: x.id } : {}) }))
-    .concat(feedAlerts(state).confirm.items.filter(x => FEED_WAIT(x)).map(x => ({ k: FEED_WAIT(x), date: x.date, f: x.clientId, d: x.driverId, st: x.driverId })));
+    .concat(feedAlerts(state).confirm.items.filter(x => FEED_WAIT(x)).map(x => ({ k: FEED_WAIT(x), date: x.date, f: feedWho(x), d: x.driverId, st: x.driverId })));
 
   // السجل كله بأسامي التقارير، من غير اللي اتعمله تراجع. منه بيطلع «اتعدّل في أيام سابقة»
   const every = ledger.filter(r => r.type !== 'undo' && !idx.undone.has(r.id));

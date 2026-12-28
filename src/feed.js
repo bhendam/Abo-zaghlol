@@ -2,7 +2,7 @@
 import { rootOf, isFeed, isStart, startFirst } from './ref.js';
 import { shareOf } from './money.js';
 import { knowList } from './ignore.js';
-import { OFFICE, amountOf, clientDelta, clientOf, inAccount, isRest, sizeOf, returnAmount, returnPrice, freightOf, tripsOf, matchTrips, isTripMark } from './feed-rules.js';
+import { OFFICE, amountOf, clientDelta, clientOf, accountOf, inAccount, isRest, sizeOf, returnAmount, returnPrice, freightOf, tripsOf, matchTrips, isTripMark } from './feed-rules.js';
 
 const within = ({ from = '', to = '9999' } = {}) => r => r.date >= from && r.date <= to;
 const add = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
@@ -73,16 +73,16 @@ function stockOf(idx, live, lines, costs) {
   return out;
 }
 
-/* الطلبات اللي لسه ليها باقي. كل توزيعة بتقفل من طلبات نفس العميل والنوع اللي قبلها، الأقدم الأول */
+/* الطلبات اللي لسه ليها باقي. كل توزيعة بتقفل من طلبات نفس الحساب (المزرعة أو الشخصي) والنوع اللي قبلها، الأقدم الأول */
 function openOrders(idx, live) {
   const place = r => [r.date, idx.order.get(rootOf(r))], early = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
-  const all = [...idx.current.values()].filter(r => r.type === 'feed_order').map(r => ({ id: rootOf(r), recId: r.id, date: r.date, clientId: r.clientId, feedTypeId: r.feedTypeId, note: r.note, kg: r.kg, delivered: 0, left: r.kg, at: place(r) }))
+  const all = [...idx.current.values()].filter(r => r.type === 'feed_order').map(r => ({ id: rootOf(r), recId: r.id, date: r.date, clientId: r.clientId, farmId: r.farmId, feedTypeId: r.feedTypeId, note: r.note, kg: r.kg, delivered: 0, left: r.kg, at: place(r) }))
     .sort((a, b) => early(a.at, b.at) ? -1 : 1);
   if (all.length) for (const r of live) {
     if (r.type !== 'feed_sale') continue;
     let kg = r.kg;
     const type = idx.current.get(r.source).feedTypeId;
-    for (const o of all) if (kg && o.left && o.clientId === r.clientId && o.feedTypeId === type && early(o.at, place(r))) { const n = Math.min(kg, o.left); o.delivered += n; o.left -= n; kg -= n; }
+    for (const o of all) if (kg && o.left && accountOf(idx, o) === accountOf(idx, r) && o.feedTypeId === type && early(o.at, place(r))) { const n = Math.min(kg, o.left); o.delivered += n; o.left -= n; kg -= n; }
   }
   return all.filter(o => o.left).map(({ at, ...o }) => o);
 }
@@ -101,9 +101,9 @@ export function supply(idx, live) {
   return { lines, wastes, sources: stockOf(idx, live, lines, allocate(lines, live.filter(r => r.type === 'feed_batch'), wastes)) };
 }
 
-/* state.feed: wastes الهالك من الخامات · suppliers اللي للمورد · clients { left } الباقي على العميل من آخر قفل · lines · bills · sources · orders */
+/* state.feed: wastes الهالك من الخامات · suppliers اللي للمورد · accounts { clientId, farmId, left } الباقي على كل حساب من آخر قفل: المزرعة برقمها، والشخصي برقم العميل · clients { left } مجموع حسابات العميل · lines · bills · sources · orders */
 export function deriveFeed(idx, all) {
-  const live = all.filter(isFeed), { lines, wastes, sources } = supply(idx, live), suppliers = new Map(), clients = new Map(), bills = new Map();
+  const live = all.filter(isFeed), { lines, wastes, sources } = supply(idx, live), suppliers = new Map(), accounts = new Map(), clients = new Map(), bills = new Map();
   for (const r of idx.current.values()) if (r.type === 'feed_bill') bills.set(rootOf(r), { id: rootOf(r), recId: r.id, date: r.date, supplierId: r.supplierId, closed: !!r.closed, note: r.note, lines: [], total: 0, unpriced: false });
   for (const l of lines.values()) {
     if (l.supplierId !== OFFICE) add(suppliers, l.supplierId, l.amount);
@@ -114,10 +114,13 @@ export function deriveFeed(idx, all) {
   for (const r of live) {
     if (r.type === 'opening_feed') add(suppliers, r.supplierId, r.amount);
     else if (r.type === 'feed_payment') add(suppliers, r.supplierId, -r.amount);
-    else if (r.type === 'feed_close') clients.set(r.clientId, { left: 0 });
-    else if (clientDelta(idx, r)) { const c = clientOf(idx, r); clients.set(c, { left: (clients.get(c)?.left || 0) + clientDelta(idx, r) }); }
+    else if (inAccount(r)) {
+      const id = accountOf(idx, r), a = accounts.get(id) || { clientId: clientOf(idx, r), farmId: idx.entities.get(id).kind === 'farm' ? id : null, left: 0 };
+      accounts.set(id, { ...a, left: r.type === 'feed_close' ? 0 : a.left + clientDelta(idx, r) });
+    }
   }
-  return { suppliers, clients, lines, wastes, bills, sources, orders: openOrders(idx, live) };
+  for (const a of accounts.values()) clients.set(a.clientId, { left: (clients.get(a.clientId)?.left || 0) + a.left });
+  return { suppliers, accounts, clients, lines, wastes, bills, sources, orders: openOrders(idx, live) };
 }
 
 // مطلوب منك قد إيه من كل نوع، الأكبر الأول
@@ -195,7 +198,15 @@ export function feedSupplier(state, id, period = {}) {
   return { opening, rows, supplied, paid, closing: after };
 }
 
-/* حساب العميل: «أخد» قد إيه. taken بيتجمّع من أول الدورة، والخصم والدفع سطور للعلم (info) مابتغيّرهوش.
+/* حسابات العلف بتاعة عميل: الشخصي (farmId = null) الأول، وبعده مزارعه. فيها المزرعة اللي لسه ماخدتش، والمحذوفة أو المؤرشفة لو عليها حركة.
+   used فيها حركات */
+export function feedAccounts(state, clientId) {
+  const { accounts } = state.feed, row = (id, farmId) => ({ id, farmId, left: accounts.get(id)?.left || 0, used: accounts.has(id) });
+  const farms = [...state.idx.entities.values()].filter(e => e.kind === 'farm' && e.clientId === clientId && ((!e.deleted && !e.archived) || accounts.has(e.entityId)));
+  return [row(clientId, null), ...farms.map(f => row(f.entityId, f.entityId))];
+}
+
+/* حساب علف واحد: id المزرعة لحسابها، أو العميل لحسابه الشخصي. «أخد» قد إيه. taken بيتجمّع من أول الدورة، والخصم والدفع سطور للعلم (info) مابتغيّرهوش.
    cycles كل دورة لحد قفلها: closedOn اتقفلت على كام، و left الباقي بأرقام النهارده، فلو اختلفوا يبقى اتصحّح فيها بعد القفل */
 // kg علف بس. الخامات: materials تمنها بعد المرتجع (جوه amount)، و materialGrams وزنها من غير اللي بالعدد
 const blank = () => ({ kg: 0, materials: 0, materialGrams: 0, amount: 0, freight: 0, returnedKg: 0, returned: 0, total: 0, deducted: 0, paid: 0 });
@@ -203,7 +214,7 @@ export function feedClient(state, id, period = {}) {
   const { idx } = state, rows = [], totals = blank(), cycles = [], inside = within(period);
   let c = null; // الدورة المفتوحة، بتبدأ مع أول حركة بعد القفل
   for (const r of state.live) {
-    if (!inAccount(r) || clientOf(idx, r) !== id) continue;
+    if (!inAccount(r) || accountOf(idx, r) !== id) continue;
     if (!c) cycles.push(c = { start: r.date, end: null, closeId: null, closedOn: null, ...blank(), left: 0 });
     const cycle = cycles.length - 1, base = { id: r.id, type: r.type, date: r.date, note: r.note, cycle, total: 0, info: 0 };
     if (r.type === 'feed_close') {
@@ -227,29 +238,40 @@ export function feedClient(state, id, period = {}) {
   return { rows, totals, cycles, left: c?.left ?? 0 };
 }
 
-/* العلف في تصفية السمك، للعلم: previous باقي من اللي فات بعد أي خصم · fresh الجديد من آخر تصفية للعميل من أي مزرعة.
+/* العلف في تصفية السمك، للعلم: previous باقي من اللي فات بعد أي خصم · fresh الجديد من آخر تصفية.
+   accounts: حساب المزرعة اللي بتتصفّى (جديده من آخر تصفية ليها)، وحساب العميل الشخصي farmId = null (جديده من آخر تصفية للعميل من أي مزرعة)، والأرقام اللي بره مجموعهم.
+   مزارعه التانية مش هنا.
+  
    { settlementId } لورقة تصفية متسجّلة، أو { farmId, date } لتصفية لسه هتتعمل. قفل الدورة بيصفّر الاتنين */
 export function feedAtSettlement(state, { settlementId, farmId, date }) {
-  const { idx } = state, client = idx.entities.get(settlementId ? idx.recs.get(settlementId).farmId : farmId).clientId;
+  const { idx } = state, farm = settlementId ? idx.recs.get(settlementId).farmId : farmId, client = idx.entities.get(farm).clientId;
+  const at = { settlementId, date }, accounts = [{ farmId: farm, ...accountAt(state, farm, at, r => r.farmId === farm) }, { farmId: null, ...accountAt(state, client, at, r => idx.entities.get(r.farmId).clientId === client) }];
+  const sum = k => accounts.reduce((t, a) => t + a[k], 0);
+  return { previous: sum('previous'), fresh: sum('fresh'), total: sum('total'), deducted: sum('deducted'), left: sum('left'), accounts };
+}
+// settled: التصفية دي بتقفل «الجديد» في الحساب ده ولا لأ
+function accountAt(state, id, { settlementId, date }, settled) {
+  const { idx } = state;
   let previous = 0, fresh = 0;
   for (const r of state.live) {
     if (date && (r.settlementId ? idx.recs.get(r.settlementId) : r).date > date) break;
     if (r.id === settlementId) break;
-    if (r.type === 'settlement' && idx.entities.get(r.farmId).clientId === client) { previous += fresh; fresh = 0; }
-    else if (r.type === 'feed_close' && r.clientId === client) previous = fresh = 0;
-    else if (clientDelta(idx, r) && clientOf(idx, r) === client) { if (r.type === 'feed_deduct') previous += clientDelta(idx, r); else fresh += clientDelta(idx, r); }
+    if (r.type === 'settlement' && settled(r)) { previous += fresh; fresh = 0; }
+    else if (r.type === 'feed_close' && accountOf(idx, r) === id) previous = fresh = 0;
+    else if (clientDelta(idx, r) && accountOf(idx, r) === id) { if (r.type === 'feed_deduct') previous += clientDelta(idx, r); else fresh += clientDelta(idx, r); }
   }
-  const total = previous + fresh, deducted = settlementId ? state.live.find(r => r.type === 'feed_deduct' && r.settlementId === settlementId)?.amount || 0 : 0;
+  const total = previous + fresh, deducted = settlementId ? state.live.find(r => r.type === 'feed_deduct' && r.settlementId === settlementId && accountOf(idx, r) === id)?.amount || 0 : 0;
   return { previous, fresh, total, deducted, left: total - deducted };
 }
 
+const ownerOf = r => ({ clientId: r.clientId, ...(r.farmId && { farmId: r.farmId }) });
 /* رحلات التوزيعات وحالة كل واحدة (matchTrips). id تأكيدها أو «مافيش رحلة» · was اللي اتأكد عليه لو اتغيّر بعده
    رحلة مؤكدة توزيعتها اتلغت بتفضل باينة هنا وفي حساب السواق لحد ما fixFeedTrip يشيلها */
 export function feedTrips(state, { driverId, clientId, saleId, status, ...period } = {}) {
   const sales = new Map(), of = root => { if (!sales.has(root)) sales.set(root, { marks: [] }); return sales.get(root); }, out = [];
   for (const r of state.live) if (r.type === 'feed_sale') of(rootOf(r)).sale = r; else if (isTripMark(r)) of(r.saleId).marks.push(r);
   for (const [root, { sale, marks }] of sales) for (const { mark, status, ...t } of matchTrips(sale, marks))
-    out.push({ status, id: mark?.id, saleId: root, date: sale?.date ?? mark.date, clientId: (sale || state.idx.recs.get(root)).clientId, ...t, ...(status === 'changed' && { was: { freight: mark.freight, date: mark.date } }) });
+    out.push({ status, id: mark?.id, saleId: root, date: sale?.date ?? mark.date, ...ownerOf(sale || state.idx.recs.get(root)), ...t, ...(status === 'changed' && { was: { freight: mark.freight, date: mark.date } }) });
   return out.filter(t => (!driverId || t.driverId === driverId) && (!clientId || t.clientId === clientId) && (!saleId || t.saleId === saleId) && (!status || t.status === status) && within(period)(t));
 }
 

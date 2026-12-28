@@ -59,12 +59,12 @@ test('الألوان المختارة بتوصل للسمك والتقارير �
 test('توزيع بسائق جديد من مكانه، وتشغيلة بأجرتها في حفظة واحدة، والبرنامج يفتح على آخر قسم', { timeout: 60000 }, async () => {
   const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); await a.quiet(); };
   await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'ops');
-  await W('grp', 'dis'); await W('op', 'dist'); await W('pick', 'cl|c1'); await W('src'); await a.type('lines.0.kg', 1);
+  await W('grp', 'dis'); await W('op', 'dist'); await W('pick', 'cl|c1'); await W('acc1'); await W('src'); await a.type('lines.0.kg', 1);
   await W('nw', 'drv'); await a.feed.locator('#nwn').fill('سائق التجربة'); await W('nwok');
   assert.equal(await a.feed.locator('[data-w=drv].on').innerText(), 'سائق التجربة');
   const n = (await a.ledger()).length; await a.page.waitForTimeout(400); await W('save'); await a.page.waitForTimeout(100); await a.quiet();
   let L = await a.ledger(); const d = L.slice(n).find(r => r.type === 'feed_sale');
-  assert.ok(d, JSON.stringify(L.slice(n)).slice(0, 300)); assert.equal(L.find(r => r.entityId === d.trips[0].driverId).name, 'سائق التجربة');
+  assert.ok(d, JSON.stringify(L.slice(n)).slice(0, 300)); assert.equal(L.findLast(r => r.type === 'entity' && r.entityId === d.farmId)?.clientId, 'c1', 'على حساب مزرعة العميل'); assert.equal(L.find(r => r.entityId === d.trips[0].driverId).name, 'سائق التجربة');
   await W('grp', 'bat'); await W('op', 'batch'); await W('type', 'fdt1'); await W('maker', 'fds4'); await W('part', 'fdf38'); await a.type('parts.0.v', 3);
   await W('xadd', 'أجرة تصنيع'); await W('xm', '0'); await a.type('xs.0.amt', 700); await W('xfac', '0');
   const m = (await a.ledger()).length, bal = () => a.page.evaluate(() => HOST.engine.feedSupplier(HOST.book.state, 'fds4').closing), b0 = await bal();
@@ -162,7 +162,7 @@ test('عمليات العلف بالشكل البسيط: تعديل وحذف ب�
   const save = async () => { await a.page.waitForTimeout(450); await a.F(await a.feed.locator('.ov [data-w=save]').count() ? '.ov [data-w=save]' : '[data-w=save]:visible'); await a.page.waitForTimeout(100); await a.quiet(); };
   await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'ops');
   for (const [g, o, prep, key, v, type] of [
-    ['dis', 'dist', async () => { await W('pick', 'cl|c1'); await W('src'); }, 'lines.0.kg', 1, 'feed_sale'],
+    ['dis', 'dist', async () => { await W('pick', 'cl|c1'); await W('acc1'); await W('src'); }, 'lines.0.kg', 1, 'feed_sale'],
     ['sup', 'one', async () => { await W('pick', 'sup|OFFICE'); await W('kd', 's'); await W('item'); }, 'lines.0.amt', 120, 'feed_line'],
   ]) {
     await W('tab', 'ops'); await W('grp', g); await W('op', o); await prep(); await a.type(key, v);
@@ -186,7 +186,7 @@ test('بيع خامة من التوزيع بسائق: يدخل حساب العم
   const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); await a.quiet(); };
   const look = () => a.page.evaluate(() => { const st = HOST.book.state, E = HOST.engine, l = [...st.feed.lines.values()].find(l => l.name === 'ذرة' && l.sold) || {}, n = E.feedNet(st); return { left: l.left, cl: st.feed.clients.get('c1').left / 100, dist: n.distribution / 100, sup: n.supply / 100, cash: [...st.cash].reduce((t, [, v]) => t + v, 0) / 100 }; });
   const save = async () => { await a.page.waitForTimeout(450); await a.F(await a.feed.locator('.ov [data-w=save]').count() ? '.ov [data-w=save]' : '[data-w=save]:visible'); await a.page.waitForTimeout(150); await a.quiet(); };
-  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'ops'); await W('grp', 'dis'); await W('op', 'dist'); await W('pick', 'cl|c1');
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'ops'); await W('grp', 'dis'); await W('op', 'dist'); await W('pick', 'cl|c1'); await W('acc1');
   const b0 = await look(), n = (await a.ledger()).length; await a.feed.locator('[data-w=srm]:visible').last().click(); await a.quiet();
   await a.feed.locator('[data-w=src]:visible', { hasText: 'ذرة' }).first().click(); await a.quiet(); await a.type('lines.0.kg', 2); await a.type('lines.0.price', 15000); await a.F('[data-w=drv]:visible', 1); await a.F('[data-w=trip]:visible'); await a.quiet();
   const fr = +(await a.feed.locator('[data-n=fr]:visible').inputValue()).replace(/,/g, ''); await save();

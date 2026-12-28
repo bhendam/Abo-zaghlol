@@ -50,6 +50,21 @@ test('علف العميل في التصفية: «لا يوجد»، ومعاه ع
   await end(a);
 });
 
+test('عميل بمزرعتين: التصفية فيها علف المزرعة وعلف حسابه الشخصي، وخصم من كل واحد، والتعديل كمان', { timeout: 60000 }, async () => {
+  const a = await start(); await a.run('setEntity', { entityId: 'f2', kind: 'farm', clientId: 'c1', name: 'قبلي' });
+  await a.run('setEntity', { entityId: 's1', kind: 'feed_supplier', name: 'مورد' }); await a.run('setEntity', { entityId: 't1', kind: 'feed_type', name: 'نوع' });
+  await a.run('feedLine', { id: 'l1', supplierId: 's1', name: 'علف', kg: 9000, price: 1000000, feedTypeId: 't1', date: a.day });
+  for (const [farmId, kg] of [['f1', 3000], ['f2', 2000], [undefined, 1000]]) await a.run('feedSale', { clientId: 'c1', farmId, source: 'l1', kg, price: 1000000, date: a.day });
+  await a.sale(); const [st] = await a.run('settle', { farmId: 'f1', num: 4, den: 96, date: a.day, feedDeductFarm: 500000 }, { acceptPending: true });
+  await a.open(st.id); const t = await a.txt(); assert.match(t, /علف المزرعة، للعلم/); assert.match(t, /علف الحساب الشخصي، للعلم/); assert.match(t, /30,000/); assert.doesNotMatch(t, /20,000/, 'علف المزرعة التانية مش هنا');
+  const cuts = () => a.page.evaluate(() => HOST.book.state.live.filter(r => r.type === 'feed_deduct').map(r => [!!r.farmAccount, r.amount / 100]).sort()), left = () => a.page.evaluate(() => Object.fromEntries(HOST.engine.feedAccounts(HOST.book.state, 'c1').map(x => [x.id, x.left / 100])));
+  await a.put('fef', 7000); await a.put('fe', 2000); await a.save();
+  assert.deepEqual([await cuts(), await left()], [[[false, 2000], [true, 7000]], { c1: 8000, f1: 23000, f2: 20000 }]);
+  await a.open(st.id); await a.put('fef', 0); await a.save();
+  assert.deepEqual(await cuts(), [[false, 2000]]);
+  await end(a);
+});
+
 test('دفعة اتعدّلت بعد «اتحاسبنا» ومعاها بيعة اتعدّلت: كل سؤال بمبلغه، والرصيد المكتوب هو اللي بيحصل', { timeout: 90000 }, async () => {
   // من غير جديد مدفوع: السؤال القديم في نفس الحفظة. ومع جديد مدفوع: الجديد الأول
   for (const [paid, total, want] of [[5000000, 11000000, { s: ['3,700'], k: ['3,700'] }], [5000000, 4000000, { s: ['15,350'], k: ['15,350', '3,700'] }]]) for (const pick of ['s', 'k']) {

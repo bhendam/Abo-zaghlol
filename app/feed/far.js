@@ -19,6 +19,6 @@ const farB=d=>{const L=farNow(d);if(!L.length)return'';const r=d.act?.replace(/[
 const farNow=d=>d==cur()?farNow.L:[];farNow.L=[];
 // اللي اتحفظ بعيد عن المعتاد في آخر 30 يوم، لحد ما يتقال عليه صحيح أو يتعدّل
 const okK=()=>(HOST.key||'feed-')+'far-ok',okS=()=>{try{return new Set(JSON.parse(localStorage.getItem(okK()))||[])}catch{return new Set()}};
-const farA=()=>{const f=plus(today(),-30),ok=okS(),o=[],one=(r,x)=>{const L=farL({date:r.date,...x}).filter(y=>y.k!='dt');if(!L.length)return;const k=r.id+':'+L.map(y=>get(x,y.p)).join(':');if(!ok.has(k))o.push({k:'far',id:r.id,ok:k,t:L.map(y=>y.t).join('<br>'),x:r.cl||r.sup?B.name(r.cl||r.sup):'تشغيلة',d:r.date})};
+const farA=()=>{const f=plus(today(),-30),ok=okS(),o=[],one=(r,x)=>{const L=farL({date:r.date,...x}).filter(y=>y.k!='dt');if(!L.length)return;const k=r.id+':'+L.map(y=>get(x,y.p)).join(':');if(!ok.has(k))o.push({k:'far',id:r.id,ok:k,t:L.map(y=>y.t).join('<br>'),x:r.cl?B.who(r):r.sup?B.name(r.sup):'تشغيلة',d:r.date})};
  B.supply().forEach(s=>s.date>=f&&s.kind!='s'&&one(s,{op:'line',...lnT(s)}));B.dists().forEach(r=>r.date>=f&&one(r,{op:'dist',lines:[{id:r.id,src:r.src,kg:frKg(r.kg),price:frQ(r.price)}]}));B.sources().forEach(s=>s.k=='b'&&s.date>=f&&one(s,{op:'batch',id:s.id,type:s.type,made:frKg(s.made),sale:frQ(s.sale)}));return o};
 ACT.farok=k=>{const s=okS();s.add(k);try{localStorage.setItem(okK(),JSON.stringify([...s].slice(-300)))}catch{}};

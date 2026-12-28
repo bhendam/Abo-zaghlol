@@ -1,5 +1,5 @@
 // من سجل الحسابات لشكل البيانات اللي شاشات السمك بتقراه (db و X). قراءة بس: كل رصيد من state، ومافيش حساب جديد هنا.
-import { rootOf } from '../../src/ref.js';
+import { rootOf, feedWho } from '../../src/ref.js';
 import { diffOf } from '../../src/rules.js';
 import { feedTrips } from '../../src/feed.js';
 import { moneyEffects, boxEffects, sameFigures } from '../../src/derive.js';
@@ -58,7 +58,7 @@ const REC = {
   ice_dismiss: r => ({ type: 'no', what: 'ice', f: r.farmId }),
   trip: r => ({ type: 'trip', d: r.driverId, ...(r.farmId ? { f: r.farmId } : {}), r: r.routeId, sf: L(r.supplierFare), ff: r.farmId ? L(r.farmFare) : 0 }),
   feed_trip: r => ({ type: 'trip', wf: 1, d: r.driverId, r: r.routeId, sf: L(r.fare), ff: 0 }), // رحلة سائق للعلف: من غير مزرعة، وبره صافي السمك
-  feed_sale_trip: (r, idx) => ({ type: 'trip', wf: 1, ft: 1, d: r.driverId, cl: idx.recs.get(r.saleId)?.clientId, r: r.routeId, sf: L(r.freight), ff: 0 }), // رحلة توزيعة اتأكدت
+  feed_sale_trip: (r, idx) => ({ type: 'trip', wf: 1, ft: 1, d: r.driverId, cl: feedWho(idx.current.get(r.saleId) || idx.recs.get(r.saleId)), r: r.routeId, sf: L(r.freight), ff: 0 }), // رحلة توزيعة اتأكدت
   trip_dismiss: r => ({ type: 'no', what: 'trip', d: r.driverId, f: r.farmId }),
   expense: r => ({ type: 'exp', f: r.farmId, cat: r.category, amt: L(r.amount) }),
   company_expense: r => ({ type: 'cx', cat: r.category, amt: L(r.amount) }),
@@ -85,7 +85,7 @@ export function project(state, ledger, { today }) {
   const base = r => ({ id: r.id, op: opOf(r), date: r.date, at: Date.parse(r.createdAt), ...(r.note ? { note: r.note } : {}) });
   const one = r => {
     if (INSIDE.has(r.type) || fixes.has(rootOf(r))) return null;
-    const v = REC[r.type] ? REC[r.type](r, idx) : moneyEffects(r).length ? other(r, [FEED[r.type] || 'حركة', r.type === 'feed_sale' && idx.entities.get(r.clientId)?.name].filter(Boolean).join(' · ')) : null;
+    const v = REC[r.type] ? REC[r.type](r, idx) : moneyEffects(r).length ? other(r, [FEED[r.type] || 'حركة', r.type === 'feed_sale' && idx.entities.get(feedWho(r))?.name].filter(Boolean).join(' · ')) : null;
     if (v && r.type === 'feed_sale') v.tr = [r.driverId]; // توزيعة قديمة أجرتها محسوبة من غير تأكيد: «آخر رحلة» في الرئيسية بتعدّها
     if (!v) return null;
     const o = { ...base(r), ...v };
@@ -106,13 +106,15 @@ export function project(state, ledger, { today }) {
 
   const inside = new Map();
   for (const [root, st] of idx.covered) if (!inside.has(st)) inside.set(st, [root]); else inside.get(st).push(root);
-  const feedCut = new Map(state.live.filter(r => r.type === 'feed_deduct').map(r => [r.settlementId, r]));
+  // fd خصم من حساب العميل الشخصي، وfdf من حساب علف المزرعة نفسها
+  const feedCut = new Map();
+  for (const r of state.live) if (r.type === 'feed_deduct') feedCut.set(r.settlementId, { ...feedCut.get(r.settlementId), [r.farmAccount ? 'fdf' : 'fd']: L(r.amount) });
   const settle = s => {
     const r = idx.recs.get(s.id), fix = diffOf(idx, s.id);
     // فرق كل تأكيد على مزرعة مدفوعة: adj اتحاسبوا عليه بره، وkp لسه في الرصيد، وcf التأكيدات نفسها عشان الاختيار يتغيّر
     const cf = closesOf(idx, s), sum = cl => cf.reduce((t, x) => t + (x.cl === cl ? x.amt * 100 : 0), 0), adj = Math.round(sum('out')), kp = Math.round(sum('keep'));
     const xd = s.costDiff;
-    return { ...base(r), type: 'settle', f: s.farmId, ids: (inside.get(s.id) || []).filter(x => !fix || x !== rootOf(fix)), comm: L(s.commissionNow), ...(feedCut.get(s.id) ? { fd: L(feedCut.get(s.id).amount) } : {}), base: L(s.totalNow), net: L(s.pending ? s.pending.oldNet : s.net),
+    return { ...base(r), type: 'settle', f: s.farmId, ids: (inside.get(s.id) || []).filter(x => !fix || x !== rootOf(fix)), comm: L(s.commissionNow), ...feedCut.get(s.id), base: L(s.totalNow), net: L(s.pending ? s.pending.oldNet : s.net),
       ...(s.den === 100 ? { pc: s.num } : {}), ...(xd ? { xd: L(xd), xr: fix.note } : {}), ...(adj ? { adj: L(adj) } : {}), ...(kp ? { kp: L(kp) } : {}), ...(cf.length ? { cf } : {}), ...(s.pending ? { pnd: 1, now: L(s.net), ...(s.pending.outside ? { out: { was: L(s.pending.outside.was), now: L(s.pending.outside.now) } } : {}) } : {}) };
   };
   const st = new Map(state.settlements.map(s => [s.id, settle(s)]));
@@ -158,7 +160,7 @@ export function project(state, ledger, { today }) {
      amt اللي هيتغيّر في رصيد السائق. chg اتأكدت والتوزيعة اتغيّرت بعدها، وoff مابقتش في التوزيعة */
   const same = new Map(), nth = k => { const n = same.get(k) || 0; same.set(k, n + 1); return `${k}~${n}`; };
   X.ftrips = feedTrips(state).flatMap(t => {
-    const o = { date: t.date, d: t.driverId, cl: t.clientId, r: t.routeId };
+    const o = { date: t.date, d: t.driverId, cl: feedWho(t), r: t.routeId };
     if (t.status === 'pending') return [{ ...o, id: nth([t.saleId, t.driverId, t.freight].join('~')), amt: L(t.freight), sale: t.saleId, fr: t.freight }];
     if (t.status === 'changed') return [{ ...o, id: t.id, chg: 1, amt: L(t.freight - t.was.freight), was: { amt: L(t.was.freight), date: t.was.date }, now: L(t.freight) }];
     return t.status === 'removed' ? [{ ...o, id: t.id, off: 1, amt: -L(t.freight), was: { amt: L(t.freight), date: t.date } }] : [];

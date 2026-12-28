@@ -224,7 +224,7 @@ export function removeEntity(state, { entityId }, ctx) {
 
 const NO_REASON = 'تعديل عمولة';
 export function settle(state, raw, ctx, { acceptPending } = {}) {
-  const { costTotal, costReason, feedDeduct, ...input } = withFarm(state, raw, { active: true }), date = input.date || ctx.today, cycle = state.cycles.get(input.farmId);
+  const { costTotal, costReason, feedDeduct, feedDeductFarm, ...input } = withFarm(state, raw, { active: true }), date = input.date || ctx.today, cycle = state.cycles.get(input.farmId);
   const open = cycle?.sales || [], later = open.filter(s => s.date > date);
   if (later.length) fail('LATER_SALES', `التصفية بتقفل الدورة، وفيه ${later.length} بيعة بعد تاريخها`, { ids: later.map(s => s.id), last: open.at(-1).date });
   if (!open.length) fail('SETTLE', 'مافيش بيعات للتصفية');
@@ -242,7 +242,7 @@ export function settle(state, raw, ctx, { acceptPending } = {}) {
   const changed = input.commission !== undefined && input.commission !== g.commission;
   const st = make('settlement', { num: g.num, den: g.den, round: ROUND_TO, commission: g.commission, ...input, reason: input.reason?.trim() || (changed ? NO_REASON : undefined), fix: fix[0]?.id, cycleId: rootOf(cycle.open), sales: open.map(rootOf), total: g.total,
     costs: [...g.costs, ...fix].map(rootOf), costTotal: g.costTotal + fix.reduce((t, c) => t + farmCharge(c), 0), autoCommission: g.commission });
-  return [...fix, st, ...(feedDeduct ? [deductRec(make, st, feedDeduct)] : [])];
+  return [...fix, st, ...(feedDeduct ? [deductRec(make, st, feedDeduct)] : []), ...(feedDeductFarm ? [deductRec(make, st, feedDeductFarm, true)] : [])];
 }
 /* المستخدم غيّر مجموع المصاريف: الفرق بيتسجّل بند باسمه، فالمجموع يفضل مساوي لبنوده. من غير سبب اسمه «فرق مصاريف».
    زيادة = مصروف كان منسي · نقصان = تنازل للمزرعة على حساب الشركة */

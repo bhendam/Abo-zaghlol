@@ -34,13 +34,13 @@ export function feedPage(state, date) {
     const base = { id: rootOf(r), recId: r.id, type: r.type, note: r.note };
     if (r.type === 'feed_sale') {
       const amount = amountOf(r), freight = freightOf(r), src = from(r.source);
-      out.push({ ...base, ...src, clientId: r.clientId, kg: r.kg, qty: r.qty, price: r.price, amount, freight, trips: tripsOf(r) });
+      out.push({ ...base, ...src, clientId: r.clientId, farmId: r.farmId, kg: r.kg, qty: r.qty, price: r.price, amount, freight, trips: tripsOf(r) });
       totals.sales += amount; totals.freight += freight;
       if (src.item) totals.materialSales += amount;
       else { const t = type(src.feedTypeId); t.sold += r.kg; t.amount += amount; t.out += r.kg; totals.feedKg += r.kg; }
     } else if (r.type === 'feed_return') {
       const sale = idx.current.get(r.saleId), amount = returnAmount(idx, r), src = from(sale.source);
-      out.push({ ...base, ...src, clientId: sale.clientId, saleId: r.saleId, saleDate: sale.date, kg: r.kg, qty: r.qty, price: returnPrice(idx, r), amount, freight: 0, trips: [] });
+      out.push({ ...base, ...src, clientId: sale.clientId, farmId: sale.farmId, saleId: r.saleId, saleDate: sale.date, kg: r.kg, qty: r.qty, price: returnPrice(idx, r), amount, freight: 0, trips: [] });
       totals.returns += amount;
       if (src.item) totals.materialSales -= amount;
       else { const t = type(src.feedTypeId); t.sold -= r.kg; t.amount -= amount; t.in += r.kg; totals.feedKg -= r.kg; }
