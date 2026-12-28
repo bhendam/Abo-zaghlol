@@ -53,7 +53,7 @@ const SHOW = {
   // رحلة توزيعة بعد تأكيدها، سطر لكل رحلة. التوزيعة نفسها لو رحلاتها مستنية تأكيد مابتلمسش السواق
   feed_sale_trip: (r, idx) => ({ type: 'fcar', d: r.driverId, r: r.routeId, cl: feedWho(idx.current.get(r.saleId) || idx.recs.get(r.saleId)), sf: r.freight }),
   feed_sale: r => r.freight ? { type: 'fcar', d: r.driverId, r: r.routeId, cl: feedWho(r), sf: r.freight } : null,
-  feed_deduct: r => ({ type: 'fded', f: r.farmId, st: r.settlementId, amt: r.amount }),
+  feed_deduct: r => ({ type: 'fded', f: r.farmId, st: r.settlementId, amt: r.amount, ...(r.farmAccount && { fa: 1 }) }),
 };
 const forgive = (r, E) => { const k = { merchant: 'm', farm: 'f', driver: 'd', factory: 'i' }[E.get(r.entityId).kind]; return k === 'm' ? { type: 'disc', m: r.entityId, amt: r.amount, why: 'سماح' } : { type: 'fgv', [k]: r.entityId, amt: r.amount }; };
 
