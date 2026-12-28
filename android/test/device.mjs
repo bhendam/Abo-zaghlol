@@ -135,6 +135,7 @@ if (old) await test('التحديث فوق النسخة اللي مع صاحب �
   await page.evaluate(() => { localStorage.setItem('shader-drive', JSON.stringify({ id: 'none', secret: 'none', refresh: 'none', linkedAt: 1 })); });
   const look = () => page.evaluate(() => ({ ledger: JSON.stringify(HOST.store.ledger), cash: HOST.book.state.cash.get('m1'), orders: HOST.book.state.feed.orders.map(o => [o.clientId, o.farmId || null, o.left]), drive: JSON.parse(localStorage.getItem('shader-drive')).refresh }));
   const was = await look(); assert.equal(was.cash, 1250000); const v0 = sh('dumpsys', 'package', PKG).match(/versionName=(\S+)/)[1];
+  await sleep(8000); // كروم بيكتب localStorage على الجهاز بعد ثواني، والتثبيت بيقفل العملية فورًا
   adb('install', '-r', apk); await sleep(4000); await start(); assert.deepEqual(await look(), was);
   const v = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../app/app.json'))).version, shown = await page.frames().find(x => x.url().includes('screens.html')).locator('body').innerText();
   console.log('التحديث', v0, '->', v); assert.ok(shown.includes('نسخة ' + v), 'البرنامج اللي ظاهر مش الجديد'); await run('openCash', { entityId: 'm1', amount: 1000000, date: '2026-11-01' }); await sleep(500); shot('updated');
