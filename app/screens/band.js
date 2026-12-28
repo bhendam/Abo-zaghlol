@@ -5,7 +5,7 @@ const band=(k,c,t,h,er,wd)=>`<section class="fxs bd0 k-${BC[c][0]}${wd?' wd':''}
 const KC={drv:'driver',idr:'driver',neg:'driver',i:'ice',a:'farm',b:'merch'};
 function fxI(k,t,h,er,c){return band(k,c||KC[k]||'what',t||'النوع',`<div class="bln wr">${h}</div>`,er)}
 // آخر السطر تحت البحث: مزارع نفس العميل لو أكتر من واحدة، وإلا عهدته ورصيده
-const inf=id=>{const e=X.E[id],A=e.kind=='farm'?farms(e.c).filter(live):[];if(A.length>1)return 0;const b=bx(id),m=bal(id);return`<span>${['farm','merch'].includes(e.kind)?`${sW(id,b,1)} <b class="n">${m$(Math.abs(b))}</b> بكش · `:''}${sW(id,m)} <b class="n">${m$(Math.abs(m))}</b>${e.kind=='farm'&&isCy(id)?' قبل العمولة':''}</span>`};
+const inf=id=>{const e=X.E[id],b=bx(id),m=bal(id);return`<span>${['farm','merch'].includes(e.kind)?`${sW(id,b,1)} <b class="n">${m$(Math.abs(b))}</b> بكش · `:''}${sW(id,m)} <b class="n">${m$(Math.abs(m))}</b>${e.kind=='farm'&&isCy(id)?' قبل العمولة':''}</span>`};
 function fxN(d,k,t,o){const v=o.val&&X.E[o.val]?o.val:'',q=(d.fs?.[k]||'').trim(),op=d.qo==k||!!q,er=misK(d).includes(k),c=X.E[o.P[0]?.id||v]?.kind||{merch:'merch',client:'farm'}[o.add]||'farm',a=o.a||'party',w=e=>o.a?e.id:k+'|'+e.id;
  const cb=(e,x,cl='')=>B(a,w(e),x,'cp'+cl+(e.id==v?' on':''),`aria-pressed="${e.id==v}" aria-label="${esc(short(e.id))}"`),nw=o.add?(o.add=='client'?'عميل أو مزرعة جديدة':KD[o.add].o+' جديد'):'';
  let dd='';if(op){const W=q?fnd(o.P,q).slice(0,40):[...o.top,...o.P.filter(e=>!o.top.includes(e))].slice(0,60),nr=q&&!W.length?near(o.P,q):[],G=new Map(),L=W.length?W:nr;for(const e of L){const g=e.kind=='farm'?e.c:e.id;G.has(g)?G.get(g).push(e):G.set(g,[e])}
