@@ -203,3 +203,16 @@ test('تعديل بنود يوم مصاريف كلها في حفظة واحدة:
   await a.run('settle', { farmId: 'f1', num: 4, den: 96, date: day }); await a.page.reload(); await a.up(); assert.equal(await a.f.locator('[data-n^="r:"]').count(), 0);
   assert.deepEqual(a.errors, []); await c.close();
 });
+
+test('مصروف ليوم قديم من أول ضغطة: التاريخ المضغوط هو اللي بيتسجّل، من غير كتابة قبلها وبعد القفل وبعد مزرعة تانية', { timeout: 90000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url), D = await a.page.evaluate(() => [0, 1, 2, 5].map(n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); }));
+  await a.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' });
+  for (const [i, days] of [[1, [2, 0]], [2, [3, 2]]]) { await a.run('setEntity', { entityId: 'c' + i, kind: 'client', name: 'مزرعة ' + i, farmId: 'f' + i, farmName: 'مزرعة ' + i }); for (const k of days) await a.run('sale', { farmId: 'f' + i, merchantId: 'm1', boxes: 70, amount: 9600000, date: D[k] }, { openCycle: true }); }
+  const go = async () => { await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=cash]'); await a.page.waitForTimeout(460); await a.tap('.opc [data-v=exp]'); await a.page.waitForTimeout(460); };
+  const farm = async f => { if (!await a.f.locator(`[data-k="xf-${f}"].op`).count()) { await a.tap(`main [data-a=xfm][data-v=${f}]`); await a.page.waitForTimeout(460); } }, pick = async d => { await a.tap(`main [data-a=xdd][data-v="${d}"]`); await a.page.waitForTimeout(460); assert.equal(await a.f.locator('.xd1.op').getAttribute('data-k'), 'xd-' + d, 'الكارت المفتوح'); };
+  const save = async (f, d, v) => { const n = (await a.ledger()).length; await a.put('c:0', v); await a.save(); await a.page.waitForTimeout(300); const r = (await a.ledger()).slice(n).find(r => r.type === 'expense'); assert.deepEqual([r?.farmId, r?.date, r?.amount], [f, d, v * 100]); };
+  await go(); await farm('f1'); await pick(D[2]); await save('f1', D[2], 777);
+  await farm('f2'); await pick(D[3]); await a.page.reload(); await a.up(); await go(); await farm('f2'); if (!await a.f.locator('.xd1.op').count()) await pick(D[3]); await save('f2', D[3], 555);
+  await farm('f1'); await pick(D[0]); await save('f1', D[0], 333);
+  assert.deepEqual(a.errors, []); await c.close();
+});

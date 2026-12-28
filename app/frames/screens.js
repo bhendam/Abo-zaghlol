@@ -42,6 +42,8 @@ const redate=()=>{const T=today();if((S.wd||'')!=wdOf){wdOf=S.wd||'';wdDay=T}if(
  if(d&&!d.rep&&d.date&&d.date!=to&&!typed(d)){d.date=to;d.sd=0;setDr(d)}};
 {const k0=key;key=q=>{redate();const d=S.d,t=d?.tc;k0(q);if(q=='next'&&d)d.tc=t}}
 {let sv=0;const b0=begin,s0=save;begin=(op,x={})=>{if(sv&&x.date&&x.inl)x={...x,date:S.wd||today()};b0(op,x);if(!sv&&x.date&&!x.rep&&S.d)S.d.fx=x.date!=(S.wd||today())};save=a=>{sv=1;try{return s0(a)}finally{sv=0}}}
+// يوم المصاريف مختار بالضغط عليه، فمايرجعش لليوم حتى لو لسه مااتكتبش فيه حاجة
+{const y0=X2.day;X2.day=v=>{y0(v);const d=S.d;if(d)d.fx=d.date!=(S.wd||today())}}
 const draw0=draw;draw=()=>{if(tx||busy){want=1;return}want=0;redate();draw0()};
 // حفظ من بره ضغطة زرار: سطر في «إضافة عدة أسماء»، أو خانة في الإعدادات
 const flush=()=>{const t=tx;tx=null;if(!t?.recs.length)return Promise.resolve();lastOp=t.opId;return H.book.commit(t,{from:'screens'}).catch(e=>{fresh();tell(words(e));draw()})};
