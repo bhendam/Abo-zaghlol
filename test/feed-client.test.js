@@ -40,7 +40,7 @@ test('تصفية من غير خصم: بيفضل متفكّر، وتصفية أي
   b.do('openCycle', { farmId: 'f9', date: '2026-12-01' });
   b.fish('2026-12-10', {}, 'f9'); b.take(20, '2026-12-12');
   assert.deepEqual(b.show(), [40500, 20000, 60500]);
-  assert.deepEqual(settleSuggestion(b.s, { farmId: 'f1', date: '2026-12-28' }).feed, { previous: EGP(40500), fresh: EGP(20000), total: EGP(60500) });
+  assert.deepEqual(settleSuggestion(b.s, { farmId: 'f1', date: '2026-12-28' }).feed, { previous: EGP(40500), fresh: EGP(20000), total: EGP(60500), accounts: [{ farmId: 'f1', previous: 0, fresh: 0, total: 0, deducted: 0, left: 0 }, { farmId: null, previous: EGP(40500), fresh: EGP(20000), total: EGP(60500), deducted: 0, left: EGP(60500) }] });
   assert.deepEqual(b.show('f2'), [0, 0, 0]);
 });
 
@@ -175,7 +175,7 @@ test('المعاينة بتعرض أثر العلف، وورقة تسليم ال
   const { b, batch, sell } = example();
   const recs = feedSale(b.s, { clientId: 'c1', source: batch.id, kg: 1000, driverId: 'd1' }, b.ctx());
   const p = preview(b.ledger, recs);
-  assert.deepEqual(p.feed, { clients: [{ id: 'c1', before: 0, after: EGP(16000) }], suppliers: [], sources: [{ id: batch.id, before: T(10), after: T(9) }], materials: [] });
+  assert.deepEqual(p.feed, { accounts: [{ id: 'c1', before: 0, after: EGP(16000) }], clients: [{ id: 'c1', before: 0, after: EGP(16000) }], suppliers: [], sources: [{ id: batch.id, before: T(10), after: T(9) }], materials: [] });
   assert.deepEqual(p.cash, []); // أجرة السواق بتستنى تأكيده
   b.do('deliver', { date: '2026-12-13' });
   const d = sell();

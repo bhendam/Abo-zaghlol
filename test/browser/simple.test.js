@@ -122,3 +122,116 @@ test('تصفية اتلغت فاتورتها الوحيدة: التأكيد من
   assert.deepEqual(await st(), [[-20000, false]]); assert.equal(await a.cash('f1'), -200);
   assert.deepEqual(a.errors, []); await c.close();
 });
+
+test('اختيار الجهة بالبحث في كل عملية: النتايج بتقفل بعد الاختيار، والاسم بيتكتب، و× يفضّي، والرجوع والمسودة سليمين', { timeout: 180000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url, { path: '/Abo-zaghlol/?sample' }), bad = []; let tried = 0;
+  const q = i => a.f.locator('main .fx [data-q]').nth(i), dd = () => a.f.locator('main .dd').count();
+  for (const [g, o, kd] of OPS) {
+    const name = [g, o, kd].join('/');
+    try {
+      await a.f.locator('nav [data-v=ops]').click(); await a.tap(`.og5 [data-v=${g}]`); await a.page.waitForTimeout(460); await a.tap(`.opc [data-v="${o}"]`); await a.page.waitForTimeout(460); if (kd) { await a.tap(`[data-a=kd][data-v="${kd}"]`); await a.page.waitForTimeout(460); }
+      for (let i = 0; i < await a.f.locator('main .fx [data-q]').count(); i++) {
+        if (await q(i).inputValue()) { await a.f.locator('main .fx .bsb').nth(i).locator('.qx').click(); await a.quiet(); assert.equal(await q(i).inputValue(), '', '× مافضّاش'); }
+        await q(i).click(); await a.f.locator('main .dd .cp:not(.ad1)').first().waitFor({ timeout: 3000 });
+        const opts = a.f.locator('main .dd .cp:not(.ad1)'), pick = opts.nth(Math.min(i + 1, await opts.count() - 1)), want = (await pick.locator('span').first().innerText()).trim();
+        await a.page.keyboard.type(want); await a.page.waitForTimeout(60); assert.ok(await opts.count(), 'مالقاش ' + want);
+        await a.f.locator('main .dd .cp:not(.ad1)', { hasText: want }).first().click(); await a.page.waitForTimeout(250); await a.quiet();
+        assert.equal(await dd(), 0, 'النتايج لسه مفتوحة'); assert.ok((await q(i).inputValue()).includes(want), `${want} ← ${await q(i).inputValue()}`); tried++;
+      }
+    } catch (e) { bad.push(name + ': ' + e.message.slice(0, 300)); await a.page.reload(); await a.up(); }
+  }
+  assert.deepEqual(bad, []); assert.ok(tried >= 17, String(tried));
+  // فاتورة من البحث لحد الحفظ، واسم مش موجود، والخروج من غير اختيار
+  await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=fish]'); await a.page.waitForTimeout(460); await a.tap('.opc [data-v=sale]'); await a.page.waitForTimeout(460);
+  for (const i of [0, 1]) { if (await q(i).inputValue()) await a.f.locator('main .fx .bsb').nth(i).locator('.qx').click(); await q(i).click(); await a.page.keyboard.type('ققققق'); await a.f.locator('main .dd', { hasText: 'لا توجد نتائج' }).waitFor(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.press('Backspace'); await a.f.locator('main .dd .cp:not(.ad1)').nth(1).click(); await a.quiet(); }
+  await a.put('n', 11); await a.put('pr', 7000); const n = (await a.ledger()).length; await a.save(); const r = (await a.ledger()).slice(n).find(x => x.type === 'sale');
+  assert.ok(r?.farmId && r.merchantId && r.boxes === 11, JSON.stringify(r));
+  await q(0).click(); await a.f.locator('main .dd').waitFor(); await a.f.locator('main .fxt, main .fxh').first().click(); await a.page.waitForTimeout(300); assert.equal(await dd(), 0, 'ضغطة بره');
+  assert.deepEqual(a.errors, []); await c.close();
+});
+
+test('مصاريف التطليع: المزارع بإجماليها، والأيام بالبنود، والمكتوب بيتركن مع التنقل والقفل، والحفظ والحذف بيغيّروا الإجمالي والرصيد', { timeout: 90000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url), day = await a.page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+  await a.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' });
+  for (const [i, n] of [[1, 'بحري'], [2, 'قبلي']]) { await a.run('setEntity', { entityId: 'c' + i, kind: 'client', name: n, farmId: 'f' + i, farmName: n }); await a.run('sale', { farmId: 'f' + i, merchantId: 'm1', boxes: 70, amount: 9600000, date: day }, { openCycle: true }); }
+  const open = async () => { await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=cash]'); await a.page.waitForTimeout(460); await a.tap('.opc [data-v=exp]'); await a.page.waitForTimeout(460); };
+  const farm = async f => { await a.tap(`main [data-a=xfm][data-v=${f}]`); await a.page.waitForTimeout(460); }, card = f => a.f.locator(`[data-k="xf-${f}"] .xfb`).innerText(), tot = async f => +(await a.f.locator(`[data-k="xf-${f}"] .xt0 b`).innerText()).replace(/[^\d]/g, '');
+  // اليوم كارت مقفول بإجماليه. اليوم الجديد بيفتح جاهز للكتابة، والقديم للقراءة لحد «تعديل»
+  const dayOn = async () => { if (!await a.f.locator('.xd1.op').count()) { await a.tap(`main [data-a=xdd][data-v="${day}"]`); await a.page.waitForTimeout(460); } };
+  const cash0 = [await a.cash('f1'), await a.cash('f2')], n = (await a.ledger()).length;
+  await open(); assert.deepEqual([await tot('f1'), await tot('f2')], [0, 0]);
+  await farm('f1'); assert.equal(await a.f.locator('.xd1.op').count(), 0, 'الأيام مقفولة'); await dayOn(); assert.equal(await a.f.locator('main .xde').count(), 0); await a.put('c:0', 250); await farm('f2'); assert.match(await card('f1'), /غير محفوظ/); await dayOn(); assert.equal(await a.val('c:0'), '');
+  await a.put('c:0', 90); await a.page.waitForTimeout(300); await a.page.reload(); await a.up(); await open();
+  assert.equal((await a.ledger()).length, n, 'اتسجّل من غير حفظ');
+  if (await a.f.locator('[data-k="xf-f1"].op').count() === 0) await farm('f1'); await dayOn(); assert.equal(await a.val('c:0'), '250'); assert.match(await card('f2'), /غير محفوظ/);
+  await a.save(); await a.page.waitForTimeout(300); const L = (await a.ledger()).slice(n).filter(r => r.amount === 25000); assert.equal(L.length, 1); assert.equal(L[0].farmId, 'f1');
+  assert.equal(await tot('f1'), 250); assert.equal(await a.cash('f1'), cash0[0] - 250); assert.equal(await a.cash('f2'), cash0[1]); assert.match(await card('f2'), /غير محفوظ/);
+  // حذف من جوه اليوم: الصفحة ماتفضاش
+  if (await a.f.locator('[data-k="xf-f1"].op').count() === 0) await farm('f1'); await dayOn(); assert.equal(await a.f.locator('main [data-n="c:0"]').count(), 0, 'القديم مقفول'); await a.tap('main .xde'); await a.f.locator(`.xd1.op .xed[data-v="${L[0].id}"]`).click(); await a.f.locator('.ov [data-a=dlq]').click(); await a.page.waitForTimeout(460); await a.f.locator('.askw [data-a=void]').click(); await a.page.waitForTimeout(460);
+  assert.equal(await tot('f1'), 0); assert.equal(await a.cash('f1'), cash0[0]); assert.ok(await a.f.locator('main .xf').count() === 2);
+  // مزرعة اتصفّت ومالهاش دورة مفتوحة: مش في القايمة، ومصروفها المنسي بيدخل من سطر تحتها ويصحّح تصفيتها
+  if (await a.f.locator('[data-k="xf-f1"].op').count()) await farm('f1'); await a.run('settle', { farmId: 'f1', num: 4, den: 96, date: day }); await a.page.reload(); await a.up(); await open(); assert.equal(await a.f.locator('[data-k="xf-f1"]').count(), 0);
+  await a.tap('main [data-a=xfo]'); await a.page.waitForTimeout(460); if (!await a.f.locator('main .dd').count()) await a.f.locator('main .fx [data-q]').first().click(); await a.page.keyboard.type('بحري'); await a.page.waitForTimeout(100); await a.f.locator('main .dd .cp').first().click(); await a.page.waitForTimeout(460); await dayOn(); if (await a.f.locator('main .xde').count()) await a.tap('main .xde');
+  const net = () => a.page.evaluate(() => HOST.book.state.settlements.find(x => x.farmId === 'f1').costNow ?? HOST.book.state.settlements.find(x => x.farmId === 'f1').pending), k = (await a.ledger()).length, n0 = await net();
+  await a.put('c:0', 120); await a.save(); await a.page.waitForTimeout(300); const R = (await a.ledger()).slice(k); assert.ok(R.some(r => r.farmId === 'f1' && r.amount === 12000), JSON.stringify(R) + await a.toast()); assert.notDeepEqual(await net(), n0);
+  assert.deepEqual(a.errors, []); await c.close();
+});
+
+test('تعديل بنود يوم مصاريف كلها في حفظة واحدة: تصحيحات مش حركات جديدة، وتراجع واحد بيرجّعهم كلهم، وبند التصفية بيتعدّل لوحده', { timeout: 90000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url), day = await a.page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+  await a.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' }); await a.run('setEntity', { entityId: 'd1', kind: 'driver', name: 'سائق' }); await a.run('setEntity', { entityId: 'i1', kind: 'factory', name: 'مصنع', price: 5000, farmPrice: 5500 });
+  await a.run('setEntity', { entityId: 'c1', kind: 'client', name: 'بحري', farmId: 'f1', farmName: 'بحري' }); await a.run('sale', { farmId: 'f1', merchantId: 'm1', boxes: 70, amount: 9600000, date: day }, { openCycle: true });
+  await a.run('setSettings', { farmItems: ['عمال', 'نثريات', 'أكياس'] });
+  const one = async (op, x) => (await a.run(op, { farmId: 'f1', date: day, ...x }))[0].id;
+  const e1 = await one('expense', { category: 'عمال', amount: 25000 }), e2 = await one('expense', { category: 'نثريات', amount: 9000, note: 'ملاحظة' }), t1 = await one('trip', { driverId: 'd1', supplierFare: 60000, farmFare: 80000 }), i1 = await one('ice', { factoryId: 'i1', qty: 40, supplierPrice: 5000, farmPrice: 5500 }); await a.run('confirmIce', { id: i1, farmPrice: 5500 }); await a.run('confirmDay', { farmId: 'f1', date: day });
+  const live = () => a.page.evaluate(() => HOST.book.state.live.filter(r => ['expense', 'trip', 'ice'].includes(r.type)).map(r => [r.type, r.root || r.id, r.amount ?? r.farmFare ?? r.qty, r.note || '', r.driverId || r.factoryId || ''])), sum = async () => JSON.stringify([await a.cash('f1'), await a.cash('d1'), await a.cash('i1'), await live()]);
+  const open = async () => { await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=cash]'); await a.page.waitForTimeout(460); await a.tap('.opc [data-v=exp]'); await a.page.waitForTimeout(460); if (!await a.f.locator('.xf.op').count()) { await a.tap('main [data-a=xfm][data-v=f1]'); await a.page.waitForTimeout(460); } if (!await a.f.locator('.xd1.op').count()) { await a.tap(`main [data-a=xdd][data-v="${day}"]`); await a.page.waitForTimeout(460); } if (await a.f.locator('main .xde').count()) await a.tap('main .xde'); };
+  await open(); const was = await sum(), n = (await a.ledger()).length;
+  // فتح وحفظ من غير تغيير مايسجّلش حاجة
+  assert.equal(await a.f.locator('#body > .ft [data-a=save]:not([disabled])').count(), 0);
+  await a.put('r:' + e1, 300); await a.put('r:' + e2, 95); await a.put('r:' + t1, 850); const i2 = await a.page.evaluate(() => HOST.book.state.live.find(r => r.type === 'ice').id); await a.put('w:' + i2, 50); await a.put('c:2', 40);
+  await a.page.waitForTimeout(300); await a.page.reload(); await a.up(); await open(); assert.equal(await a.val('r:' + e1), '300', 'المكتوب بعد القفل'); assert.equal((await a.ledger()).length, n);
+  await a.save(); await a.page.waitForTimeout(300); const L = (await a.ledger()).slice(n), ed = L.filter(r => r.replaces);
+  assert.equal(new Set(L.map(r => r.opId)).size, 1, 'عملية واحدة'); assert.deepEqual(ed.map(r => r.root).sort(), [e1, e2, t1, i1].sort(), JSON.stringify(L));
+  assert.deepEqual((await live()).map(r => r.slice(0, 4)).sort(), [['expense', e1, 30000, ''], ['expense', e2, 9500, 'ملاحظة'], ['expense', L.find(r => r.type === 'expense' && !r.replaces).id, 4000, ''], ['ice', i1, 50, ''], ['trip', t1, 85000, '']].sort());
+  assert.equal(await a.cash('d1'), 600, 'أجرة السائق ثابتة');
+  await a.tap('.tin [data-a=undo]'); await a.page.waitForTimeout(200); assert.equal(await sum(), was, 'تراجع واحد');
+  // خانة فاضية مش حذف، والحذف بسؤاله
+  await open(); await a.put('r:' + e1, ''); assert.equal(await a.f.locator('#body > .ft [data-a=save]:not([disabled])').count(), 0, 'الفاضي مايتحفظش'); await a.put('r:' + e1, 250);
+  await a.f.locator(`.xd1.op .xdl[data-v="${e2}"]`).click(); await a.page.waitForTimeout(460); await a.f.locator('.askw [data-a=void]').click(); await a.page.waitForTimeout(460); assert.ok(!(await live()).some(r => r[1] === e2)); assert.equal((await live()).length, 3);
+  // بند جوه تصفية: مالوش خانة في اليوم
+  await a.run('settle', { farmId: 'f1', num: 4, den: 96, date: day }); await a.page.reload(); await a.up(); assert.equal(await a.f.locator('[data-n^="r:"]').count(), 0);
+  assert.deepEqual(a.errors, []); await c.close();
+});
+
+test('مصروف ليوم قديم من أول ضغطة: التاريخ المضغوط هو اللي بيتسجّل، من غير كتابة قبلها وبعد القفل وبعد مزرعة تانية', { timeout: 90000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url), D = await a.page.evaluate(() => [0, 1, 2, 5].map(n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); }));
+  await a.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' });
+  for (const [i, days] of [[1, [2, 0]], [2, [3, 2]]]) { await a.run('setEntity', { entityId: 'c' + i, kind: 'client', name: 'مزرعة ' + i, farmId: 'f' + i, farmName: 'مزرعة ' + i }); for (const k of days) await a.run('sale', { farmId: 'f' + i, merchantId: 'm1', boxes: 70, amount: 9600000, date: D[k] }, { openCycle: true }); }
+  const go = async () => { await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=cash]'); await a.page.waitForTimeout(460); await a.tap('.opc [data-v=exp]'); await a.page.waitForTimeout(460); };
+  const farm = async f => { if (!await a.f.locator(`[data-k="xf-${f}"].op`).count()) { await a.tap(`main [data-a=xfm][data-v=${f}]`); await a.page.waitForTimeout(460); } }, pick = async d => { await a.tap(`main [data-a=xdd][data-v="${d}"]`); await a.page.waitForTimeout(460); assert.equal(await a.f.locator('.xd1.op').getAttribute('data-k'), 'xd-' + d, 'الكارت المفتوح'); };
+  const save = async (f, d, v) => { const n = (await a.ledger()).length; await a.put('c:0', v); await a.save(); await a.page.waitForTimeout(300); const r = (await a.ledger()).slice(n).find(r => r.type === 'expense'); assert.deepEqual([r?.farmId, r?.date, r?.amount], [f, d, v * 100]); };
+  await go(); await farm('f1'); await pick(D[2]); await save('f1', D[2], 777);
+  await farm('f2'); await pick(D[3]); await a.page.reload(); await a.up(); await go(); await farm('f2'); if (!await a.f.locator('.xd1.op').count()) await pick(D[3]); await save('f2', D[3], 555);
+  await farm('f1'); await pick(D[0]); await save('f1', D[0], 333);
+  assert.deepEqual(a.errors, []); await c.close();
+});
+
+test('رقم مكتوب ومش محفوظ في يوم متسجّل: بعد مزرعة تانية ورجوع، مسحه مابيقفلش اليوم والرقم الجديد بيتسجّل', { timeout: 90000 }, async () => {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url), w = () => a.page.waitForTimeout(460);
+  await a.run('setSettings', { farmItems: ['عمال', 'نثريات', 'أكياس'] });
+  await a.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' });
+  for (const i of [1, 2]) { await a.run('setEntity', { entityId: 'c' + i, kind: 'client', name: 'مزرعة ' + i, farmId: 'f' + i, farmName: 'مزرعة ' + i }); await a.run('sale', { farmId: 'f' + i, merchantId: 'm1', boxes: 70, amount: 9600000 }, { openCycle: true }); }
+  const today = await a.page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+  const farm = async f => { if (!await a.f.locator(`[data-k="xf-${f}"].op`).count()) { await a.tap(`main [data-a=xfm][data-v=${f}]`); await w(); } if (!await a.f.locator('.xd1.op').count()) { await a.tap(`main [data-a=xdd][data-v="${today}"]`); await w(); } };
+  await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=cash]'); await w(); await a.tap('.opc [data-v=exp]'); await w();
+  await farm('f1'); await a.put('c:0', 100); await a.save(); await w();
+  await farm('f1'); assert.equal(await a.f.locator('main [data-n="c:0"]').count(), 0, 'اليوم المتسجّل مقفول بعد الحفظ');
+  await a.tap('main [data-a=xde]'); await w(); const id = await a.page.evaluate(() => HOST.book.state.live.find(r => r.type === 'expense').id), n = (await a.ledger()).length;
+  await a.put('r:' + id, 250); await farm('f2'); await farm('f1');
+  await a.put('r:' + id, 370); await a.save(); await w();
+  await farm('f1'); await a.tap('main [data-a=xde]'); await w(); await a.put('c:2', 250); await farm('f2'); await farm('f1');
+  await a.put('c:2', 480); await a.save(); await w();
+  const r = (await a.ledger()).slice(n).filter(r => r.type === 'expense'); assert.deepEqual(r.map(r => [r.farmId, r.amount, !!r.replaces]), [['f1', 37000, true], ['f1', 48000, false]]);
+  assert.deepEqual(a.errors, []); await c.close();
+});

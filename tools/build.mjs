@@ -41,7 +41,7 @@ function shapes() {
 }
 function screens() {
   const js = {};
-  for (const f of ['core', 'flow', 'parts', 'form', 'sale', 'ui', 'act', 'settings', 'lists', 'cost', 'stl', 'arc', 'more', 'filter', 'find', 'first', 'ftrip', 'view', 'start']) js[f] = open(f === 'core' ? fixPad(S(f + '.js')) : S(f + '.js'));
+  for (const f of ['core', 'flow', 'parts', 'form', 'sale', 'ui', 'act', 'settings', 'lists', 'cost', 'stl', 'arc', 'more', 'filter', 'find', 'first', 'ftrip', 'view', 'band', 'start']) js[f] = open(f === 'core' ? fixPad(S(f + '.js')) : S(f + '.js'));
   js.act = patch(js.act, ACT, 'act.js');
   js.lists = patch(js.lists, [["X2[e.key=='Enter'?'its':'ite']('');draw()", "APP.act(()=>{X2[e.key=='Enter'?'its':'ite']('');draw()})"]], 'lists.js');
   js.ui = patch(js.ui, [FORM, ["[['kk','الحسابات'],['log','كل الحركة']]", TABS], ["N('kk','acc','التقارير')", "N('hand','acc','التقارير')"], ["if(tb=='log')tb='kk'", "if(tb=='log')tb='hand'"]], 'ui.js');
@@ -55,10 +55,13 @@ function screens() {
   js.flow = patch(js.flow, [["ODK='samak2-odd'", "ODK=parent.HOST.key+'odd'"]], 'flow.js');
   const cut = js.start.indexOf('function start(d)');
   if (cut < 0) throw new Error('start.js: مافيش start');
-  js.start = patch(js.start.slice(0, cut), [["document.addEventListener('click',guard);", ''], ["addEventListener('popstate',()=>{arm=0;", 'APP.back=()=>{arm=0;'], ['else return;draw();guard()});', 'else return 0;draw();return 1};'], ["const guard=()=>{if(!arm)try{history.pushState({s:1},'');arm=1}catch{}}", 'let guard=()=>{}']], 'start.js');
-  const css = ['base', 'set', 'dash', 'ops', 'calm', 'sale', 'one'].map(f => S(f + '.css')).join('\n') + R('app/frames/screens.css');
-  const { first, ftrip, view, start, ...rest } = js, order = ['core', 'flow', 'parts', 'form', 'sale', 'ui', 'act', 'settings', 'lists', 'cost', 'stl', 'arc', 'more', 'filter', 'find'].map(f => rest[f]);
-  return page(name, css, APP + script([`const APP={},SHAPES=${JSON.stringify(shapes())};`, ...order, M('backup.js'), first, ftrip, view, start, M('screens.js')].join('\n')));
+  // اللي بعد start وقبل التشغيل: قفل نتايج البحث بعد الاختيار. لازم يفضل
+  const picks = js.start.match(/^for\(const k of\['party','tf'\]\).*$/m)?.[0];
+  if (!picks) throw new Error('start.js: مافيش قفل البحث بعد الاختيار');
+  js.start = patch(js.start.slice(0, cut) + picks + '\n', [["document.addEventListener('click',guard);", ''], ["addEventListener('popstate',()=>{arm=0;", 'APP.back=()=>{arm=0;'], ['else return;draw();guard()});', 'else return 0;draw();return 1};'], ["const guard=()=>{if(!arm)try{history.pushState({s:1},'');arm=1}catch{}}", 'let guard=()=>{}']], 'start.js');
+  const css = ['base', 'set', 'dash', 'ops', 'calm', 'sale', 'one', 'band'].map(f => S(f + '.css')).join('\n') + R('app/frames/screens.css');
+  const { first, ftrip, view, band, start, ...rest } = js, order = ['core', 'flow', 'parts', 'form', 'sale', 'ui', 'act', 'settings', 'lists', 'cost', 'stl', 'arc', 'more', 'filter', 'find'].map(f => rest[f]);
+  return page(name, css, APP + script([`const APP={},SHAPES=${JSON.stringify(shapes())};`, ...order, M('backup.js'), first, ftrip, view, band, start, M('screens.js')].join('\n')));
 }
 
 export function build() {
@@ -125,7 +128,7 @@ const TABS = "[['hand','التسليم'],['kk','الحسابات'],['rp','الت
 // العلف: ملفاته زي ما هي من غير دفتر النموذج وبياناته، والورق بأداة الـPDF بتاعة التقارير
 function feed() {
   const js = ['util', 'engine-book', 'ui', 'far', 'forms', 'pages'].map(f => F(f + '.js')).join('\n') + '\n' + patch(F('papers.js'), [['switchHTML,makeBook,engineBook,seedFeed}', 'switchHTML,engineBook,go(v){ACT.go(v);draw()}}']], 'papers');
-  const html = page(name, F('feed.css'), '<div id="feed"></div>' + script([P('font.js'), 'const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);', P('pdf.js'), "PC.feed=['#8f431b','#fbeadf'];", `const Feed=(()=>{\n${js}\n})();`, M('feed.js')].join('\n')));
+  const html = page(name, S('band.css') + '\n' + F('feed.css'), '<div id="feed"></div>' + script([P('font.js'), 'const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);', P('pdf.js'), "PC.feed=['#8f431b','#fbeadf'];", `const Feed=(()=>{\n${js}\n})();`, M('feed.js')].join('\n')));
   return patch(html, [['<style>', '<style>:root{color-scheme:light dark}html,body{height:100%}body{margin:0}']], 'feed page');
 }
 const MORE = { 'reports.html': reports, 'feed.html': feed };

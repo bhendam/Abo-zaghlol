@@ -9,7 +9,7 @@ import { localDay } from './engine/dates.js';
 import { buyerAges } from './engine/buyers.js';
 import { alerts, pendingCosts, drafts } from './engine/alerts.js';
 import { settleSuggestion } from './engine/settle.js';
-import { isFeed } from './engine/ref.js';
+import { isFeed, feedWho } from './engine/ref.js';
 import { feedAlerts } from './engine/feed.js';
 
 const KIND = { client: 'client', farm: 'farm', merchant: 'merch', driver: 'driver', factory: 'ice', route: 'route' };
@@ -51,9 +51,9 @@ const SHOW = {
   // العلف اللي بيمس حساب سائق أو مزرعة. باقي العلف في شاشاته
   feed_trip: r => ({ type: 'ftrip', d: r.driverId, r: r.routeId, sf: r.fare }),
   // رحلة توزيعة بعد تأكيدها، سطر لكل رحلة. التوزيعة نفسها لو رحلاتها مستنية تأكيد مابتلمسش السواق
-  feed_sale_trip: (r, idx) => ({ type: 'fcar', d: r.driverId, r: r.routeId, cl: (idx.current.get(r.saleId) || idx.recs.get(r.saleId))?.clientId, sf: r.freight }),
-  feed_sale: r => r.freight ? { type: 'fcar', d: r.driverId, r: r.routeId, cl: r.clientId, sf: r.freight } : null,
-  feed_deduct: r => ({ type: 'fded', f: r.farmId, st: r.settlementId, amt: r.amount }),
+  feed_sale_trip: (r, idx) => ({ type: 'fcar', d: r.driverId, r: r.routeId, cl: feedWho(idx.current.get(r.saleId) || idx.recs.get(r.saleId)), sf: r.freight }),
+  feed_sale: r => r.freight ? { type: 'fcar', d: r.driverId, r: r.routeId, cl: feedWho(r), sf: r.freight } : null,
+  feed_deduct: r => ({ type: 'fded', f: r.farmId, st: r.settlementId, amt: r.amount, ...(r.farmAccount && { fa: 1 }) }),
 };
 const forgive = (r, E) => { const k = { merchant: 'm', farm: 'f', driver: 'd', factory: 'i' }[E.get(r.entityId).kind]; return k === 'm' ? { type: 'disc', m: r.entityId, amt: r.amount, why: 'سماح' } : { type: 'fgv', [k]: r.entityId, amt: r.amount }; };
 
@@ -134,7 +134,7 @@ export function figures(ledger, { today }) {
   // رحلات توزيعات العلف: مستنية تأكيد، أو توزيعتها اتغيّرت أو اتلغت بعد التأكيد
   const FEED_WAIT = x => x.kind === 'feed_trip' ? 'fcar' : x.kind === 'feed_trip_changed' ? x.removed ? 'fcar0' : 'fcar2' : '';
   const wait = () => alerts(state, { today }).confirm.items.map(x => ({ k: WAIT[x.kind] || 'other', date: x.date, f: x.farmId || x.from, d: x.driverId, n: x.count, ...(['settlement', 'trip_changed', 'unsorted'].includes(x.kind) ? { id: x.id } : {}) }))
-    .concat(feedAlerts(state).confirm.items.filter(x => FEED_WAIT(x)).map(x => ({ k: FEED_WAIT(x), date: x.date, f: x.clientId, d: x.driverId, st: x.driverId })));
+    .concat(feedAlerts(state).confirm.items.filter(x => FEED_WAIT(x)).map(x => ({ k: FEED_WAIT(x), date: x.date, f: feedWho(x), d: x.driverId, st: x.driverId })));
 
   // السجل كله بأسامي التقارير، من غير اللي اتعمله تراجع. منه بيطلع «اتعدّل في أيام سابقة»
   const every = ledger.filter(r => r.type !== 'undo' && !idx.undone.has(r.id));
@@ -159,10 +159,10 @@ export function figures(ledger, { today }) {
   const changes = rec => {
     const c = deliveryChanges(ledger, rec), feed = s => new Map(s.live.filter(r => isFeed(r) && r.date === rec.date && shown(r, idx)).map(r => [rootOf(r), r]));
     // المحرك بيقارن السمك بس، وقسم السائقين والتصفية فيهم علف
-    const was = feed(stateAt(ledger, rec.lastId)), now = feed(state), body = r => JSON.stringify([moneyEffects(r), r.routeId, r.clientId]);
-    for (const [root, r] of now) if (!was.has(root)) c.rows.push({ kind: 'added', root, now: r }); else if (body(was.get(root)) !== body(r)) c.rows.push({ kind: 'changed', root, was: was.get(root), now: r });
+    const past = stateAt(ledger, rec.lastId), was = feed(past), now = feed(state), body = (r, x) => JSON.stringify([moneyEffects(r), r.routeId, shown(r, x).cl]); // الاسم من توزيعة الرحلة يومها
+    for (const [root, r] of now) if (!was.has(root)) c.rows.push({ kind: 'added', root, now: r }); else if (body(was.get(root), past.idx) !== body(r, idx)) c.rows.push({ kind: 'changed', root, was: was.get(root), now: r });
     for (const [root, r] of was) if (!now.has(root)) { const n = state.live.find(x => rootOf(x) === root); c.rows.push({ kind: 'removed', root, was: r, now: n && shown(n, idx) ? n : null }); }
-    return { rows: c.rows.map(x => x.kind === 'settlement' ? { kind: x.kind, root: x.root, r: old(x.root), was: x.was.net, now: x.now.net } : { kind: x.kind, root: x.root, was: x.was && shown(x.was, idx), now: x.now && shown(x.now, idx) }), balances: c.balances };
+    return { rows: c.rows.map(x => x.kind === 'settlement' ? { kind: x.kind, root: x.root, r: old(x.root), was: x.was.net, now: x.now.net } : { kind: x.kind, root: x.root, was: x.was && shown(x.was, isFeed(x.was) ? past.idx : idx), now: x.now && shown(x.now, idx) }), balances: c.balances };
   };
 
   const root = new Map(every.filter(r => r.root).map(r => [r.id, r.root]));

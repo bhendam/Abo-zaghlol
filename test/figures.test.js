@@ -46,3 +46,13 @@ test('كل كشف بيقفل على رصيد المحرك، ومعاه خصم ا
   }
   for (const k of ['settle+', 'feedTrip', 'feedSale', 'payFarm', 'collect']) assert.ok(seen[k], `${k} مااتجرّبتش: ${Object.keys(seen)}`);
 });
+
+test('توزيعة اتنقلت لمزرعة تانية بعد «تم التسليم»: رحلتها المتأكدة بتبان إنها اتغيّرت، واللي مااتنقلتش لأ', () => {
+  const b = feedBook('2026-12-28'), date = '2026-12-02', sell = () => { const d = b.do('feedSale', { date, clientId: 'c1', source: l.id, kg: 1000, trips: [{ driverId: 'd1' }] }); b.do('confirmFeedTrip', { saleId: d.id, driverId: 'd1' }); return d; };
+  b.do('setEntity', { entityId: 'f9', kind: 'farm', clientId: 'c1', name: 'مزرعة تانية' });
+  const l = b.do('feedLine', { date, supplierId: 'v1', feedTypeId: 't1', kg: 9000, price: EGP(900), salePrice: EGP(1000) }), d = sell(); sell();
+  const rec = b.do('deliver', { date, shape: {} }), rows = () => figures(b.ledger, { today: '2026-12-28' }).changes(rec).rows.map(x => [x.kind, x.was.cl, x.now.cl]);
+  assert.deepEqual(rows(), []);
+  b.do('edit', { id: d.id, farmId: 'f9' });
+  assert.deepEqual(rows(), [['changed', 'c1', 'f9']]);
+});

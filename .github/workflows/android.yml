@@ -6,7 +6,11 @@ on:
     paths: ['android/**', 'docs/**', 'app/app.json', '.github/workflows/android.yml']
   workflow_dispatch:
 permissions: { contents: write } # الناتج والصور في إصدار مسودة اسمه android-ci، مش ظاهر لحد بره
-env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+env:
+  GH_TOKEN: '${{ github.token }}'
+  GH_REPO: '${{ github.repository }}'
+# النسخ اللي ممكن تكون على موبايل صاحب الشغل (0.1.14 وتجربة 2): التجربة بتحدّث فوق كل واحدة. تتغيّر بعد كل تسليم
+  OWNED: 4daa8dad3095a9374134d08e65b783c71990f5f1 428749bee541b9f847ec0933509412ff335b62db
 concurrency: { group: 'android-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   build:
@@ -19,6 +23,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.14.3' }
       - run: gradle -p android --no-daemon lintRelease assembleDebug assembleRelease
+      - run: | # بنفس مفتاح التجربة، فبيتحدّث فوقها
+          mkdir -p android/app/build/outputs/apk/owned
+          for c in $OWNED; do
+            git fetch -q --depth 1 origin $c && git worktree add -q ../$c $c
+            gradle -p ../$c/android --no-daemon assembleDebug
+            cp ../$c/android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/owned/${c:0:7}.apk
+          done
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: 'android/app/build/outputs/apk/**/*.apk', if-no-files-found: error }
       - run: |
@@ -43,7 +54,7 @@ jobs:
           "$(ls -d $ANDROID_HOME/build-tools/3* | tail -1)/apksigner" sign --ks t.p12 --ks-pass pass:temporary --out release.apk apk/release/app-release-unsigned.apk
       - run: npm install --no-save --prefix android/test playwright-core@1.56.1
       - uses: reactivecircus/android-emulator-runner@v2
-        timeout-minutes: 16
+        timeout-minutes: 18
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
@@ -51,6 +62,6 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: node android/test/device.mjs apk/debug/app-debug.apk shots release.apk
+          script: node android/test/device.mjs apk/debug/app-debug.apk shots release.apk apk/owned/*.apk
       - if: always()
         run: tar czf shots-${{ matrix.api }}.tgz shots && gh release upload android-ci shots-${{ matrix.api }}.tgz --clobber

@@ -70,7 +70,7 @@ export function weekStatement(state, id, today) {
 // بنود حساب سواق أو مصنع من سطوره. other: سماح أو أي حاجة غير الأجرة والسلف والمدفوع، فالبنود دايماً بتقفل على closing
 function summed(state, w, list, opening, closing) {
   const trips = new Map(feedTrips(state).map(t => [t.id, t]));
-  const rows = list.map(r => { const { farmId, driverId, routeId, qty, clientId, kg } = state.idx.recs.get(r.id); return { ...r, farmId, driverId, routeId, qty, ...(isFeed(r) && { clientId, kg }), ...(r.type === 'feed_sale_trip' && { clientId: trips.get(r.id).clientId, kg: trips.get(r.id).kg }) }; });
+  const rows = list.map(r => { const { farmId, driverId, routeId, qty, clientId, kg } = state.idx.recs.get(r.id); return { ...r, farmId, driverId, routeId, qty, ...(isFeed(r) && { clientId, kg }), ...(r.type === 'feed_sale_trip' && { clientId: trips.get(r.id).clientId, farmId: trips.get(r.id).farmId, kg: trips.get(r.id).kg }) }; });
   const sum = (...types) => rows.reduce((t, r) => types.includes(r.type) ? t + r.amount : t, 0);
   const earned = sum(...w.earn), advances = 0 - sum('driver_advance'), paid = 0 - sum(w.pay);
   const qty = rows.reduce((t, r) => t + (r.type === 'ice' ? r.qty : 0), 0);

@@ -32,7 +32,7 @@ Object.assign(X2,{ics(v){const d=S.d;if(v=='y'&&!iceV(d)){d.act='q';S.nf='q';ret
  iq(v){const[i,y]=v.split('|'),t=iceQ()[i],s=iceS(t.f,t.date);if(y=='e'||(y=='y'&&(!s?.id||cvd(t.f,t.date)))){X2.cday(t.f+'|'+t.date);S.d.act='q';S.d.fresh=1;return}mark=db.L.length;db.L.push({id:uid(),op:uid(),date:t.date,f:t.f,...(s?.id?cfI(s,y=='y'?{}:{fp:0}):{type:'no',what:'ice'})});calc();store();say(y=='y'?`تم تأكيد الثلج: ${s.q} بلاطة على ${nm(t.f)}`:'تم: لا يوجد ثلج',1,y=='y'?0:nicX(t.f))},
  nic(f){X.E[f].ni=1;calc();store();say(`لن يُطلب تأكيد ثلج ${nm(f)} كل يوم`,0,{a:'ed',v:'client|'+X.E[f].c,t:'تعديل'})}});
 {const t0=X2.tq,v0=X2.void,e0=X2.edit;X2.tq=v=>{const[i,y]=v.split('|'),t=tripQ()[i];if(y=='y'&&cvd(t.f,t.date))X2.cday(t.f+'|'+t.date);else t0(v)};
- X2.edit=id=>{const b=S.d;e0(id);if(b&&S.d!=b)S.d.bk=b};X2.void=id=>{const d=S.d;v0(id);S.d=bkD(d)}}
+ X2.edit=id=>{const b=S.d;e0(id);if(b&&S.d!=b)S.d.bk=b};X2.void=id=>{const d=S.d;v0(id);S.d=d?.inl&&d.rep!=id?d:bkD(d)}}
 
 // تأكيد التلج من رسالة الحفظ نفسها
 X2.tcf=id=>{const w=X.live.find(r=>r.id==id&&r.wt);toast=null;if(!w)return;if(cvd(w.f,w.date)){X2.cday(w.f+'|'+w.date);S.d.ic='y';return}mark=db.L.length;db.L.push({id:uid(),op:uid(),date:w.date,f:w.f,...cfI(w)});calc();store();say(`تم تأكيد الثلج: ${m$(w.q)} بلاطة على ${nm(w.f)}`)};

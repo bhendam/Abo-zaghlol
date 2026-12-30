@@ -94,7 +94,7 @@ function draw(){setRf(S.d);const mn=$('main'),bd=$('.fl .bd'),sy=mn?.scrollTop||
  if(S.ed){if(ov)$('.ov').inert=true;const q=[...document.querySelectorAll('.ed input:not([type=file])')];if(S.ed.foc)(q.find(x=>!x.value)||q[0])?.focus();S.ed.foc=0;if(S.ed.ff!=null){const x=$(`.ed [data-k="F${S.ed.ff}"]`);S.ed.ff=null;x?.focus();x?.closest('.fr').scrollIntoView({block:'start'})}}
  if(S.jump){const t=$(`[data-s="${S.jump}"]`)?.getBoundingClientRect(),m=$('main'),q=m.getBoundingClientRect();S.jump=0;if(t&&t.bottom>q.bottom)m.scrollTop+=Math.min(t.top-q.top-($('.top')?.offsetHeight||0)-8,t.bottom-q.bottom+12)}
  const t1=toast&&!S.ed&&!S.ask&&!S.vw?`<div role="status"><span>${WB(esc(toast.t))}</span>${toast.x?B(toast.x.a,toast.x.v,toast.x.t):''}${toast.u?B('undo','','تراجع'):''}</div>`:'';$('#toast').innerHTML='';if(t1){const w=`<div class="tin">${t1}</div>`,q=ov?$('.fl .ft')||$('.fl .bd'):$('main');q.insertAdjacentHTML(ov&&q.matches('.ft')?'beforebegin':'afterend',w)}if(P=='home')fabAt();
- const R=ov?$('.fl'):$('main');if(S.nf){const f=S.nf;S.nf='';const e=f=='@'?$('.fxd input',R):f=='#'?$('.fxe .tx1',R):$(`[data-n="${f}"]`,R);e?.focus();if(f=='@')try{e.showPicker()}catch{}}
+ const R=ov?$('.fl'):$('main');if(S.qf){const q=S.qf;S.qf='';$(`[data-q="${q}"]`,R)?.focus()}if(S.nf){const f=S.nf;S.nf='';const e=f=='@'?$('.fxd input',R):f=='#'?$('.fxe .tx1',R):$(`[data-n="${f}"]`,R);e?.focus();if(f=='@')try{e.showPicker()}catch{}}
  if(S.er){S.er=0;const e=$('.fx .er',R);e?.scrollIntoView({block:'center'});if(e?.matches('.fxg .er'))$('input',e)?.focus()}oddM()}
 // ---- الكتابة في خانات الأرقام ----
 document.addEventListener('input',e=>{const t=e.target,k=t.dataset?.n,q=t.dataset?.q,d=S.d;if(!d)return;if(q){(d.fs??={})[q]=t.value;return draw()}if(!k)return;

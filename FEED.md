@@ -14,16 +14,16 @@
 | `feedLine` | `supplierId` أو `billId` · `name` · `kg` مع `price` أو `amount`، أو `unit` و`qty` مع `price` أو `amount`، أو `amount` لوحده للخدمة · للعلف الجاهز `feedTypeId` و`salePrice؟` |
 | `payFeedSupplier` · `openFeed` | `supplierId` `amount` |
 | `feedBatch` | `feedTypeId` `makerId؟` `kg؟` اللي طلع `salePrice؟` `parts: [{ line, kg }]` أو `{ line, qty }` لبند ليه `unit`، أو `{ line, amount }` لخدمة، أو `{ line }` = الباقي كله · `extras؟: [{ name, amount }]` أو `{ name, kg, price }` بسعر الطن: تكلفة على التشغيلة بس |
-| `feedSale` | `clientId` `source` `kg` `price؟` من المصدر · `driverId؟` `routeId؟` `freight؟` من المشوار، أو لكذا سواق `trips؟: [{ driverId, routeId؟, freight؟, kg؟ }]` من غير الخانات دي. في `edit` ابعت القايمة كاملة، و`null` أو `[]` بيشيلهم |
+| `feedSale` | `clientId` `farmId؟` (تحت: حساب كل مزرعة) `source` `kg` `price؟` من المصدر · `driverId؟` `routeId؟` `freight؟` من المشوار، أو لكذا سواق `trips؟: [{ driverId, routeId؟, freight؟, kg؟ }]` من غير الخانات دي. في `edit` ابعت القايمة كاملة، و`null` أو `[]` بيشيلهم |
 | `feedSale` لخامة | `source` = `id` بند التوريد (بند بكمية من غير `feedTypeId`) · `kg`، أو `qty` لو البند ليه `unit` · `price` لازم، بوحدة البند. `unit` بتتكتب لوحدها، وفي `edit` ابعتها لو `source` اتغيّر. أكبر من الفاضل = `MATERIAL` و`max` |
 | `feedReturn` | `saleId` `kg` `price؟`، و`qty` بدل `kg` لو التوزيعة بـ`qty`. من غيره، أو لو هو سعر التوزيعة، بيفضل ماشي معاها |
 | `feedClear` | `source` `kg؟` كل الفاضل |
 | `feedWaste` | `line` ومعاه `kg؟` أو `qty؟` بوحدة البند، ومن غيرهم كل الفاضل · `note؟` السبب. خامة مادخلتش تشغيلة: بتخرج من الفاضل بنصيبها من المبلغ، والتوريد والصافي وحساب المورد مابيتغيّروش. أكبر من الفاضل = `WASTE` و`max` |
-| `feedOrder` | `clientId` `feedTypeId` `kg` (الكمية كلها، مش الباقي) |
-| `feedCollect` | `clientId` `amount`، دفع علف مباشرة |
+| `feedOrder` | `clientId` `farmId؟` `feedTypeId` `kg` (الكمية كلها، مش الباقي) |
+| `feedCollect` | `clientId` `farmId؟` `amount`، دفع علف مباشرة |
 | `feedTrip` | `driverId` `routeId؟` `fare؟`، رحلة مكونات |
-| `closeFeedCycle` | `clientId` `amount` لازم يساوي الباقي |
-| `feedDeduct` | `settlementId` `amount`. أو `settle({ …, feedDeduct })` مع التصفية |
+| `closeFeedCycle` | `clientId` `farmId؟` `amount` لازم يساوي الباقي |
+| `feedDeduct` | `settlementId` `amount` `farmAccount؟` (من حساب علف المزرعة، ومن غيره من الشخصي). أو مع التصفية `settle({ …, feedDeduct, feedDeductFarm })` |
 | `edit` · `cancel` · `undo` | نفس بتوع السمك. `null` بيمسح الخانة. إلغاء الفاتورة بيلغي بنودها، وإلغاء طلب وصل جزء منه بيشيل الباقي بس |
 
 **توزيعة من كذا مصدر:** كذا `feedSale` في حفظة واحدة (`run([...])` أو `plan`)، والسواق والنقل على الأول بس.
@@ -39,7 +39,7 @@
 - `sources` المخزن الافتراضي، الأقدم الأول `{ id, recId, kind: batch|ready, feedTypeId, makerId, supplierId, made, sold, returned, cleared, left, over, overPct, cost (بالبنود الحرة), extras: [{ …, total }], extraCost, perTon, leftCost, salePrice, incomplete, revenue, result, status: making|available|done }`
 - في `lines` للخامة المباعة: `sold` و`returned` بوحدة `left`، و`revenue` تمن المبيع بعد المرتجع، و`soldCost` نصيبه من مبلغ البند. الخامة مابتدخلش `sources`
 - `wastes` هالك الخامات `{ id, recId, date, line, name, supplierId, unit, kg, qty, amount قيمته, note }`، وفي `lines` خانة `wasted`، و`feedNet().waste` قيمته في المدة (للعلم، جوه `supply` أصلاً)
-- `orders` المفتوح بس `{ id, recId, date, clientId, feedTypeId, kg, delivered, left }`
+- `orders` المفتوح بس `{ id, recId, date, clientId, farmId؟, feedTypeId, kg, delivered, left }`
 
 **رحلات التوزيعة** (الأجرة بتستنى التأكيد، والعميل بيتحسب عليه النقل على طول):
 - `tripsOf(rec)` و`freightOf(rec)` من `feed-rules.js`: نفس الشكل للقديم والجديد. الجديد دايماً `trips`، حتى لو سواق واحد، فماتقراش `rec.freight` ولا `rec.driverId`. سطور `feedClient` فيها `trips` و`freight` المجموع.
@@ -56,8 +56,9 @@
 - `feedOrderTotals(state)` المطلوب لكل نوع
 - `feedSupplies(state, { supplierId, billId, text, free, from, to })` سجل التوريد، و`free` اللي لسه ينفع يدخل تشغيلة
 - `feedSupplier(state, id, { from, to })` كشف المورد أو `OFFICE`. رصيد البداية أول سطر في الكشف الكامل ومن غير تاريخ، ومع `from` بيبقى جوه `opening` من غير سطر. ماترتّبش السطور بالتاريخ من جديد
-- `feedClient(state, clientId, { from, to })` ← `{ rows, totals, cycles, left }`. `taken` هو «أخد» بعد كل سطر. سطور الخصم والدفع والقفل مبلغها في `info` ومابيتجمعش
-- `feedAtSettlement(state, { farmId, date } أو { settlementId })` ← `{ previous, fresh, total, deducted, left }`. نفسها في `settleSuggestion().feed`
+- `feedAccounts(state, clientId)` ← حسابات العميل `[{ id, farmId, left, used }]`: الشخصي الأول (`farmId: null`) وبعده مزارعه. و`state.feed.accounts` بنفس الـid، و`state.feed.clients` مجموعهم
+- `feedClient(state, id, { from, to })` ← `{ rows, totals, cycles, left }`. `taken` هو «أخد» بعد كل سطر. سطور الخصم والدفع والقفل مبلغها في `info` ومابيتجمعش
+- `feedAtSettlement(state, { farmId, date } أو { settlementId })` ← `{ previous, fresh, total, deducted, left, accounts }`. `accounts` اتنين دايماً: المزرعة اللي بتتصفّى، وبعدها الشخصي، كل واحد بنفس الأرقام، واللي بره مجموعهم. نفسها في `settleSuggestion().feed`
 - `feedAlerts(state)` ← `know` (`feed_over` `feed_line_over`) و`confirm` (`feed_trip` `feed_trip_changed` `feed_unpriced`). **التجاهل**، هنا وفي `alerts()`: كل تنبيه ليه تجاهل معاه `key` و`print`، ابعتهم زي ما هم لـ`ignoreAlert({ key, print })`. المتجاهَل بيتنقل من `items` و`count` لـ`know.ignored`، و`showAlert({ key })` بيرجّعه
 
 المعاينة قبل الحفظ: `preview().feed` ← `{ clients, suppliers, sources, materials }`. `npm run feed` بيطبع مثال المواصفة خطوة بخطوة.

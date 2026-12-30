@@ -3,7 +3,7 @@ import { fail } from './errors.js';
 import { rootOf } from './ref.js';
 import { feedTrips } from './feed.js';
 import { maker, filled } from './make.js';
-import { clientDelta, clientOf, closeOver, needSource, materialOf, amountOf, NO_TRIP } from './feed-rules.js';
+import { clientDelta, accountOf, closeOver, needSource, materialOf, amountOf, NO_TRIP } from './feed-rules.js';
 
 const simple = type => (state, input, ctx) => [maker(ctx)(type, input)];
 export const openFeed = simple('opening_feed');
@@ -93,24 +93,27 @@ export function feedTrip(state, raw, ctx) {
 // المبلغ لازم يطابق الباقي، عشان المستخدم يبقى شاف هو بيقفل على كام
 export const closeFeedCycle = (state, input, ctx) => [maker(ctx)('feed_close', { ...input, amount: input.amount ?? 0 })];
 
-export const deductRec = (make, st, amount) => make('feed_deduct', { settlementId: st.id, farmId: st.farmId, date: st.date, amount });
-export function feedDeduct(state, { settlementId, amount }, ctx) {
+// farmAccount: من حساب علف المزرعة اللي اتصفّت، ومن غيره من حساب العميل الشخصي. التصفية ممكن يبقى فيها الاتنين
+export const deductRec = (make, st, amount, farmAccount) => make('feed_deduct', { settlementId: st.id, farmId: st.farmId, farmAccount: farmAccount || undefined, date: st.date, amount });
+export function feedDeduct(state, { settlementId, amount, farmAccount }, ctx) {
   const st = state.idx.recs.get(settlementId);
   if (st?.type !== 'settlement') fail('DEDUCT', 'التصفية مش موجودة أو اتلغت');
-  return [deductRec(maker(ctx), st, amount)];
+  return [deductRec(maker(ctx), st, amount, farmAccount)];
 }
 
 /* تعديل أو إلغاء جوه دورة مقفولة: المستخدم يوافق على الفرق ويكتب السبب. الفرق بيفضل جوه المقفول، ورصيد النهارده مابيتغيّرش */
 export function askClosed(state, old, next, reason, accepted) {
   const { idx } = state;
   const close = clientDelta(idx, old) && old.type !== 'feed_deduct' && closeOver(idx, old);
-  if (!close || (next && clientOf(idx, next) !== clientOf(idx, old))) return; // القواعد هترفض تغيير العميل
+  if (!close || (next && accountOf(idx, next) !== accountOf(idx, old))) return; // القواعد هترفض خروجها من حسابها المقفول
   const back = next && old.type === 'feed_sale' ? followers(state, old).filter(r => closeOver(idx, r) === close) : [];
-  const delta = (next ? clientDelta(idx, next) : 0) - clientDelta(idx, old) - back.reduce((t, r) => t + amountOf({ kg: r.kg, price: next.price }) - amountOf({ kg: r.kg, price: old.price }), 0);
+  const delta = (next ? clientDelta(idx, next) : 0) - clientDelta(idx, old) - back.reduce((t, r) => t + backAt(old, r, next.price) - backAt(old, r, old.price), 0);
   if (!delta) return;
-  if (accepted !== delta) fail('CONFIRM', 'دي في دورة علف متقفلة واتحاسبتوا عليها', { clientId: close.clientId, closeId: close.id, closedOn: close.date, closedDelta: delta });
+  if (accepted !== delta) fail('CONFIRM', 'دي في دورة علف متقفلة واتحاسبتوا عليها', { clientId: close.clientId, farmId: close.farmId, closeId: close.id, closedOn: close.date, closedDelta: delta });
   if (!reason?.trim()) fail('NOTE', 'اكتب سبب التصحيح');
 }
+// قيمة مرتجع بسعر معيّن، بوحدة توزيعته
+const backAt = (sale, r, price) => amountOf({ kg: r.kg, qty: r.qty, unit: sale.unit, price });
 // مرتجعات ماشية مع سعر التوزيعة دي
 const followers = (state, sale) => [...state.idx.current.values()].filter(r => r.type === 'feed_return' && r.saleId === rootOf(sale) && r.price === undefined);
 function again(make, old, patch, opId) {
@@ -132,16 +135,16 @@ export function cancelFeed(state, old, note, make) {
   if (old.type === 'feed_bill') return [...linesOf(state, old), old].map(r => make('void', { voidOf: r.id, note }));
   // طلب وصل جزء منه: اللي بيتشال هو الباقي، عشان اللي وصل مايتحسبش على طلب تاني
   const order = old.type === 'feed_order' && state.feed.orders.find(o => o.recId === old.id);
-  if (order?.delivered) return [make('feed_order', { clientId: old.clientId, feedTypeId: old.feedTypeId, date: old.date, note: note || old.note, kg: order.delivered, replaces: old.id, root: rootOf(old) })];
+  if (order?.delivered) return [make('feed_order', { clientId: old.clientId, farmId: old.farmId, feedTypeId: old.feedTypeId, date: old.date, note: note || old.note, kg: order.delivered, replaces: old.id, root: rootOf(old) })];
   return [make('void', { voidOf: old.id, note })];
 }
 
 // ليه الجهة دي ماتتحذفش من ناحية العلف، أو undefined
 export function feedBusy(state, id) {
   if (feedTrips(state, { driverId: id, status: 'pending' }).length) return 'ليه رحلة علف مستنية تأكيد';
-  const { suppliers, clients, orders, sources, lines } = state.feed;
+  const { suppliers, accounts, orders, sources, lines } = state.feed;
   if (suppliers.get(id)) return 'عليها رصيد علف، أرشفها بدل الحذف';
-  if (clients.get(id)?.left) return 'عليه علف، أرشفه بدل الحذف';
-  if (orders.some(o => o.clientId === id || o.feedTypeId === id)) return 'فيه طلب علف مفتوح';
+  if ([...accounts.values()].some(a => a.left && (a.clientId === id || a.farmId === id))) return 'عليه علف، أرشفه بدل الحذف';
+  if (orders.some(o => o.clientId === id || o.farmId === id || o.feedTypeId === id)) return 'فيه طلب علف مفتوح';
   if ([...sources.values()].some(s => s.feedTypeId === id && s.status !== 'done')) return 'لسه منه في المخزن';
 }

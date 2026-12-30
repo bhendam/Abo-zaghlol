@@ -59,7 +59,7 @@
 #toast button{padding:0 8px;min-width:48px;min-height:46px}
 td.tw{display:table-cell!important}[data-p=nt]{display:flex;justify-content:space-between;flex-wrap:wrap}
 .c .fd s{color:var(--mu)}
-.ed{--g:light-dark(#0e6e7d,#43b6c6);--gt:light-dark(#dff0f2,#12343a)}
+.ed{--g:light-dark(#2b6570,#7fbcc6);--gt:light-dark(#e6f0f2,#1b3237)}
 .stk{position:sticky;top:0;height:0;z-index:3}.stk>div{position:absolute;inset-inline:0;top:0;height:42px;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--g);color:var(--cd);font-size:15px;opacity:0;pointer-events:none;white-space:nowrap}.stk.on>div{opacity:1}.stk b{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;font-size:16px;font-weight:700}.stk .n{font-weight:700;font-size:17px;margin-inline-start:auto}.fm .stk{margin-inline:-14px}.fl .stk>div{inset-inline:-14px}
 .c .sl{grid-template-columns:minmax(0,1fr) 66px 104px 44px}.sl .ib{width:44px}.c .sl .fd small{position:static;width:auto;height:auto;overflow:visible;clip-path:none;font-size:13px;line-height:1.1}.c .sl .fd{min-height:54px;padding:3px 4px;align-content:center;gap:0}.c .sl .fd b{line-height:1.2;min-height:25px}
 .qs{margin-top:10px}.qs .q{flex:none!important}.qs .pf{flex:1;margin:0;height:46px}.qs .pf input{height:46px;font-size:15px}.blk>.pf{margin:0 0 10px}
