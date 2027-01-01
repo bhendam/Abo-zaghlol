@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { book, EGP } from './helpers.js';
+import { exportAgrees } from './export-agrees.js';
 import { chain } from '../src/chain.js';
 import { exportBook, planImport } from '../src/backup.js';
 import { derive } from '../src/derive.js';
@@ -23,7 +24,7 @@ function randomBook(seed, steps, done) {
     const pending = pick(s.settlements.filter(x => x.pending))?.id, confirm = pick(s.settlements.flatMap(x => x.confirms).filter(c => c.closed || c.kept))?.id;
     const closedFarms = s.settlements.filter(x => x.confirms.some(c => c.closed)).map(x => x.farmId), paid = pick(s.live.filter(r => r.type === 'farm_payment' && closedFarms.includes(r.farmId)))?.id;
     const [op, input, more] = pick([
-      ['sale', { date, farmId, merchantId, driverId, boxes: upTo(20), amount: pick([0, amount, amount]) }, { openCycle: true }],
+      ['sale', { date, farmId, merchantId, driverId, boxes: upTo(20), ...(i % 3 ? {} : { empties: 1 + i % 4 }), amount: pick([0, amount, amount]) }, { openCycle: true }],
       ['sale', { date, farmId, merchantId, amount }, { toSettled: settled }],
       ['collect', { date, merchantId, amount }], ['payFarm', { date, farmId, amount }], ['collectFarm', { date, farmId, amount }], ['payFarm', { farmId, amount: Math.max(1, s.cash.get(farmId) || 1) }],
       ['discount', { date, merchantId, amount, kind: 'discount', note: 'سماح' }],
@@ -72,6 +73,7 @@ test('كل سجل مقبول بيرجع من نسخته بنفس الأرصدة'
   const done = {};
   for (let k = 1; k <= 100; k++) {
     const ledger = randomBook(k * 7919, 60, done);
+    for (const p of [{}, { from: '2026-12-13', to: '2026-12-17' }]) exportAgrees(ledger, { ...p, today: '2026-12-20' });
     const back = await planImport([], exportBook(await chain('', ledger)));
     assert.deepEqual(seen(derive(back)), seen(derive(ledger)), `دفتر ${k}`);
   }

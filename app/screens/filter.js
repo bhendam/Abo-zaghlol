@@ -8,7 +8,7 @@ const fNm=id=>X.E[id]?.kind=='client'?`كل مزارع ${X.E[id].name}`:nm(id);
 // أسامي قريبة من المكتوب: ضغطة تثبّت الاسم فلتر، وممكن أكتر من اسم مع بعض
 const fSug=F=>{const q=F.q.trim();if(!q||/^[\d٠-٩,.\s]+$/.test(q))return[];const C=of('client').filter(c=>farms(c.id).length>1),A=[...C,...of('farm'),...of('merch'),...of('driver'),...of('ice')].filter(e=>!F.P.includes(e.id)),n=nrm(q);return A.map(e=>[e,nrm(e.kind=='client'?e.name:nm(e.id))]).filter(x=>x[1].includes(n)).sort((a,b)=>b[1].startsWith(n)-a[1].startsWith(n)).slice(0,6).map(x=>x[0])};
 const fSugB=F=>{const L=fSug(F);return L.length?`<div class="fch">${L.map(e=>B('fadd2',e.id,`${I('plus')}${esc(fNm(e.id))}`)).join('')}</div>`:''};
-const fNum=r=>[r.type=='sale'?r.boxes:0,r.q,r.type=='ice'?r.q*r.sp:0,r.type=='ice'&&!r.wt?r.q*r.fp:0,r.amt&&Math.abs(r.amt),r.net,r.comm,r.sf,r.ff,r.type=='box'?bN(r):0,r.ok,r.bad,r.w].filter(Boolean).map(String);
+const fNum=r=>[r.type=='sale'?r.boxes:0,r.emp,r.q,r.type=='ice'?r.q*r.sp:0,r.type=='ice'&&!r.wt?r.q*r.fp:0,r.amt&&Math.abs(r.amt),r.net,r.comm,r.sf,r.ff,r.type=='box'?bN(r):0,r.ok,r.bad,r.w].filter(Boolean).map(String);
 const fTxt=r=>nrm([...ends(r).filter(isP),r.f,r.m,r.d,r.i].filter(x=>x&&X.E[x]).map(x=>nm(x)).join(' ')+` ${OPS[opOf(r)]?.t||''} ${OPS[opOf(r)]?.v||''} ${r.cat||''} ${r.why||''} ${r.note||''} ${r.type=='sale'&&!r.amt?'مسوده':''} ${r.w?'بانتظار الفرز':''}`);
 const fHas=(r,id)=>X.E[id]?.kind=='client'?[...ends(r),r.f].some(x=>X.E[x]?.c==id):[...ends(r),r.f,r.m,r.d,r.i].includes(id);
 // هل الحركة دي فيها المكتوب؟ حروف = اسم أو نوع، أرقام = مبلغ أو عدد

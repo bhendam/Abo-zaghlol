@@ -145,13 +145,13 @@ const bkB=b=>{const mt=b.x.join('، '),ha=bkHa(b),sb=bkSub(b),c=b.m?' mn':'',
  return`<div class="bgp">${b.id?W('edit',b.id,r1,'bgh'):`<div class="bgh">${r1}</div>`}${b.it.map(i=>W('edit',i.id,`<span class="d">${bkD2(i)}${i.nq?' <small>نقل</small>':''}</span><span class="ai n">${bkAm(i.nq?i.a2:i.a)}</span>`,'bgi'+(i.m?' mn':''))).join('')}${sb?`<div class="bga"><small class="${bkWo(sb)}">${bdN(sb)}</small></div>`:''}</div>`};
 const bkSec=(c,t,L,e)=>`<section class="bsc ${c}"><h3><span>${t}</span>${L[0]?.out?'<small>الرقم التقيل بالنقل</small>':''}</h3>${L[0]?.out?BOH:''}${L.length?L.map(b=>b.out?bkOB(b):bkB(b)).join(''):`<p class="bp">${e}</p>`}</section>`;
 const bkGap=d=>{if(S.bk)return'';const p=bkN(d,-1);if(!p||plus(p,1)>=d)return'';const a=plus(p,1),b=plus(d,-1);return a==b?`${dn(a)} ${dm(a)} بدون حركة`:`من ${dm(a)} إلى ${dm(b)} بدون حركة`};
-const SC={out:'k-farm',in:'k-fac',py:'k-fac'};
+const SC={out:'k-fdis',in:'k-fsup',py:'k-fsup'};
 const bkLeaf=d=>{const m=bkM(d),pr=bkPr(d),g=bkGap(d),k=m.k,sm=bkSum(m);
  return`<div class="bd"><b>${dn(d)}</b><span class="n">${dF(d)}</span></div><div class="bs">${pr?`<i class="${pr.ch?'tw':''}">${pr.ch?'تغيّرت بعد طباعتها':'طُبعت'} <span class="n">${dm(pr.at)}</span></i>`:d==today()?'<i>اليوم</i>':d>today()?'<i class="tw">تاريخ لم يأتِ بعد</i>':g?`<i>${bdN(g)}</i>`:''}</div>
  ${sm.length?`<div class="bsum">${sm.map(([c,l,v,s,w])=>`<div class="bsm ${SC[c]}"><span class="sl">${l}</span><b class="sv n">${v}</b>${s.length?`<small class="ss${w?' tw':''}">${s.map(x=>WX(x)?`<span class="wo">${bdN(x)}</span>`:bdN(x)).join(' · ')}</small>`:''}</div>`).join('')}</div>`:''}
- ${k=='s'?'':bkSec('k-farm','التوزيع',m.out,'لا يوجد توزيع.')}
- ${m.lin.length||k=='s'?bkSec('k-fac','الوارد',m.lin,'لا يوجد وارد.'):''}
- ${m.py.length?bkSec('k-fac',PYT,m.py):''}
+ ${k=='s'?'':bkSec('k-fdis','التوزيع',m.out,'لا يوجد توزيع.')}
+ ${m.lin.length||k=='s'?bkSec('k-fsup','الوارد',m.lin,'لا يوجد وارد.'):''}
+ ${m.py.length?bkSec('k-fsup',PYT,m.py):''}
  ${m.bt.length?bkSec('k-what','إنتاج اليوم',m.bt):''}
  ${k=='s'?'':`<section class="bsc k-num bstk"><h3><span>المخزن آخر اليوم</span><small>طن</small></h3>${m.st.map(x=>`<div class="bsr"><span class="t">${esc(x.n)}</span><small>${x.s?`بيع اليوم <span class="n">${tn(x.s)}</span>`:''}</small><b class="n">${tn(x.l)}</b></div>`).join('')||'<p class="bp">لا يوجد علف متبقٍ.</p>'}${m.mt.length?`<h4>خامات لم تدخل تشغيلة</h4>${m.mt.map(x=>`<div class="bsr mt"><span class="t">${esc(x.n)}</span><small></small><span class="mq"><span class="n">${x.l}</span>${x.u=='طن'?'':` <small>${x.u}</small>`}</span></div>`).join('')}`:''}</section>`}`};
 PG.book=()=>{const d=bkD(),p=bkN(d,-1),n=bkN(d,1);return`<header>${S.hist.length?W('back','',I('back'),'ib','aria-label="رجوع"'):''}<h1>دفتر العلف</h1>${W('bki','',I('log')+'الفهرس','hb')}${W('bkp','',I('pdf')+'طباعة','hb')}</header>
@@ -190,7 +190,7 @@ Object.assign(ACT,{book(){push0();S.tab='book';S.bd='';S.top=1},bkk(v){const d=b
  bpk(){const{np,ns,a5}=S.bp,D=bkR(),k=S.bk||'';if(!D.length)return;bkPut({o:{np,ns,a5}});const nm=['دفتر العلف','دفتر توزيع العلف','دفتر وارد العلف'][['','d','s'].indexOf(k)],doc={book:D.map(d=>bkM(d,k)),np,ns,a5,co:{name:HOST.co?.name||'',logo:HOST.co?.logoPdf},title:nm,sub:D.length>1?`${dF(D[0])} - ${dF(D.at(-1))}`:dF(D[0]),file:`${nm} ${D[0]}${D.length>1?' '+D.at(-1):''}`,stamp:`طُبعت ${dF(today())}`};S.bp=null;S.pdf={doc,P:paper(doc),v:'',done(){const pr={...bkMem().pr};for(const d of D)pr[k+d]=[bkSig(d,k),today()];bkPut({pr})}};setTimeout(pdfDraw,0)}});
 // ---- الورقة: نفس ترتيب الشاشة. فوق ملخص اليوم، وكل حركة سطرين: الاسم وإجماليها، ثم الكمية والصنف والسعر ----
 const bkPaper=doc=>{const P=[],a5=doc.a5,W0=595.28,H0=a5?419.53:841.89,M=a5?18:30,R=W0-M,L=M,w=R-L,bot=H0-M-16,s=a5?1:1.08,LH=16.5*s,np=doc.np,
- C={ink:'#10202a',mu:'#5b6b73',ln:'#dde4e7',sf:'#f2f5f6',g:'#8f431b',no:'#a51f2a',wa:'#8a4b00','k-farm':'#2f6b77','k-fac':'#3d5f93','k-what':'#5a4a94','k-num':'#4b6a2a'};let o,y,m,pn;
+ C={ink:'#10202a',mu:'#5b6b73',ln:'#dde4e7',sf:'#f2f5f6',g:'#8f431b',no:'#a51f2a',wa:'#8a4b00','k-fdis':'#4a2a14','k-fsup':'#6b4f1d','k-what':'#5a4a94','k-num':'#4b6a2a'};let o,y,m,pn;
  const T=(t,x,yy,z,q={})=>{t=clean(t);if(!t)return 0;const W1=tw_(t,z,q.b?'b':'r',q.l),a=q.a||'r';o.push({t:'t',s:t,x:a=='r'?x-W1:a=='c'?x-W1/2:x,y:yy,z,b:q.b?1:0,c:q.c||C.ink,l:q.l?1:0,w:W1});return W1},box=(x,yy,ww,h,f)=>o.push({t:'r',x,y:yy,w:ww,h,f}),fit=(t,z,b,mx)=>{while(z>7&&tw_(t,z,b?'b':'r')>mx)z-=.5;return z};
  // نص بيتقص من آخره لحد ما يكفي مكانه: للتفاصيل بس، الاسم مابيتقصّش
  const cut=(t,z,mx)=>{t=clean(t);if(tw_(t,z,'r')<=mx)return t;while(t&&tw_(t+'…',z,'r')>mx)t=t.slice(0,-1).trim();return t?t+'…':''};
@@ -198,7 +198,8 @@ const bkPaper=doc=>{const P=[],a5=doc.a5,W0=595.28,H0=a5?419.53:841.89,M=a5?18:3
  const page=c=>{o=[];o.W=W0;o.H=H0;P.push(o);pn.push(o);const top=M;const dw=T(dn(m.d),R,top+14*s,15*s,{b:1,c:C.g});T(dF(m.d),R-dw-8,top+14*s,13*s,{b:1});const nm=doc.co.name;if(nm)T(nm,L,top+6*s,fit(nm,9.5*s,1,w*.45),{a:'l',b:1});T(doc.title+(c?'، تابع':''),L,top+(nm?18:12)*s,8.5*s,{a:'l',c:C.mu});y=top+24*s;box(L,y,w,.8,C.ink);y+=6*s};
  // الملخص: عنوان يمين، والرقم الكبير شمال، وتفاصيله جنبه صغيرة
  const summ=()=>{const S1=bkSum(m,np);if(!S1.length)return;const h=LH*(a5?1.3:1.55),top=y;box(L,top,w,h*S1.length+6*s,C.sf);y+=3*s;for(const[c,l,v,sb,wn]of S1){const lw=T(l,R-8,y+h/2+4*s,11*s,{b:1,c:C[SC[c]]}),z=fit(v,17*s,1,w*.4),vw=T(v,L+8,y+h/2+5.5*s,z,{a:'l',b:1});if(sb.length){let mx=w-16-lw-vw-24,x1=L+8+vw+12;const yy=y+h/2+4*s;let r=sb;if(WX(sb[0])){const ww=T(cut(sb[0],9.5*s,mx),x1,yy,9.5*s,{a:'l',b:1,c:C[SC[c]]});x1+=ww+4;mx-=ww+4;r=sb.slice(1);if(r.length){const dw=T(' · ',x1,yy,9.5*s,{a:'l',c:C.mu});x1+=dw;mx-=dw}}if(r.length&&mx>20)T(cut(r.join(' · '),9.5*s,mx),x1,yy,9.5*s,{a:'l',c:wn?C.wa:C.mu})}y+=h}y+=3*s+8*s};
- const head=(t,c,x='')=>{T(t,R,bl(),11.5*s,{b:1,c:C[c]});if(x)T(x,L,bl(),9*s,{a:'l',c:C.mu});box(L,y+LH-1,w,.8,C[c]);dn1(1.15)};
+ const // التوزيع شريط غامق بكتابة فاتحة، والتوريد شريط رملي بكتابة غامقة: الورقة تتعرف لوحدها
+ head=(t,c,x='')=>{const fl=c=='k-fdis'?C[c]:c=='k-fsup'?'#ecd9a8':0,tc=c=='k-fdis'?'#fff':C[c];if(fl)box(L,y+1,w,LH-1,fl);T(t,R-(fl?6*s:0),bl(),11.5*s,{b:1,c:tc});if(x)T(x,L+(fl?6*s:0),bl(),9*s,{a:'l',c:c=='k-fdis'?'#f3ebe4':C.mu});if(!fl)box(L,y+LH-1,w,.8,C[c]);dn1(1.15)};
  const amW=np?0:64*s,ind=10*s,N0=()=>Math.floor((bot-(M+30*s)-LH*1.15)/LH)-1;
  // الحركة: كل سطورها على بعض في نفس الصفحة
  const lay=(b,sc)=>{const mt=b.x.join('، '),dv=np?'':b.dv||'',dw=dv?tw_(dv,9*s,'r')+10:0,ha=bkHa(b),sb=np?'':bkSub(b),am=np?('q' in b&&b.q?`${b.q} طن`:''):'q' in b?(b.q?`${b.q} طن`:''):ha===''?'':ha==null?'بدون سعر':mo(ha),aw=am?tw_(am,12*s,'b')+10:0,zn=11.5*s,N=wrap(b.n||'',zn,'b',w-aw-dw-6),lw=tw_(N.at(-1),zn,'b');
@@ -217,21 +218,21 @@ const bkPaper=doc=>{const P=[],a5=doc.a5,W0=595.28,H0=a5?419.53:841.89,M=a5?18:3
   const z=9.5*s,zh=8.5*s,LR=13.5*s,pad=3*s;
   const hdr=()=>{box(L,y,w,LR+2*s,'#eef2f3');cs.forEach(([t],i)=>T(t,X[i][0]-3,y+LR-3*s,zh,{c:C.mu,b:1}));y+=LR+2*s};
   const cell=(i,t,o={})=>{const[x,cw]=X[i];return o.num?[fit(t,o.z||z,o.b,cw-6)]:wrap(t,o.z||z,o.b?'b':'r',cw-6)};
-  if(!room(4))page(1);y+=4*s;head('التوزيع','k-farm',np?'':'بالنقل = بدون النقل + النقل');hdr();
+  if(!room(4))page(1);y+=4*s;head('التوزيع','k-fdis',np?'':'بالنقل = بدون النقل + النقل');hdr();
   if(!E.length){say('لا يوجد توزيع.');return}
   for(const b of E){const rows=b.L.map((e,j)=>({c:[j?'':b.n,(e.T||[]).map(([n])=>n).join('، '),e.sh||'',bkQt(e),[e.ty,e.k].filter(Boolean).join('، '),...(np?[]:[e.p?mo(e.p)+(e.u?` لل${e.pu}`:''):'',e.a===undefined?'':mo(e.a),b.per||b.L.length<2?e.fr?mo(e.fr):'':'',j?'':b.a2===undefined?'':mo(b.a2)])],m:e.m}));
    if(!np&&!b.per&&b.fr&&b.L.length>1)rows.push({c:['','','','','نقل','','',mo(b.fr),''],tr:1});
    if(b.note)rows[0].nt=b.note;
    const lay1=r=>{const L1=r.c.map((t,i)=>{const num=i>=5||i==3;return num?(t?[t]:[]):wrap(t,i==0?z:z,i==0?'b':'r',X[i][1]-6)});if(r.nt)L1[0]=[...L1[0],cut(r.nt,8*s,X[0][1]-6)];return{L1,h:Math.max(1,...L1.map(a=>a.length))}};
-   const Ls=rows.map(lay1),H=sum(Ls,q=>q.h)*LR+2*pad;if(!room(H/LH)){page(1);head('التوزيع، تابع','k-farm');hdr()}
+   const Ls=rows.map(lay1),H=(Ls[0].h+(Ls[1]?.h||0))*LR+2*pad;if(!room(H/LH)){page(1);head('التوزيع، تابع','k-fdis');hdr()}
    box(L,y,w,.5,C.ln);y+=pad;
-   rows.forEach((r,ri)=>{const q=Ls[ri],c=r.m?C.no:C.ink;q.L1.forEach((ls,i)=>ls.forEach((t,k)=>{const x=X[i][0]-3,yy=y+LR*(k+1)-3.5*s,isN=i==0&&r.nt&&k==ls.length-1;
-     if(isN)return T(t,x,yy,8*s,{c:C.mu});const num=i>=5||i==3;const zz=i==0||i==8?10*s:z,bb=i==0||i==8;T(t,x,yy,num?fit(t,zz,bb,X[i][1]-6):zz,{b:bb,c:i==6?C['k-farm']:i==1||i==2?C.mu:r.tr&&i==4?C.mu:c})}));y+=q.h*LR});
+   rows.forEach((r,ri)=>{const q=Ls[ri],c=r.m?C.no:C.ink;if(ri&&y+q.h*LR>bot+.5){page(1);head('التوزيع، تابع','k-fdis');hdr();if(!q.L1[0].join("")){const nm=wrap(`${b.n}، تابع`,z,'b',X[0][1]-6);q.L1[0]=nm;q.h=Math.max(q.h,nm.length)}}q.L1.forEach((ls,i)=>ls.forEach((t,k)=>{const x=X[i][0]-3,yy=y+LR*(k+1)-3.5*s,isN=i==0&&r.nt&&k==ls.length-1;
+     if(isN)return T(t,x,yy,8*s,{c:C.mu});const num=i>=5||i==3;const zz=i==0||i==8?10*s:z,bb=i==0||i==8;T(t,x,yy,num?fit(t,zz,bb,X[i][1]-6):zz,{b:bb,c:i==6?C['k-fdis']:i==1||i==2?C.mu:r.tr&&i==4?C.mu:c})}));y+=q.h*LR});
    y+=pad}};
  for(m of doc.book){pn=[];const k=m.k;page();summ();
   if(k!='s')tbl(m.out);
-  if(m.lin.length||k=='s')part('الوارد','k-fac',m.lin,'لا يوجد وارد.');
-  if(m.py.length)part(PYT,'k-fac',m.py);
+  if(m.lin.length||k=='s')part('الوارد','k-fsup',m.lin,'لا يوجد وارد.');
+  if(m.py.length)part(PYT,'k-fsup',m.py);
   if(m.bt.length)part('إنتاج اليوم','k-what',m.bt);
   if(k!='s'&&!doc.ns){const row=(n,v,sd,mt)=>{if(!room(1)){page(1);head('المخزن آخر اليوم، تابع','k-num','طن')}box(L,y,w,.4,C.ln);T(n,R,bl(),mt?10*s:11*s,{b:!mt});T(v,L,bl(),mt?10*s:12*s,{a:'l',b:!mt});if(sd)T(sd,L+tw_(v,mt?10*s:12*s,mt?'r':'b')+14,bl(),9*s,{a:'l',c:C.mu});dn1(1)};
    if(!room(3))page(1);y+=4*s;head('المخزن آخر اليوم','k-num','طن');if(!m.st.length)say('لا يوجد علف متبقٍ.');for(const x of m.st)row(x.n,tn(x.l),x.s?`بيع اليوم ${tn(x.s)}`:'');

@@ -24,6 +24,8 @@
 .c .cn button{min-width:44px}
 .c .px .sl{grid-template-columns:minmax(0,1fr) auto 112px;gap:8px;align-items:center}.c .pxe{min-width:44px;min-height:44px;background:none;color:var(--g);font-size:14px;font-weight:600;text-align:center}.c .px .fd:not(.on){box-shadow:inset 0 0 0 1px light-dark(#cfd9dc,#3a4b52)}
 .c .s0a .sg .p.nw,.c .s0a #lnl .p.nw{grid-column:1/-1;display:flex;min-height:44px}
+/* «المزيد» في آخر الفاتورة: مقفول، ومابيبانش منه حاجة */
+.c .fxe .mo1{display:inline-flex;align-items:center;gap:4px;margin-inline-start:auto}.mo1 .i{width:14px;height:14px}.fxm{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 12px 8px;font-size:15px;color:var(--mu)}.c .fx .fxm .nu{width:120px;flex:none;text-align:center}.fxm span{flex:none}
 /* مبلغ بعيد: إطار برتقاني على خانته بس */
 .c .fd.odd,.c .fd.odd.on{box-shadow:inset 0 0 0 2px light-dark(#c96a00,#f0a040)!important}
 .lns.px h3{display:flex;align-items:baseline;gap:6px}.lns.px h3 em{text-decoration:none!important;margin-inline-start:auto;font-style:normal;font-weight:400;font-size:14px;color:var(--mu)}

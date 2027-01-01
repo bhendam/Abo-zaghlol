@@ -9,8 +9,8 @@ permissions: { contents: write } # الناتج والصور في إصدار م�
 env:
   GH_TOKEN: '${{ github.token }}'
   GH_REPO: '${{ github.repository }}'
-# النسخ اللي ممكن تكون على موبايل صاحب الشغل (0.1.14 وتجربة 2): التجربة بتحدّث فوق كل واحدة. تتغيّر بعد كل تسليم
-  OWNED: 4daa8dad3095a9374134d08e65b783c71990f5f1 3d017fce9ba53cc32cf433b4e092e16daebe3a14
+# النسخ اللي ممكن تكون على موبايل صاحب الشغل (0.1.15 و0.1.16): التجربة بتحدّث فوق كل واحدة. تتغيّر بعد كل تسليم
+  OWNED: 3d017fce9ba53cc32cf433b4e092e16daebe3a14 40f718fb0efc67f21d3db5372c280d6e167a9a49
 concurrency: { group: 'android-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   build:

@@ -78,3 +78,32 @@
 .hsc .hvt{max-width:none;padding:4px 14px 0}.hsc .hvt div{min-height:31px}.hsc .hvt div:first-child{border-top:0}.hsc .hvt b{font-size:16px}.hsc .hvt .hv b{color:var(--ink);font-size:18px}
 .bkh{display:flex;justify-content:space-between;align-items:center;margin:2px 0 4px}.bkh h2{margin:0;font-size:18px}.hsc .hvt .hv b.bk{color:var(--bk)}
 #fres .bk.nw,#fres .nw.bk{border:0;outline:0;background:none;padding:0}
+.svw{display:flex;gap:4px;padding:4px;margin:0 0 6px;border-radius:12px;background:var(--sf)}.svw button{flex:1 1 auto;min-width:44px;padding:0 4px;min-height:44px;border-radius:9px;font-size:15px;font-weight:600;white-space:nowrap}.svw .on{background:var(--cd);color:var(--p);box-shadow:inset 0 0 0 1.5px var(--p)}
+.tgr{display:flex;flex-wrap:wrap;gap:0 16px;margin:0 2px 4px}.tgl{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-size:15px}.tgb{width:22px;height:22px;border-radius:6px;box-shadow:inset 0 0 0 2px var(--mu);display:grid;place-items:center}.tgl[aria-pressed=true] .tgb{background:var(--p);color:var(--po);box-shadow:none}.tgb .i{width:16px;height:16px;stroke-width:3.5}
+.wnb{margin:0 0 8px!important;padding:9px 12px!important;border-radius:0;background:var(--cd);color:var(--ink)!important;box-shadow:inset 0 0 0 1px var(--ink);border-inline-start:4px solid var(--ink);font-size:15px;font-weight:600;text-align:start}.wnb::before{content:'تنبيه: ';font-weight:700}
+.dyg{display:grid;grid-template-columns:var(--k);gap:4px;align-items:center;width:100%;padding:6px 8px;border-top:1px solid var(--ln);min-height:46px;text-align:start;line-height:1.3}.dyg>b:not(:first-child),.dyg>span:not(.tx){text-align:left;font-size:16px;white-space:nowrap}.dyg small{display:block;color:var(--mu);font-size:13px;font-weight:400}.dyg .tx{font-size:15px;overflow-wrap:anywhere}.dyg.dh{min-height:30px;border:0;color:var(--mu);font-size:13px}.dyg.dh>span{font-size:13px!important;white-space:normal!important}.dyg.dt{background:var(--sf);border-top:1.5px solid var(--mu)}.dyg.dt>b:first-child{font-size:15px}.dyg.dt+.dyg{border-top:0}.dyg .nw{font-size:13px!important;white-space:normal!important}.dyl{border-radius:12px;overflow:hidden;margin-bottom:8px}@media(max-width:374px){.dyg{padding-inline:5px;gap:3px}.dyg>b:not(:first-child),.dyg>span:not(.tx){font-size:14.500px}}
+
+.dyg .dyd{margin-bottom:2px}.dyg .dyd b{color:var(--ink)}.dyg .dyd span{display:block}.dyg .srx{font-size:13px;white-space:normal;line-height:1.15}.dyg>.srx{grid-column:1/-1}.dyg .trx{font-weight:700}.dyg .lst small{text-align:left}
+/* صف التقارير: سطر واحد بيتحرك بالعرض، وآخر زرار باين مقصوص عشان يبان إن فيه غيره. نجمة المفضلة ثابتة جنبه */
+.rfw{display:flex;align-items:center;gap:6px;margin:0 0 8px}.rpg.rsc{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;flex:1;min-width:0;padding-inline-end:24px;margin:0;-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 28px),transparent);scroll-padding-inline:12px}.rpg.rsc::-webkit-scrollbar{display:none}.rpg.rsc>button{flex:0 0 auto;white-space:nowrap}.rpg .st{font-style:normal;line-height:1;display:inline-block;font-size:.85em;margin-inline-end:3px;color:light-dark(#a06a00,#f0c060)}.rpg.rsc>button{display:inline-flex;align-items:center;flex-direction:row;padding-inline:14px;min-width:0;width:auto}.rfv{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;min-height:40px;padding:0 10px;border-radius:20px;font-size:14px;color:var(--mu);box-shadow:inset 0 0 0 1px var(--ln)}.rfv .st{font-size:17px;margin:0}.rfv.on{color:light-dark(#7a5000,#f0c060);box-shadow:inset 0 0 0 1.5px light-dark(#c79a3a,#a07a30);background:light-dark(#fdf6e6,#2a2414)}
+.exh{margin:14px 4px 6px;font-size:16px;font-weight:700}.exr{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:46px;padding:6px 12px;border-top:1px solid var(--ln);text-align:start;font-size:15px}.exr:first-child{border-top:0}.exr .n{font-size:16px;white-space:nowrap}.exr small{display:block;color:var(--mu);font-size:13px}.exr.sub{padding-inline-start:24px;background:var(--sf)}.exr.exT{border-top:1.5px solid var(--mu);font-size:16px}
+
+/* شاشة الكشوف بنفس قواعد الورق (0.1.17): لون لكل نوع كشف، الأرقام بالحبر، مبلغ العملية تقيل، الرصيد الجاري أصغر وأخف وبفاصل، والنهائي كبير بلون الكشف. التنبيه برتقاني */
+#fres{--ac:var(--ink);--at:var(--sf)}
+#fres.sk-merch{--ac:light-dark(#6a2f52,#e6bfd4);--at:light-dark(#f5e9f0,#2a1c25)}
+#fres.sk-farm{--ac:light-dark(#1d5a66,#9fd3dc);--at:light-dark(#e3f0f2,#14272b)}
+#fres.sk-driver{--ac:light-dark(#2b4a78,#b5c9ee);--at:light-dark(#e6edf7,#18202d)}
+#fres.sk-ice{--ac:light-dark(#275f7a,#a9d4e8);--at:light-dark(#e2eff5,#152530)}
+#fres.sk-box{--ac:light-dark(#493a7d,#cfc4f0);--at:light-dark(#eeebf7,#1e1b2a)}
+#fres .hsc{border-top:3px solid var(--ac)}#fres .hsm>span:last-child b,#fres .c-cash{color:var(--ac)!important;font-size:19px}#fres .hsm>span:last-child small{color:var(--ac)}#fres .ht.hh{color:var(--ac);font-weight:600}
+#fres .hvt .hv{background:var(--at);border-top:2px solid var(--ac);margin-inline:-6px;padding-inline:6px;border-radius:0 0 8px 8px}
+#fres .hvt .hv span{color:var(--ac)}#fres .hvt .hv .n,#fres .hvt .hv b{color:var(--ac);font-size:20px}
+#fres .bk,.hbk .bk,.hsc .hvt .hv b.bk{color:inherit}
+#fres .dyl.cd{border-top:3px solid var(--ac)}
+#fres .dyg.dh{color:var(--ac)}#fres .dyg.dh>span{font-weight:600}
+#fres .dyg.dt{background:var(--at);border-top-color:var(--ac)}
+#fres .dyg:not(.dh):not(.dt)>.n:not(:last-child),#fres .dyg:not(.dh):not(.dt)>span.bk:not(:last-child){font-weight:700;color:var(--ink)}
+#fres .dyg:not(.dh):not(.dt)>:last-child:not(.tx):not(.sk-box .lst){font-size:14px!important;font-weight:400;color:var(--mu);box-shadow:inset -1px 0 0 var(--ln);align-self:stretch;display:grid;align-content:center}
+#fres.sk-box .dyg:not(.dh):not(.dt)>.lst{font-weight:700;color:var(--ink);box-shadow:inset -1px 0 0 var(--ln)}
+#fres .dyg.dt>:last-child:not(.srx),#fres .dyg.dt>:nth-last-child(2):has(+.srx){font-size:18px!important;font-weight:700;color:var(--ac)}
+.wnb{background:light-dark(#fdf0e1,#33240f)!important;color:light-dark(#8a4205,#ffc27a)!important;box-shadow:inset 0 0 0 1px light-dark(#e2b07a,#7a5a2e)!important;border-inline-start:4px solid light-dark(#9a4a06,#e0a05a)!important}
