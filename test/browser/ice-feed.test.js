@@ -6,12 +6,13 @@ import { PHONE, app, buildTo, launch, serve, tmp } from './app.js';
 let s, b, dir;
 before(async () => { dir = buildTo(tmp()); s = await serve({ '/Abo-zaghlol/': dir }); b = await launch(); });
 after(async () => { await b.close(); await s.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-async function start() {
-  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }), a = await app(c, s.url); a.c = c;
+async function start(at) {
+  const c = await b.newContext({ ...PHONE, serviceWorkers: 'block' }); if (at) await c.clock.install({ time: new Date(at) });
+  const a = await app(c, s.url); a.c = c;
   a.day = await a.page.evaluate(() => new Date().toLocaleDateString('en-CA'));
   await a.run('setEntity', { entityId: 'c1', kind: 'client', name: 'عميل', farmId: 'f1', farmName: 'بحري' }); await a.run('setEntity', { entityId: 'm1', kind: 'merchant', name: 'مبيع' });
   await a.run('setEntity', { entityId: 'i1', kind: 'factory', name: 'مصنع', price: 5000, farmPrice: 5500 });
-  a.sale = async (amount = 9600000) => (await a.run('sale', { farmId: 'f1', merchantId: 'm1', boxes: 70, amount, date: a.day }, { openCycle: true })).find(r => r.type === 'sale').id;
+  a.sale = async (amount = 9600000, date = a.day) => (await a.run('sale', { farmId: 'f1', merchantId: 'm1', boxes: 70, amount, date }, { openCycle: true })).find(r => r.type === 'sale').id;
   a.ni = () => a.page.evaluate(() => !!HOST.book.state.idx.entities.get('f1').noIce);
   a.st = () => a.page.evaluate(() => { const x = HOST.book.state.settlements[0]; return { id: x.id, pending: !!x.pending, confirms: x.confirms.map(c => [c.closed / 100, c.kept / 100]) }; });
   a.open = async id => { await a.f.evaluate(id => APP.open('edit', id, ''), id); await a.f.locator('.fl [data-a=save],.fl .df,.kp2').first().waitFor(); };
@@ -20,18 +21,19 @@ async function start() {
 }
 const end = async a => { assert.deepEqual(a.errors, []); await a.c.close(); };
 
-test('مزرعة لا تأخذ ثلج: من بعد «لا يوجد»، والسؤال يختفي، وأول ثلج يرجّعه في نفس العملية', { timeout: 60000 }, async () => {
-  const a = await start(); await a.sale();
-  await a.f.evaluate(d => APP.run('cday', 'f1|' + d), a.day); await a.act('ics', '0').catch(() => {}); 
-  await a.f.evaluate(() => APP.run('nic', 'f1')); await a.quiet(); assert.equal(await a.ni(), true); assert.match(await a.toast(), /لن يُطلب تأكيد ثلج/);
-  await a.f.evaluate(d => APP.run('cday', 'f1|' + d), a.day); assert.equal(await a.f.locator('.tr0 .ckb[data-a=ics]').count(), 0);
+test('أول ثلج لمزرعة عليها «لا تأخذ ثلج» القديمة: يتسجّل لوحده، والعلامة بتفضل، والأيام القديمة مابتطلعش في «محتاج تأكيد»', { timeout: 60000 }, async () => {
+  const a = await start('2027-01-03T12:00:00'), asked = () => a.f.evaluate(() => APP.view().X.ice.map(x => x.date).sort());
+  await a.run('setEntity', { entityId: 'f1', noIce: true });
+  for (const d of ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']) await a.sale(9600000, d);
+  assert.deepEqual(await asked(), ['2027-01-02', '2027-01-03']);
   // ثلج من عملية الثلج نفسها
   await a.f.evaluate(() => { APP.run('tab', 'ops'); });
   await a.tap('.og5 [data-v=dr]').catch(() => {}); 
   if (!await a.f.locator('.opc [data-v=ice]').count()) for (const v of await a.f.locator('.og5 [data-v]').evaluateAll(l => l.map(x => x.dataset.v))) { await a.tap(`.og5 [data-v=${v}]`); if (await a.f.locator('.opc [data-v=ice]').count()) break; }
   await a.tap('.opc [data-v=ice]'); if (await a.f.locator('[data-a=fac]').count()) await a.tap('[data-a=fac]'); await a.tap('[data-a=party][data-v$="f1"]');
   const n = (await a.ledger()).length; await a.put('n', 40); await a.save();
-  const L = (await a.ledger()).slice(n); assert.equal(await a.ni(), false); assert.ok(L.some(r => r.type === 'ice') && L.some(r => r.type === 'entity')); assert.equal(new Set(L.map(r => r.opId)).size, 1);
+  const L = (await a.ledger()).slice(n); assert.equal(await a.ni(), true, 'العلامة بتفضل عشان الأيام القديمة'); assert.ok(L.some(r => r.type === 'ice') && !L.some(r => r.type === 'entity')); assert.equal(new Set(L.map(r => r.opId)).size, 1);
+  assert.deepEqual(await asked(), ['2027-01-02', '2027-01-03'], 'سحبة المصنع مستنية تأكيد، والأيام القديمة ساكتة');
   await end(a);
 });
 

@@ -15,7 +15,7 @@ const dirty=()=>[...dayM().values()].filter(x=>x.ch.length);
 // لو كتبت سعر تاني للعميل النهارده، هو اللي يتقترح لآخر اليوم
 const fpD=i=>lastOf('ice',r=>r.i==i&&r.fp&&!r.wt&&(r.cf||r.ic2)&&mk(new Date(r.at||0))==today()&&r.fp!=X.E[i]?.fp)?.fp;
 // «لا تأخذ ثلج» على المزرعة اتشالت (المالك 2027-01-01: كل المزارع بتاخد ثلج، و«لا يوجد» لليوم بس). العلامة القديمة بتسكّت الأيام لحد NI_END بس، عشان الأيام القديمة ماتطلعش فجأة
-const NI_END='2027-01-01',noIce=(f,x)=>!!X.E[f]?.ni&&!!x&&x<=NI_END,iceBk=R=>R.forEach(r=>{if(r.type=='ice'&&r.q&&X.E[r.f]?.ni)X.E[r.f].ni=0});
+const NI_END='2027-01-01',noIce=(f,x)=>!!X.E[f]?.ni&&!!x&&x<=NI_END;
 const nicX=()=>0;
 const iceS=(f,date)=>{if(!f)return null;const w=X.live.find(r=>r.type=='ice'&&r.wt&&r.f==f&&r.date==date);if(w)return w;if(has('ice',{f,date})||noIce(f,date))return null;const l=lastOf('ice',r=>r.f==f)||lastOf('ice',()=>1),i=l&&live(X.E[l.i])?l.i:of('ice').find(live)?.id,e=X.E[i];return e?{i,q:0,sp:e.sp,fp:fpD(i)??e.fp}:null};
 const cfI=(w,x={})=>{const{id,op,at,wt,rep,...o}=w;return{...o,...x,rep:id,cf:1}};
