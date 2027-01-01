@@ -92,9 +92,9 @@ test('تقرير اليوم وتقرير التشغيلة: كل يوم وكل م
   assert.ok(Object.keys(days).length > 5 && Object.keys(src).length > 1);
   await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'acc'); await W('ks', 'reps');
   const big = () => a.feed.locator('.nt3 b').evaluateAll(L => L.map(e => +e.innerText.replace('−', '-').replace(/[^\d.-]/g, '')));
-  await W('rep', 'r|day');
+  await W('rch', 'day');
   for (const [d, x] of Object.entries(days)) { await a.feed.locator('input[data-r=rd]').fill(d); await a.page.waitForTimeout(30); assert.deepEqual(await big(), [x.dis / 100, x.sup / 100], d); }
-  await a.page.goBack(); await a.page.waitForTimeout(150); await W('rep', 'r|one');
+  await W('rch', 'one');
   for (const [id, x] of Object.entries(src)) {
     await a.feed.locator('[data-w=rbo]').click(); await W('rb', id);
     const [rev, all, kg] = await big(); assert.deepEqual([rev, all, kg], [x.dis / 100, (x.dis + x.fr) / 100, x.kg / 1000], id); // بدون النقل، وبالنقل، والطن
@@ -210,8 +210,8 @@ test('دفتر العلف والتحليلات: نفس صافي المحرك و�
   const all = async () => { for (const [m, from] of modes) {
     const to = m === 'd' ? day : '9999';
     await W('tab', 'home'); await W('np', m); await same('الرئيسية ' + m, from, to);
-    await W('tab', 'acc'); await W('ks', 'reps'); await W('rep', 'r|net'); await W('rp', m); await same('التقرير ' + m, from, to); await W('back');
-    await W('rep', 'r|stat'); await W('stp', m); await same('التحليلات ' + m, from, to); await W('back');
+    await W('tab', 'acc'); await W('ks', 'reps'); await W('rch', 'net'); await W('rp', m); await same('التقرير ' + m, from, to);
+    await W('rch', 'stat'); await W('stp', m); await same('التحليلات ' + m, from, to);
   } };
   await all();
   // تعديل سطر من صفحة الدفتر: يفتح مقفول، والتعديل يغيّر مجموع اليوم وكل الشاشات
