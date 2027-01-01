@@ -14,11 +14,10 @@ const dirty=()=>[...dayM().values()].filter(x=>x.ch.length);
 // التلج: سحبة مسجّلة على المصنع تستنى تأكيد على المزرعة. من غير سحبة العدد فاضي
 // لو كتبت سعر تاني للعميل النهارده، هو اللي يتقترح لآخر اليوم
 const fpD=i=>lastOf('ice',r=>r.i==i&&r.fp&&!r.wt&&(r.cf||r.ic2)&&mk(new Date(r.at||0))==today()&&r.fp!=X.E[i]?.fp)?.fp;
-// مزرعة لا تأخذ ثلج: ni عليها، فمايتطلبش تأكيده كل يوم. أول ثلج يتسجّل لها بيشيلها وترجع تتسأل
-const noIce=f=>!!X.E[f]?.ni,iceBk=R=>R.forEach(r=>{if(r.type=='ice'&&r.q&&noIce(r.f))X.E[r.f].ni=0});
-// اختيارها يتعرض بعد «لا يوجد»، لمزرعة ماتسجّلش لها ثلج أبدًا. مايتاخدش لوحده، عشان يوم منسي مايسكتش
-const nicX=f=>f&&!noIce(f)&&!X.live.some(r=>r.type=='ice'&&r.f==f)?{a:'nic',v:f,t:'لا تأخذ ثلج'}:0;
-const iceS=(f,date)=>{if(!f)return null;const w=X.live.find(r=>r.type=='ice'&&r.wt&&r.f==f&&r.date==date);if(w)return w;if(has('ice',{f,date})||noIce(f))return null;const l=lastOf('ice',r=>r.f==f)||lastOf('ice',()=>1),i=l&&live(X.E[l.i])?l.i:of('ice').find(live)?.id,e=X.E[i];return e?{i,q:0,sp:e.sp,fp:fpD(i)??e.fp}:null};
+// «لا تأخذ ثلج» على المزرعة اتشالت (المالك 2027-01-01: كل المزارع بتاخد ثلج، و«لا يوجد» لليوم بس). العلامة القديمة بتسكّت الأيام لحد NI_END بس، عشان الأيام القديمة ماتطلعش فجأة
+const NI_END='2027-01-01',noIce=(f,x)=>!!X.E[f]?.ni&&!!x&&x<=NI_END,iceBk=R=>R.forEach(r=>{if(r.type=='ice'&&r.q&&X.E[r.f]?.ni)X.E[r.f].ni=0});
+const nicX=()=>0;
+const iceS=(f,date)=>{if(!f)return null;const w=X.live.find(r=>r.type=='ice'&&r.wt&&r.f==f&&r.date==date);if(w)return w;if(has('ice',{f,date})||noIce(f,date))return null;const l=lastOf('ice',r=>r.f==f)||lastOf('ice',()=>1),i=l&&live(X.E[l.i])?l.i:of('ice').find(live)?.id,e=X.E[i];return e?{i,q:0,sp:e.sp,fp:fpD(i)??e.fp}:null};
 const cfI=(w,x={})=>{const{id,op,at,wt,rep,...o}=w;return{...o,...x,rep:id,cf:1}};
 const iceV=d=>d.qt?num(d.q):iceS(d.a,d.date)?.q||0;
 const pendC=d=>[...(iceS(d.a,d.date)&&!d.ic?['ice']:[]),...cars(d).filter(id=>!car(d,id).st)];
