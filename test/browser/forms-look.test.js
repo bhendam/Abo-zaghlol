@@ -74,11 +74,11 @@ test('إعدادات العلف بنفس الصفوف، وإضافة العمي�
   const c = await b.newContext(PHONE), a = await app(c, s.url, { path: '/Abo-zaghlol/?sample' });
   const W = async (w, v) => { await a.feed.locator(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`).first().click({ timeout: 5000 }); await a.quiet(); };
   const fs0 = () => a.feed.evaluate(() => [...document.querySelectorAll('.nmf .bd0 .bl b')].map(e => e.innerText.replace(/\s+/g, ' ')));
-  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'set'); await W('set', 'supplier'); await W('se', 'new');
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'set'); await W('fsg', 'nm'); await W('set', 'supplier'); await W('se', 'new');
   assert.deepEqual(await fs0(), ['المورد', 'رصيد البداية']);
   await a.feed.locator('#sn').fill('مورد تجربة'); await a.feed.locator('#sx').fill('2500'); await W('sok');
   assert.match(await a.feed.locator('main').innerText(), /مورد تجربة[\s\S]*2,500/);
-  await W('tab', 'set'); await W('set', 'item'); await W('se', 'new'); assert.deepEqual(await fs0(), ['البند', 'الوحدة']);
+  await W('tab', 'set'); await W('fsg', 'ls'); await W('set', 'item'); await W('se', 'new'); assert.deepEqual(await fs0(), ['البند', 'الوحدة']);
   await a.feed.locator('#sn').fill('بند تجربة'); await W('sk', 'pc'); await a.feed.locator('#sg').fill('50'); await W('sok');
   assert.match(await a.feed.locator('main').innerText(), /بند تجربة\s*بالوحدة · الوحدة حوالي 50 كيلو/);
   // العميل الجديد من جوه طلب علف
