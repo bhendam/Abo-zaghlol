@@ -100,38 +100,45 @@ const bkRow=r=>{const l=r.item&&B.line(r.item),src=!r.item&&B.source(r.source),t
  return{...b,n:B.who({cl:r.clientId,ac:r.farmId||r.clientId}),p:r.price,pu:u,a:r.type=='feed_return'?-r.amount:r.amount,m:r.type=='feed_return',k:r.type=='feed_return'?`مرتجع من توزيع ${dm(r.saleDate)}`:'',T,fr:r.freight,s:1,a2:(r.type=='feed_return'?-r.amount:r.amount)+r.freight,g:r.type=='feed_sale'&&B.grp?`${B.grp(r.id)}|${r.farmId||r.clientId}`:''}};
 const bkIn=id=>{const s=B.line(id);return{id,q:s.kind=='s'?'':tn(s.kg),u:s.kind=='s'?'':s.u?un(s)[0]:'',n:s.sup==B.OFFICE?'مصاريف المكتب':B.name(s.sup),ty:itN(s),from:s.kind=='f'?'علف جاهز':'',p:s.kind=='s'||s.np?0:s.price,pu:un(s)[0],a:s.np?null:isNq(s)?0:s.amt,a2:s.np?null:s.amt,fr:isNq(s)?s.amt:0,nq:isNq(s),note:s.note||'',T:[],s:1,in:1,g:s.inv||'',iv:s.inv}};
 // الفاتورة على بعضها: سطر لصاحبها، وسطر لكل بند، وسطر للإجمالي (النقل داخل خانة «بالنقل»). البند الواحد سطرين بالكتير
-const bkFl=R=>{const G=new Map(),o=[];for(const e of R)if(e.g){if(G.has(e.g))G.get(e.g).push(e);else{const L=[e];G.set(e.g,L);o.push(L)}}else o.push([e]);return o.flatMap(L=>{const f=L[0],T=L.flatMap(e=>e.T),fr=f.in?0:sum(L,e=>e.fr);if(L.length<2)return L;const U=k=>[...new Set(L.map(e=>e[k]).filter(Boolean))],N=U('note'),one=N.length<2&&L.every(e=>e.note==f.note);return[{s:1,gh:1,n:f.n,id:f.iv||'',from:f.in?'':U('sh').join('، '),note:one?f.note:L.filter(e=>e.note).map(e=>`${e.ty}: ${e.note}`).join('، '),T},...L.map(e=>({...e,nn:1,T:[],fr:f.in?e.fr:0,a2:f.in?e.a2:e.a})),{s:1,gt:1,ty:'الإجمالي',a:sum(L,e=>e.a||0),a2:sum(L,e=>(f.in?e.a2:e.a)||0)+fr,fx:fr,np:L.some(e=>e.a==null)}]})};
-const bkBt=id=>{const s=B.source(id);return{id,q:s.made?tn(s.made):'',u:'',n:`تشغيلة ${B.name(s.type)}`,ty:'',from:s.maker?B.name(s.maker):'',k:s.made?'':'لم تُسجّل الكمية المنتجة',note:s.note||'',T:[],b:1}};
-const bkPy=r=>({id:r.id,q:'',u:'',n:B.name(r.supplierId),ty:'',from:'',a:r.amount,note:r.note||'',T:[]}),PYT='دفعات الموردين',PYN='خارج إجمالي الوارد.';
-const FRS=f=>`نقل الخامات ${mo(f)}، داخل الوارد والصافي.`,bkH2=t=>`<h3 class="bh bh2"><span class="q">الكمية</span><span class="t">${t}</span>${PW.map(x=>`<span class="a">${x}</span>`).join('')}</h3>`,bkT2=(l,q,a,b)=>`<div class="bt tt tt2"><span class="q">${bkQ(q)}</span><span class="t">${l}</span><span class="a">${bkA2(mo(a))}</span><span class="a">${bkA2(mo(b),a==b?' sm':'')}</span></div>`;
-const FRN=f=>`النقل ${mo(f)} للسائقين، خارج الصافي.`;
-const PW=['بدون النقل','بالنقل'];
-// آخر سطر الاسم: مصدر العلف والملاحظة بياخدوا المكان الفاضي، والسائق في الآخر دايمًا. مبلغ النقل بيتكتب لو أكتر من سائق بس، غير كده هو الفرق بين الخانتين
-const bkX1=e=>[e.k,e.from].filter(Boolean).join('، '),bkDv=e=>e.T?.length?'مع '+[...new Set(e.T.map(([n])=>n))].join(' و'):'',bkUp=e=>e.p?`${mo(e.p)}${e.u?` لل${e.pu}`:''}`:'',bkX=e=>[bkX1(e),e.note,bkDv(e)].filter(Boolean).join('، ');
+// الفاتورة على بعضها: سطر لصاحبها بإجماليها، وتحته سطر لكل بند. الحركة الواحدة سطرين: الاسم والمبلغ، ثم الكمية والصنف والسعر
+// الخط التقيل لإجمالي كل حركة أو فاتورة بس، والبنود والأسعار عادي، وإجمالي اليوم فوق الصفحة
+const bkDt=(e,np)=>[e.q?`${e.q} ${e.u||'طن'}`:'',e.ty,!np&&e.p?`× ${bkUp(e)}`:''].filter(Boolean).join(' ');
+const bkFl=R=>{const G=new Map(),o=[];for(const e of R)if(e.g){if(G.has(e.g))G.get(e.g).push(e);else{const L=[e];G.set(e.g,L);o.push(L)}}else o.push([e]);
+ return o.map(L=>{const f=L[0],it=e=>({id:e.id,d:bkDt(e),d0:bkDt(e,1),a:e.a,a2:f.in?e.a2:e.a,nq:e.nq,m:e.m});
+  if(L.length<2)return{id:f.id,one:1,n:f.n,x:[f.k,f.sh||f.from,f.note].filter(Boolean),dv:bkDv(f),a:f.a,a2:f.a2,np:f.a===null,m:f.m,it:f.ty||f.q?[it(f)]:[]};
+  const U=k=>[...new Set(L.map(e=>e[k]).filter(Boolean))],N=U('note'),one=N.length<2&&L.every(e=>e.note==f.note),fr=f.in?0:sum(L,e=>e.fr);
+  return{id:f.iv||'',n:f.n,x:[f.in?'':U('sh').join('، '),one?f.note:L.filter(e=>e.note).map(e=>`${e.ty}: ${e.note}`).join('، ')].filter(Boolean),dv:bkDv({T:L.flatMap(e=>e.T)}),a:sum(L,e=>e.a||0),a2:sum(L,e=>(f.in?e.a2:e.a)||0)+fr,np:L.some(e=>e.a==null),it:L.map(it)}})};
+const bkBt=id=>{const s=B.source(id);return{id,one:1,n:`تشغيلة ${B.name(s.type)}`,x:[s.maker?B.name(s.maker):'',s.made?'':'لم تُسجّل الكمية المنتجة',s.note||''].filter(Boolean),q:s.made?tn(s.made):'',it:[]}};
+const bkPy=r=>({id:r.id,one:1,n:B.name(r.supplierId),x:[r.note||''].filter(Boolean),a:r.amount,a2:r.amount,it:[]}),PYT='دفعات الموردين';
+// المبلغ الكبير للحركة: من غير النقل، ولو كلها نقل (مصاريف المكتب) يتكتب النقل نفسه. «بالنقل» سطر صغير لو مختلف
+const bkHa=b=>b.a===undefined?'':b.np&&!b.a?null:b.a||!b.a2?b.a:b.a2,bkSub=b=>b.np?b.one?'':'فيه بند بدون سعر':b.a2!=null&&b.a2!=b.a?b.a?`بالنقل ${mo(b.a2)}`:'نقل':'';
+const bkX1=e=>[e.k,e.from].filter(Boolean).join('، '),bkDv=e=>e.T?.length?'مع '+[...new Set(e.T.map(([n])=>n))].join(' و'):'',bkUp=e=>e.p?`${mo(e.p)}${e.u?` لل${e.pu}`:''}`:'';
 // محتوى اليوم: نفس البيانات للشاشة والورقة
 const bkM=(d,k=S.bk||'')=>{const p=bkP(d),t=p.totals,out=k=='s'?[]:p.out.map(bkRow),lin=k=='d'?[]:p.lines.map(bkIn),bt=k=='d'?[]:p.batches.map(bkBt),py=k=='d'?[]:p.payments.map(bkPy),mix=p.out.some(r=>r.item&&r.clientId);
  const nq=nqA((k=='d'?[]:p.lines).map(B.line));return{d,k,out:bkFl(out),lin:bkFl(lin),nq,bt,py,t,mix,st:p.left.types.filter(x=>x.left||x.sold||x.out).map(x=>({n:B.name(x.feedTypeId),s:x.sold,l:x.left})),mt:p.left.materials.map(m=>({n:m.name,l:m.unit=='kg'?tn(m.left):m.unit=='kilo'?tn(m.left):tn(m.left*1000),u:m.unit=='kg'?'طن':m.unit=='kilo'?'كيلو':'وحدة'}))}};
+// ملخص اليوم فوق الصفحة: الأرقام اللي بيتدوّر عليها. np من غير مبالغ
+const bkSum=(m,np)=>{const t=m.t,k=m.k,R=[];
+ if(k!='s'&&(t.distribution||t.feedKg))R.push(['out','البيع',np?`${tn(t.feedKg)} طن`:mo(t.distribution),[np?(m.mix?'علف فقط، بدون الخامات':''):`${tn(t.feedKg)} طن علف`,np?'':t.freight?`بالنقل ${mo(t.distribution+t.freight)}`:'',!np&&m.mix?`منه خامات ${mo(t.materialSales)}`:''].filter(Boolean)]);
+ if(!np&&k!='d'&&m.lin.length)R.push(['in','الوارد',mo(t.supply-m.nq),[m.nq?`بالنقل ${mo(t.supply)}`:'',t.unpriced?`${nW(t.unpriced,'بند واحد','بندان','بنود')} بدون سعر`:''].filter(Boolean),t.unpriced]);
+ if(!np&&m.py.length)R.push(['py',PYT,mo(t.paid),['خارج الوارد']]);return R};
 // ---- الصفحة على الشاشة ----
-const bkQ=q=>{const n=String(q??'').length;return`<b class="n${n>8?' q9':n>7?' q8':n>6?' q7':n>5?' q6':''}">${q}</b>`};
-// السطر الأول الاسم ومصدر العلف والسائق، والتاني الصنف وسعر وحدته والمبلغين. من غير نقل الخانة التانية باهتة لأنها نفس الأولى
-const bkA2=(v,c)=>`<b class="n${(n=>n>10?' a11':n>8?' a9':n>6?' a7':'')(v.length)}${c||''}">${v}</b>`;
-const bkS=e=>{const A=e.a==null?'<span class="a"><i class="tw">بدون سعر</i></span><span class="a"></span>':`<span class="a">${e.nq?'<b class="n sm">0</b>':bkA2(mo(e.a))}</span><span class="a">${bkA2(mo(e.a2),e.gt||e.fr?'':' sm')}</span>`,dv=bkDv(e),pr=bkUp(e),lg=pr&&(e.ty+pr).length>17,x=[lg&&!e.nn?`بسعر ${pr}`:'',e.k,e.sh||e.from,e.note].filter(Boolean).join('، '),l1=`<span class="l1"><b class="nm${(n=>n>34?' m35':n>24?' m25':'')((e.n||'').length)}">${esc(e.n||'')}</b><small class="x">${bdN(x)}</small>${dv?`<small class="dv">${bdN(dv)}</small>`:''}</span>`,t=`<span class="t"><span class="ty">${esc(e.ty||'')}</span>${pr&&(!lg||e.nn)?`<small>× ${bdN(pr)}</small>`:''}</span>`,q=`<span class="q">${e.q?bkQ(e.q):''}${e.u&&!e.nn?`<small>${e.u}</small>`:''}</span>`;
- if(e.gh)return(h=>e.id?W('edit',e.id,h,'be bs2 gh2'):`<div class="be bs2 gh2">${h}</div>`)('<span class="q"></span>'+l1);
- if(e.gt)return`<div class="bt bs2 gt2"><span class="q"></span><span class="t">${e.ty}${e.fx?`<small>نقل <span class="n">${mo(e.fx)}</span></small>`:''}</span>${A}</div>`;
- return W('edit',e.id,q+(e.nn?'':l1)+t+A,'be bs2'+(e.m?' mn':'')+(e.nn?' nn2':'')+(e.nn&&lg?' lg2':''))};
-const bkE=e=>e.s?bkS(e):W('edit',e.id,`<span class="q">${bkQ(e.q)}${e.u?`<small>${e.u}</small>`:''}</span><span class="t"><b>${esc(e.n)}</b></span><span class="a">${e.a==null?e.in?'<i class="tw">بدون سعر</i>':'':`<b class="n">${mo(e.a)}</b>`}</span>${(x=>x?`<small class="x">${bdN(x)}</small>`:'')(bkX(e))}`,'be'+(e.m?' mn':'')+(e.u||bkX(e)?'':' one'));
-// الأرقام جوه الكلام معزولة عشان ماتتلخبطش مع الاتجاه
 const bdN=s=>esc(s).replace(/−?\d[\d,.\/]*\d|\d/g,m=>`<span class="n">${m}</span>`).replace(/ <span/g,'&nbsp;<span');
-const bkT=(l,q,a,c='')=>`<div class="bt ${c}"><span class="q">${bkQ(q)}</span><span class="t">${l}</span><span class="a"><b class="n">${a}</b></span></div>`;
-const bkH=(t,c)=>`<h3 class="bh ${c||''}"><span class="q">الكمية</span><span class="t">${t}</span><span class="a">المبلغ</span></h3>`;
+const bkAm=v=>v===''?'':v==null?'<i class="tw">بدون سعر</i>':mo(v);
+const bkB=b=>{const mt=[...b.x,b.dv].filter(Boolean).join('، '),ha=bkHa(b),sb=bkSub(b),c=b.m?' mn':'',
+  r1=`<span class="r1"><b class="nm">${esc(b.n||'')}</b><small class="x">${bdN(mt)}</small><b class="am n">${'q' in b?b.q?`${b.q}<small> طن</small>`:'':bkAm(ha)}</b></span>`;
+ if(b.one)return W('edit',b.id,r1+(b.it[0]||sb?`<span class="r2"><span class="d">${bdN(b.it[0]?.d||'')}</span>${sb?`<small class="a2">${bdN(sb)}</small>`:''}</span>`:''),'ben'+c+(b.it.length||sb?'':' one'));
+ return`<div class="bgp">${b.id?W('edit',b.id,r1,'bgh'):`<div class="bgh">${r1}</div>`}${b.it.map(i=>W('edit',i.id,`<span class="d">${bdN(i.d)}${i.nq?' <small>نقل</small>':''}</span><span class="ai n">${bkAm(i.nq?i.a2:i.a)}</span>`,'bgi'+(i.m?' mn':''))).join('')}${sb?`<div class="bga"><small>${bdN(sb)}</small></div>`:''}</div>`};
+const bkSec=(c,t,L,e)=>`<section class="bsc ${c}"><h3><span>${t}</span></h3>${L.length?L.map(bkB).join(''):`<p class="bp">${e}</p>`}</section>`;
 const bkGap=d=>{if(S.bk)return'';const p=bkN(d,-1);if(!p||plus(p,1)>=d)return'';const a=plus(p,1),b=plus(d,-1);return a==b?`${dn(a)} ${dm(a)} بدون حركة`:`من ${dm(a)} إلى ${dm(b)} بدون حركة`};
-const bkLeaf=d=>{const m=bkM(d),t=m.t,pr=bkPr(d),g=bkGap(d),k=m.k;
+const SC={out:'k-farm',in:'k-fac',py:'k-fac'};
+const bkLeaf=d=>{const m=bkM(d),pr=bkPr(d),g=bkGap(d),k=m.k,sm=bkSum(m);
  return`<div class="bd"><b>${dn(d)}</b><span class="n">${dF(d)}</span></div><div class="bs">${pr?`<i class="${pr.ch?'tw':''}">${pr.ch?'تغيّرت بعد طباعتها':'طُبعت'} <span class="n">${dm(pr.at)}</span></i>`:d==today()?'<i>اليوم</i>':d>today()?'<i class="tw">تاريخ لم يأتِ بعد</i>':g?`<i>${bdN(g)}</i>`:''}</div>
- ${k=='s'?'':m.out.length&&bkH2('التوزيع')+m.out.map(bkE).join('')+bkT2('إجمالي البيع',tn(t.feedKg),t.distribution,t.distribution+t.freight)+(m.mix?`<p class="bp">${bdN(`منه خامات ${mo(t.materialSales)}. الكمية للعلف فقط.`)}</p>`:'')+(t.freight?`<p class="bp">${bdN(FRN(t.freight))}</p>`:'')||bkH('التوزيع')+'<p class="bp">لا يوجد توزيع.</p>'}
- ${m.lin.length?bkH2('الوارد')+m.lin.map(bkE).join('')+bkT2('إجمالي الوارد','',t.supply-m.nq,t.supply)+(m.nq?`<p class="bp">${bdN(FRS(m.nq))}</p>`:'')+(t.unpriced?`<p class="bp tw">${bdN(`${nW(t.unpriced,'بند واحد','بندان','بنود')} بدون سعر، والإجمالي أقل من الفعلي.`)}</p>`:''):k=='s'?bkH('الوارد','in')+'<p class="bp">لا يوجد وارد.</p>':''}
- ${m.py.length?`<h3 class="bh in"><span class="q"></span><span class="t">${PYT}</span><span class="a">المبلغ</span></h3>`+m.py.map(bkE).join('')+(m.py.length>1?bkT('إجمالي المدفوع','',mo(t.paid),'tt'):'')+`<p class="bp">${PYN}</p>`:''}
- ${m.bt.length?`<h3 class="bh in"><span class="q">طن</span><span class="t">إنتاج اليوم</span><span class="a"></span></h3>`+m.bt.map(bkE).join(''):''}
- ${k=='s'?'':`<h3 class="bh in"><span class="q">طن</span><span class="t">المتبقي في المخزن آخر اليوم</span><span class="a"></span></h3>${m.st.map(x=>`<div class="bt"><span class="q">${bkQ(tn(x.l))}</span><span class="t">${esc(x.n)}</span><span class="a">${x.s?`<small>بيع اليوم <span class="n">${tn(x.s)}</span></small>`:''}</span></div>`).join('')||'<p class="bp">لا يوجد علف متبقٍ.</p>'}${m.mt.length?`<h4 class="bp">خامات لم تدخل تشغيلة</h4>${m.mt.map(x=>`<div class="bt mt"><span class="q">${bkQ(x.l)}</span><span class="t">${esc(x.n)}${x.u=='طن'?'':` <small>بال${x.u}</small>`}</span></div>`).join('')}`:''}`}`};
+ ${sm.length?`<div class="bsum">${sm.map(([c,l,v,s,w])=>`<div class="bsm ${SC[c]}"><span class="sl">${l}</span><b class="sv n">${v}</b>${s.length?`<small class="ss${w?' tw':''}">${bdN(s.join(' · '))}</small>`:''}</div>`).join('')}</div>`:''}
+ ${k=='s'?'':bkSec('k-farm','التوزيع',m.out,'لا يوجد توزيع.')}
+ ${m.lin.length||k=='s'?bkSec('k-fac','الوارد',m.lin,'لا يوجد وارد.'):''}
+ ${m.py.length?bkSec('k-fac',PYT,m.py):''}
+ ${m.bt.length?bkSec('k-what','إنتاج اليوم',m.bt):''}
+ ${k=='s'?'':`<section class="bsc k-num bstk"><h3><span>المخزن آخر اليوم</span><small>طن</small></h3>${m.st.map(x=>`<div class="bsr"><span class="t">${esc(x.n)}</span><small>${x.s?`بيع اليوم <span class="n">${tn(x.s)}</span>`:''}</small><b class="n">${tn(x.l)}</b></div>`).join('')||'<p class="bp">لا يوجد علف متبقٍ.</p>'}${m.mt.length?`<h4>خامات لم تدخل تشغيلة</h4>${m.mt.map(x=>`<div class="bsr mt"><span class="t">${esc(x.n)}</span><small></small><span class="mq"><span class="n">${x.l}</span>${x.u=='طن'?'':` <small>${x.u}</small>`}</span></div>`).join('')}`:''}</section>`}`};
 PG.book=()=>{const d=bkD(),p=bkN(d,-1),n=bkN(d,1);return`<header>${S.hist.length?W('back','',I('back'),'ib','aria-label="رجوع"'):''}<h1>دفتر العلف</h1>${W('bki','',I('log')+'الفهرس','hb')}${W('bkp','',I('pdf')+'طباعة','hb')}</header>
  <div class="bktb" role="tablist">${BK.map(([v,t])=>W('bkk',v,t,(S.bk||'')==v?'on':'',`role="tab" aria-selected="${(S.bk||'')==v}"`)).join('')}</div>
  <div class="bkst" data-k="bkst"><article class="lf" data-k="lf-${d}-${S.bk||''}" aria-label="صفحة ${dn(d)} ${dF(d)}">${bkLeaf(d)}</article></div>
@@ -166,36 +173,37 @@ const bkSh=()=>{const p=S.bp,d=bkD(),m=p.m,n=bkR().length,o=(k,v,t)=>W('bpo',k+'
 Object.assign(ACT,{book(){push0();S.tab='book';S.bd='';S.top=1},bkk(v){const d=bkD();S.bk=v;S.bd=d;S.top=1},bkg(v){bkGo(bkN(bkD(),+v))},bki(){S.bi=bkD().slice(0,7)},bix(){S.bi=''},bim(v){S.bi=mAdd(S.bi,+v)},bid(v){S.bi='';S.bk&&!bkDs().includes(v)&&(S.bk='');S.bd=v;S.top=1},
  bkp(v){const d=bkD(),m=v||d.slice(0,7),o=bkMem().o||{};S.bi=S.ba=S.bb='';S.bp={r:v?m:'1',m,a:m+'-01',b:mEnd(m)<today()?mEnd(m):today(),np:0,ns:0,a5:1,...o}},bpx(){S.bp=null},bpo(v){const[k,x]=v.split('|');S.bp[k]=k=='r'?x:+x},
  bpk(){const{np,ns,a5}=S.bp,D=bkR(),k=S.bk||'';if(!D.length)return;bkPut({o:{np,ns,a5}});const nm=['دفتر العلف','دفتر توزيع العلف','دفتر وارد العلف'][['','d','s'].indexOf(k)],doc={book:D.map(d=>bkM(d,k)),np,ns,a5,co:{name:HOST.co?.name||'',logo:HOST.co?.logoPdf},title:nm,sub:D.length>1?`${dF(D[0])} - ${dF(D.at(-1))}`:dF(D[0]),file:`${nm} ${D[0]}${D.length>1?' '+D.at(-1):''}`,stamp:`طُبعت ${dF(today())}`};S.bp=null;S.pdf={doc,P:paper(doc),v:'',done(){const pr={...bkMem().pr};for(const d of D)pr[k+d]=[bkSig(d,k),today()];bkPut({pr})}};setTimeout(pdfDraw,0)}});
-// ---- الورقة: نفس شكل صفحة الدفتر، مسطّرة وبهامش. اليوم اللي مايكفيهوش وش بيكمل بـ«ما قبله» ----
-const bkPaper=doc=>{const P=[],W0=doc.a5?419.53:595.28,H0=doc.a5?595.28:841.89,M=doc.a5?16:28,R=W0-M,L=M,w=R-L,bot=H0-40,qw=doc.a5?56:66,aw=doc.np?0:doc.a5?84:104,pw=doc.np?0:doc.a5?62:78,LH=19,C={ink:'#10202a',mu:'#52646d',rl:'#cfdbe6',mg:'#d98a8a',g:'#8f431b',no:'#a51f2a'};let o,y,m,pn;
- const T=(s,x,yy,z,q={})=>{s=clean(s);if(!s)return;const W1=tw_(s,z,q.b?'b':'r',q.l),a=q.a||'r';o.push({t:'t',s,x:a=='r'?x-W1:a=='c'?x-W1/2:x,y:yy,z,b:q.b?1:0,c:q.c||C.ink,l:q.l?1:0,w:W1})},box=(x,yy,ww,h,f)=>o.push({t:'r',x,y:yy,w:ww,h,f}),fit=(s,z,b,mx)=>{while(z>8&&tw_(s,z,b?'b':'r')>mx)z-=.5;return z};
- const page=c=>{o=[];o.W=W0;o.H=H0;P.push(o);pn.push(o);const top=M+4;T(dn(m.d),R,top+16,19,{b:1,c:C.g});T(dF(m.d),R-tw_(dn(m.d),19,'b')-9,top+16,16,{b:1,a:'r'});const nm=doc.co.name;if(nm)T(nm,L,top+7,fit(nm,10,1,w*.42),{a:'l',b:1});T(doc.title+(c?'، تابع':''),L,top+(nm?20:12),9.5,{a:'l',c:C.mu});y=top+27;box(L,y,w,1.6,C.g);y+=1.6;o.y0=y;o.sec=[]};
- // السطور والهامش بيترسموا في الآخر تحت الكلام، لحد آخر الورقة
- const rule=()=>{for(const q of pn){const b=[];for(let yy=q.y0+LH;yy<=bot+.5;yy+=LH)b.push({t:'r',x:L,y:yy,w,h:.5,f:C.rl});b.push({t:'r',x:R-qw,y:q.y0,w:.8,h:bot-q.y0,f:C.mg},{t:'r',x:R-qw-2.2,y:q.y0,w:.8,h:bot-q.y0,f:C.mg});for(const s of q.wipe||[])b.push(s);q.unshift(...b)}};
- const bl=n=>y+LH*n-5,room=n=>y+LH*n<=bot+.5,dn1=n=>{y+=LH*n};
- const cw=(aw+pw)/2,X2=[L+cw*1.5,L+cw/2];
- const hd=(t,q='طن',a='المبلغ',pp='السعر',s2)=>{box(L,y+.5,w,LH-.5,'#f6e7dc');T(q,R-qw/2,bl(1),9,{a:'c',c:C.g});T(t,R-qw-9,bl(1),12,{b:1,c:C.g});if(!doc.np&&s2)PW.forEach((h,i)=>T(h,X2[i],bl(1),9.5,{a:'c',c:C.g,b:1}));else if(!doc.np&&a){T(a,L+aw/2,bl(1),9,{a:'c',c:C.g});if(pp)T(pp,L+aw+pw/2,bl(1),9,{a:'c',c:C.g})}dn1(1)};
- const num=(s,x,mx,c,z0=16)=>{const z=fit(s,z0,1,mx-6);T(s,x,bl(1)+.5,z,{b:1,a:'c',c})};
- const body=w-qw-aw-pw-14,x0=R-qw-9;
- // سطر البيع: لو الاسم أطول من مكانه ياخد عرض الورقة لوحده، والمبالغ تحته
-const line=e=>{if(e.s){if(doc.np&&e.gt)return{e,h:0};if(e.nn||e.gt)return{e,h:1};const wd=w-qw-14,zn=fit(e.n,13,1,wd),nw=tw_(e.n,zn,'b');let dv=bkDv(e);while(dv&&nw+tw_(clean(dv),10,'r')+14>wd)dv=dv.replace(/…?$/,'').slice(0,-1).trim().replace(/^مع$/,'')+(dv.length>4?'…':'');const fr=wd-nw-(dv?tw_(dv,10,'r')+10:0)-10,x0_=bkX1(e),x2_=[x0_,e.note].filter(Boolean).join('، '),ok=tw_(clean(x2_),10,'r')<=fr;let x=ok?x2_:x0_;while(x&&tw_(clean(x)+'…',10,'r')>fr)x=x.slice(0,-1).trim();if(!ok&&x&&x!=x0_)x+='…';const D=!ok&&e.note?wrap(e.note,10.5,'r',wd).filter(Boolean):[];return{e,zn,nw,x,dv,D,h:(e.gh?1:2)+D.length}}const z=13,N=wrap(e.n,z,'b',body),X=bkX(e),D=X?wrap(X,10.5,'r',w-qw-14):[];return{e,N,D,h:Math.max(e.u?2:1,N.length+D.length)}};
- const put=q=>{const{e,N,D}=q,c=e.m?C.no:C.ink;if(!q.h)return;
-  // الاسم في سطر، والبند وسعره ومبلغيه في سطر
-  if(e.s){const at=(t,i,n,z,o={})=>T(t,X2[i],bl(n),fit(t,z,o.b,cw-6),{a:'c',...o});let k=0;if(!e.nn&&!e.gt){k=1;T(e.n,x0,bl(1),q.zn,{b:1,c});if(q.x)T(q.x,x0-q.nw-8,bl(1),10,{c:C.mu});if(q.dv)T(q.dv,L+4,bl(1),10,{a:'l',c:C.ink})}
-   if(!e.gh){k++;if(e.gt)box(L,y,w-qw-3,.8,C.ink);if(e.q)T(e.q,R-qw/2,bl(e.nn?1:1)+.5,fit(e.q,16,1,qw-6),{b:1,a:'c',c});if(e.u&&!e.nn)T(e.u,R-qw/2,bl(2),10,{a:'c',c:C.mu});const pr=doc.np?(e.nn&&e.u?`بال${e.pu}`:''):e.fx?`نقل ${mo(e.fx)}`:bkUp(e)&&`× ${bkUp(e)}`,pz=pr?tw_(pr,11,'r')+6:0,tb=(doc.np?w-qw-14:w-qw-cw*2-12)-pz,tz=fit(e.ty||'',e.gt?11.5:12,e.gt,tb),ty=wrap(e.ty||'',tz,e.gt?'b':'r',tb)[0]||'';T(ty,x0,bl(k),tz,{b:e.gt});if(pr)T(pr,x0-tw_(ty,tz,'r')-6,bl(k),11,{c:C.mu});
-    if(!doc.np){if(e.a==null)at('بدون سعر',0,k,9.5,{c:C.g});else{at(e.nq?'0':mo(e.a),0,k,15,e.nq?{c:C.mu}:{b:1,c});at(mo(e.a2),1,k,15,{b:1,c:e.gt||e.fr?c:C.mu})}}if(e.gt)box(L,y+LH,w-qw-3,.6,C.mu)}
-   (q.D||[]).forEach((l,i)=>T(l,x0,bl(k+1+i),10.5,{c:C.mu}));return dn1(q.h)}
-  if(e.q)num(e.q,R-qw/2,qw,c);if(e.u)T(e.u,R-qw/2,bl(2),10,{a:'c',c:C.mu});if(!doc.np&&!e.b){if(e.a!=null)num(mo(e.a),L+aw/2,aw,c);else if(e.in)T('بدون سعر',L+aw/2,bl(1),9.5,{a:'c',c:C.g});if(e.p)num(mo(e.p),L+aw+pw/2,pw,C.ink,12.5)}N.forEach((l,i)=>T(l,x0,bl(i+1),13,{b:1,c}));D.forEach((l,i)=>T(l,x0,bl(N.length+i+1),10.5,{c:C.mu}));dn1(q.h)};
- const tot=(l,q,a,big,a2)=>{box(L,y,w,1,C.ink);box(L,y+LH*(big?1.35:1)+.0,w,.6,C.ink);if(q)num(q,R-qw/2,qw,C.ink,big?16:13);T(l,x0,bl(1)+(big?2:0),big?12.5:11,{b:1});if(a2!=null&&!doc.np)[a,a2].forEach((s,i)=>T(s,X2[i],bl(1)+(big?3:0),fit(s,big?17:13,1,cw-5),{b:1,a:'c'}));else if(a!=null&&!doc.np){const z=fit(a,big?19:14,1,aw+pw-8);T(a,L+6,bl(1)+(big?3:0),z,{b:1,a:'l'})}dn1(big?2:1)};
- const part=(t,E,o1={})=>{const Q=E.map(line);let q=0,a=0,b=0,first=1;const s2=o1.s2,B2=()=>s2?mo(b):null;if(!room(1+Q[0].h+1))page(1);hd(t,o1.q,o1.a,o1.pp,s2);Q.forEach((x,i)=>{const last=i==Q.length-1;const nx=x.e.gh||Q[i+1]?.e.gt?Q[i+1]?.h||0:0;if(!room(x.h+nx+(last?2:1))){if(!first&&!doc.np&&!o1.nc)tot('ما بعده','',mo(a),0,B2());page(1);hd(t+'، تابع',o1.q,o1.a,o1.pp,s2);if(!first&&!doc.np&&!o1.nc)tot('ما قبله','',mo(a),0,B2())}first=0;put(x);if(x.e.gt)b+=x.e.fx||0;else{a+=x.e.a||0;b+=x.e.a2||0}})};
- const say=s=>wrap(s,9.5,'r',w-qw-14).forEach(l=>{if(!room(1))page(1);T(l,x0,bl(1),9.5,{c:C.mu});dn1(1)});
- for(m of doc.book){pn=[];const t=m.t,k=m.k;page();
-  if(k!='s'){if(m.out.length){part('التوزيع',m.out,{s2:1});if(!room(2))page(1);tot('إجمالي البيع',tn(t.feedKg),mo(t.distribution),1,mo(t.distribution+t.freight));if(m.mix)say(doc.np?'الكمية للعلف فقط، بدون الخامات.':`منه خامات ${mo(t.materialSales)}. الكمية للعلف فقط.`);if(t.freight&&!doc.np)say(FRN(t.freight))}else{hd('التوزيع');say('لا يوجد توزيع.')}}
-  if(m.lin.length){if(k!='s'&&room(1))dn1(1);part('الوارد',m.lin,{q:'الكمية',s2:1});if(!room(2))page(1);tot('إجمالي الوارد','',mo(t.supply-m.nq),1,mo(t.supply));if(m.nq&&!doc.np)say(FRS(m.nq));if(t.unpriced&&!doc.np)say(`${nW(t.unpriced,'بند واحد','بندان','بنود')} بدون سعر، والإجمالي أقل من الفعلي.`)}else if(k=='s'){hd('الوارد','الكمية');say('لا يوجد وارد.')}
-  if(m.py.length){if(room(1))dn1(1);part(PYT,m.py,{q:'',pp:''});if(m.py.length>1){if(!room(2))page(1);tot('إجمالي المدفوع','',mo(t.paid),1)}if(!doc.np)say(PYN)}
-  if(m.bt.length){if(room(1))dn1(1);part('إنتاج اليوم',m.bt,{a:'',nc:1})}
-  if(k!='s'&&!doc.ns){const S1=m.st,A=[...S1.map(x=>[x.n,tn(x.l),'',0,x.s]),...m.mt.map(x=>[x.n+(x.u=='طن'?'':` بال${x.u}`),x.l,'',1])];if(room(1))dn1(1);if(!room(1+Math.min(3,Math.max(1,S1.length))))page(1);hd('المتبقي في المخزن آخر اليوم','طن','','');if(!S1.length)say('لا يوجد علف متبقٍ.');const row=(x,mt)=>{if(!room(1)){page(1);hd('المتبقي في المخزن، تابع','طن','','')}num(x[1],R-qw/2,qw,C.ink,mt?13:16);T(x[0],x0,bl(1),mt?11.5:13,{b:!mt});if(x[4])T(`بيع اليوم ${tn(x[4])}`,L+8,bl(1),10,{a:'l',c:C.mu});dn1(1)};A.filter(x=>!x[3]).forEach(x=>row(x));if(m.mt.length){if(!room(2))page(1);T('خامات لم تدخل تشغيلة',x0,bl(1),9.5,{c:C.g,b:1});dn1(1);A.filter(x=>x[3]).forEach(x=>row(x,1))}}
-  rule();const lbl=`${dn(m.d)} ${dF(m.d)}`;pn.forEach((q,i)=>{o=q;T(doc.stamp,R,H0-20,8.5,{c:C.mu});T(pn.length>1?`${lbl} · ${i+1} من ${pn.length}`:lbl,L,H0-20,8.5,{a:'l',b:1})})}
+// ---- الورقة: نفس ترتيب الشاشة. فوق ملخص اليوم، وكل حركة سطرين: الاسم وإجماليها، ثم الكمية والصنف والسعر ----
+const bkPaper=doc=>{const P=[],a5=doc.a5,W0=a5?419.53:595.28,H0=a5?595.28:841.89,M=a5?18:30,R=W0-M,L=M,w=R-L,bot=H0-M-16,s=a5?1:1.25,LH=16.5*s,np=doc.np,
+ C={ink:'#10202a',mu:'#5b6b73',ln:'#dde4e7',sf:'#f2f5f6',g:'#8f431b',no:'#a51f2a',wa:'#8a4b00','k-farm':'#2f6b77','k-fac':'#3d5f93','k-what':'#5a4a94','k-num':'#4b6a2a'};let o,y,m,pn;
+ const T=(t,x,yy,z,q={})=>{t=clean(t);if(!t)return 0;const W1=tw_(t,z,q.b?'b':'r',q.l),a=q.a||'r';o.push({t:'t',s:t,x:a=='r'?x-W1:a=='c'?x-W1/2:x,y:yy,z,b:q.b?1:0,c:q.c||C.ink,l:q.l?1:0,w:W1});return W1},box=(x,yy,ww,h,f)=>o.push({t:'r',x,y:yy,w:ww,h,f}),fit=(t,z,b,mx)=>{while(z>7&&tw_(t,z,b?'b':'r')>mx)z-=.5;return z};
+ // نص بيتقص من آخره لحد ما يكفي مكانه: للتفاصيل بس، الاسم مابيتقصّش
+ const cut=(t,z,mx)=>{t=clean(t);if(tw_(t,z,'r')<=mx)return t;while(t&&tw_(t+'…',z,'r')>mx)t=t.slice(0,-1).trim();return t?t+'…':''};
+ const bl=(n=1)=>y+LH*n-4.5*s,room=n=>y+LH*n<=bot+.5,dn1=n=>{y+=LH*n};
+ const page=c=>{o=[];o.W=W0;o.H=H0;P.push(o);pn.push(o);const top=M;const dw=T(dn(m.d),R,top+14*s,15*s,{b:1,c:C.g});T(dF(m.d),R-dw-8,top+14*s,13*s,{b:1});const nm=doc.co.name;if(nm)T(nm,L,top+6*s,fit(nm,9.5*s,1,w*.45),{a:'l',b:1});T(doc.title+(c?'، تابع':''),L,top+(nm?18:12)*s,8.5*s,{a:'l',c:C.mu});y=top+24*s;box(L,y,w,.8,C.ink);y+=6*s};
+ // الملخص: عنوان يمين، والرقم الكبير شمال، وتفاصيله جنبه صغيرة
+ const summ=()=>{const S1=bkSum(m,np);if(!S1.length)return;const h=LH*1.55,top=y;box(L,top,w,h*S1.length+6*s,C.sf);y+=3*s;for(const[c,l,v,sb,wn]of S1){const lw=T(l,R-8,y+h/2+4*s,11*s,{b:1,c:C[SC[c]]}),z=fit(v,17*s,1,w*.4),vw=T(v,L+8,y+h/2+5.5*s,z,{a:'l',b:1});if(sb.length){const mx=w-16-lw-vw-24;T(cut(sb.join(' · '),9.5*s,mx),L+8+vw+12,y+h/2+4*s,9.5*s,{a:'l',c:wn?C.wa:C.mu})}y+=h}y+=3*s+8*s};
+ const head=(t,c,x='')=>{T(t,R,bl(),11.5*s,{b:1,c:C[c]});if(x)T(x,L,bl(),9*s,{a:'l',c:C.mu});box(L,y+LH-1,w,.8,C[c]);dn1(1.15)};
+ const amW=np?0:64*s,ind=10*s;
+ // الحركة: كل سطورها على بعض في نفس الصفحة
+ const lay=b=>{const mt=[...b.x,b.dv].filter(Boolean).join('، '),ha=bkHa(b),sb=np?'':bkSub(b),am=np?('q' in b&&b.q?`${b.q} طن`:''):'q' in b?(b.q?`${b.q} طن`:''):ha===''?'':ha==null?'بدون سعر':mo(ha),aw=am?tw_(am,12*s,'b')+10:0,zn=11.5*s,N=wrap(b.n||'',zn,'b',w-aw-6),lw=tw_(N.at(-1),zn,'b');
+  const x=cut(mt,9*s,w-aw-(N.length>1?0:lw)-14),It=b.it.map(i=>({d:np?i.d0:i.d,a:np?'':(v=>v==null?'بدون سعر':mo(v))(i.nq?i.a2:i.a),nq:i.nq,m:i.m}));return{b,N,x,am,sb,It,h:N.length+(b.one?(It.length||sb?1:0):It.length+(sb?1:0))}};
+ const put=(q,f)=>{const{b,N,It}=q,c=b.m?C.no:C.ink;if(!f)box(L,y,w,.4,C.ln);
+  N.forEach((t,i)=>{T(t,R,bl(1+i),11.5*s,{b:1,c})});const lw=tw_(N.at(-1),11.5*s,'b');if(q.x)T(q.x,R-lw-7,bl(N.length),9*s,{c:C.mu});if(q.am)T(q.am,L,bl(1),fit(q.am,12*s,1,w*.4),{a:'l',b:1,c:q.am=='بدون سعر'?C.wa:c});dn1(N.length);
+  if(b.one){if(It.length||q.sb){const i=It[0];if(i){const mx=w-ind-(q.sb?tw_(q.sb,9*s,'r')+16:0);T(cut(i.d,10.5*s,mx),R-ind,bl(),10.5*s,{c})}if(q.sb)T(q.sb,L,bl(),9*s,{a:'l',c:C.mu});dn1(1)}return}
+  for(const i of It){const aw=i.a?tw_(i.a,10.5*s,'r')+14:0;T(cut(i.d+(i.nq?' (نقل)':''),10.5*s,w-ind-aw),R-ind,bl(),10.5*s,{c:i.m?C.no:C.ink});if(i.a)T(i.a,L,bl(),10.5*s,{a:'l',c:i.a=='بدون سعر'?C.wa:i.m?C.no:C.ink});dn1(1)}
+  if(q.sb){T(q.sb,L,bl(),9*s,{a:'l',c:C.mu});dn1(1)}};
+ const part=(t,c,E,none)=>{if(!room(3))page(1);y+=4*s;head(t,c);if(!E.length){say(none);return}let f=1;for(const b of E){const q=lay(b);if(!room(q.h+.3)){page(1);head(t+'، تابع',c);f=1}put(q,f);f=0;y+=.3*LH}};
+ const say=t=>wrap(t,9.5*s,'r',w).forEach(l=>{if(!room(1))page(1);T(l,R,bl(),9.5*s,{c:C.mu});dn1(1)});
+ for(m of doc.book){pn=[];const k=m.k;page();summ();
+  if(k!='s')part('التوزيع','k-farm',m.out,'لا يوجد توزيع.');
+  if(m.lin.length||k=='s')part('الوارد','k-fac',m.lin,'لا يوجد وارد.');
+  if(m.py.length)part(PYT,'k-fac',m.py);
+  if(m.bt.length)part('إنتاج اليوم','k-what',m.bt);
+  if(k!='s'&&!doc.ns){const row=(n,v,sd,mt)=>{if(!room(1)){page(1);head('المخزن آخر اليوم، تابع','k-num','طن')}box(L,y,w,.4,C.ln);T(n,R,bl(),mt?10*s:11*s,{b:!mt});T(v,L,bl(),mt?10*s:12*s,{a:'l',b:!mt});if(sd)T(sd,L+tw_(v,mt?10*s:12*s,mt?'r':'b')+14,bl(),9*s,{a:'l',c:C.mu});dn1(1)};
+   if(!room(3))page(1);y+=4*s;head('المخزن آخر اليوم','k-num','طن');if(!m.st.length)say('لا يوجد علف متبقٍ.');for(const x of m.st)row(x.n,tn(x.l),x.s?`بيع اليوم ${tn(x.s)}`:'');
+   if(m.mt.length){if(!room(Math.min(4,m.mt.length+1)))page(1);y+=3*s;T('خامات لم تدخل تشغيلة',R,bl(),9.5*s,{b:1,c:C.mu});dn1(1);for(const x of m.mt)row(x.n,x.l+(x.u=='طن'?'':` ${x.u}`),'',1)}}
+  const lbl=`${dn(m.d)} ${dF(m.d)}`;pn.forEach((q,i)=>{o=q;box(L,H0-M-8,w,.5,C.ln);T(doc.stamp,R,H0-M+4,8*s,{c:C.mu});T(pn.length>1?`${lbl} · ${i+1} من ${pn.length}`:lbl,L,H0-M+4,8*s,{a:'l',b:1})})}
  return P};
 // ملف PDF والمعاينة بينادوا paper، فصفحات الدفتر بتمشي من نفس الطريق
 const paper0=paper;paper=doc=>doc.book?bkPaper(doc):paper0(doc);

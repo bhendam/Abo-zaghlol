@@ -215,10 +215,10 @@ test('دفتر العلف والتحليلات: نفس صافي المحرك و�
   } };
   await all();
   // تعديل سطر من صفحة الدفتر: يفتح مقفول، والتعديل يغيّر مجموع اليوم وكل الشاشات
-  await W('tab', 'home'); await W('book'); await W('bkk', 'd'); for (let i = 0; i < 9 && !await a.feed.locator('.lf .be').count(); i++) { await W('bkg', '-1'); await a.page.waitForTimeout(400); }
-  const iso = async () => (await a.feed.locator('.lf .bd .n').first().innerText()).split('/').reverse().join('-'), total = async () => a.feed.locator('.lf .tt .a').first().innerText();
+  await W('tab', 'home'); await W('book'); await W('bkk', 'd'); for (let i = 0; i < 9 && !await a.feed.locator('.lf :is(.ben,.bgi)').count(); i++) { await W('bkg', '-1'); await a.page.waitForTimeout(400); }
+  const iso = async () => (await a.feed.locator('.lf .bd .n').first().innerText()).split('/').reverse().join('-'), total = async () => a.feed.locator('.lf .bsm .sv').first().innerText();
   const d = await iso(), [sold] = await want(d, d); assert.equal(await total(), f(sold));
-  await a.feed.locator('.lf .be').first().click(); await a.quiet(); assert.equal((await want(d, d))[0], sold); await W('askok');
+  await a.feed.locator('.lf :is(.ben,.bgi)').first().click(); await a.quiet(); assert.equal((await want(d, d))[0], sold); await W('askok');
   const kg = a.feed.locator('.ov [data-n="lines.0.kg"]'), was = +(await kg.inputValue()).replace(/,/g, ''); await a.feed.locator('.ov [data-n="lines.0.kg"]').click(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.type(String(was + 1));
   await a.page.waitForTimeout(450); await a.F('.ov [data-w=save]'); await a.page.waitForTimeout(200); await a.quiet(); if (await a.feed.locator('[role=alertdialog] [data-w=askok]').count()) await W('askok');
   assert.equal(await iso(), d, 'رجع لنفس الصفحة'); const [now] = await want(d, d); assert.ok(now > sold); assert.equal(await total(), f(now));
