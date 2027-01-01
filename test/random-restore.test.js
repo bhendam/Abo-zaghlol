@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { book, EGP } from './helpers.js';
+import { exportAgrees } from './export-agrees.js';
 import { chain } from '../src/chain.js';
 import { exportBook, planImport } from '../src/backup.js';
 import { derive } from '../src/derive.js';
@@ -72,6 +73,7 @@ test('كل سجل مقبول بيرجع من نسخته بنفس الأرصدة'
   const done = {};
   for (let k = 1; k <= 100; k++) {
     const ledger = randomBook(k * 7919, 60, done);
+    for (const p of [{}, { from: '2026-12-13', to: '2026-12-17' }]) exportAgrees(ledger, { ...p, today: '2026-12-20' });
     const back = await planImport([], exportBook(await chain('', ledger)));
     assert.deepEqual(seen(derive(back)), seen(derive(ledger)), `دفتر ${k}`);
   }

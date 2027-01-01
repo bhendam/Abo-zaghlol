@@ -1,0 +1,7 @@
+/* ---- ملفات Excel ---- */
+.xlh{display:flex;align-items:center;justify-content:space-between;min-height:48px;margin-top:6px;font-size:17px}.c .xlh .cl{min-height:44px;padding:0 6px;color:var(--mu);font-weight:600;text-decoration:underline;text-underline-offset:5px}
+.c .xlw{margin:0}.c .fpc+.xlw{margin:-6px 0 -10px;font-size:15px}.xlg+.xlg{margin-top:8px}.xlls{padding:0 10px}.xlg .bl .i{width:20px;height:20px}
+.c .xlr{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:6px 0;text-align:start}.xlr+.xlr{border-top:1px solid var(--ln)}.xlr .tx{flex:1;min-width:0}.xlr b{display:block;font-size:17px;font-weight:600}.xlr small{display:block;font-size:14px;line-height:1.35;color:var(--mu)}.xlr .n{flex:none;font-size:15px;color:var(--mu)}
+.xlc{flex:none;width:26px;height:26px;border-radius:7px;border:2px solid var(--mu);display:grid;place-items:center}.xlr[aria-checked=true] .xlc{background:var(--bl);border-color:var(--bl)}.xlr[aria-checked=true] .xlc::after{content:"";width:7px;height:13px;margin-top:-3px;border:solid light-dark(#fff,#0d1417);border-width:0 3px 3px 0;transform:rotate(45deg)}
+.c .xlr:disabled{opacity:1}.xlr:disabled b{color:var(--mu);font-weight:500}.xlr:disabled .xlc{border-style:dashed;opacity:.6}
+.t-xlx .ft .go small{display:block;font-size:14px;font-weight:500}

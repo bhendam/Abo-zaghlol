@@ -8,7 +8,8 @@ import * as money from '../engine/money.js';
 import { alerts } from '../engine/alerts.js';
 import { exportBook } from '../engine/backup.js';
 import { clientsTable } from '../engine/clients.js';
-import { xlsx } from '../engine/xlsx.js';
+import { xlsx, workbook } from '../engine/xlsx.js';
+import { exportSheets } from '../engine/export.js';
 import { project } from './project.js';
 import { confirmSteps, stepsOf } from './writer.js';
 import { makeBook } from './book.js';
@@ -175,13 +176,30 @@ async function saveFile() {
   }
   await st.confirmBackup(token, 'share');
 }
-// ملف Excel بالعملاء، بيتعمل على الهاتف نفسه
-const clientsFile = once(async () => {
-  const t = clientsTable(st.state), d = new Date(), p = n => String(n).padStart(2, '0');
-  if (!t.rows.length) return tellUser('لا يوجد عملاء');
-  const file = new File([xlsx({ name: 'العملاء', ...t })], `${sample ? 'تجربة-' : ''}عملاء-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  const how = await ask({ t: 'ملف Excel بالعملاء', x: `عدد العملاء: ${num(t.rows.length)}.`, b: [['share', 'مشاركة'], ['save', 'تنزيل على الهاتف']] });
+// ملفات Excel، بتتعمل على الهاتف نفسه
+const isoDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+async function giveXlsx(name, data, t, x) {
+  const file = new File([data], `${sample ? 'تجربة-' : ''}${name}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const how = await ask({ t, x, b: [['share', 'مشاركة'], ['save', 'تنزيل على الهاتف']] });
   if (how && (how === 'save' || await shareFile(file) === 'no')) await download(file);
+}
+const clientsFile = once(async () => {
+  const t = clientsTable(st.state);
+  if (!t.rows.length) return tellUser('لا يوجد عملاء');
+  await giveXlsx(`عملاء-${isoDay()}`, xlsx({ name: 'العملاء', ...t }), 'ملف Excel بالعملاء', `عدد العملاء: ${num(t.rows.length)}.`);
+});
+/* ملف بيانات السمك أو العلف للتحليل. book: 'fish' أو 'feed'، و period: { from, to } */
+let made = {};
+function dataSheets(book, { from, to }) { // نفس الدفتر ونفس المدة = مابتتحسبش تاني
+  const key = [book, from, to, isoDay()].join('|');
+  if (made.ledger !== st.ledger || made.key !== key) made = { ledger: st.ledger, key, list: exportSheets(st.ledger, book, { from, to, today: isoDay() }) };
+  return made.list;
+}
+const dataInfo = (book, period) => dataSheets(book, period).map(({ key, part, name, about, rows }) => ({ key, part, name, about, n: rows.length }));
+const dataFile = once(async (book, period, keys) => {
+  const L = dataSheets(book, period).filter(t => keys.includes(t.key) && t.rows.length), { from, to } = period, what = book === 'fish' ? 'السمك' : 'العلف';
+  if (!L.length) return tellUser('لا يوجد ما يُستخرج', 'اختر ورقة فيها بيانات، أو مدة أطول.');
+  await giveXlsx([what, from && `من-${from}`, `حتى-${to || isoDay()}`].filter(Boolean).join('-'), await workbook(L), `ملف Excel: ${what}`, `${L.length === 1 ? 'ورقة واحدة' : L.length === 2 ? 'ورقتان' : `${num(L.length)} ${L.length < 11 ? 'أوراق' : 'ورقة'}`}: ${L.map(t => t.name).join('، ')}.`);
 });
 /* رقم من جهات الاتصال: { name, phone } أو null. أندرويد بشاشته، وكروم على أندرويد بشاشته، وغير كده الزرار مابيظهرش */
 const canPick = phone ? !!phone.contact : 'ContactsManager' in window && !!navigator.contacts?.select;
@@ -274,7 +292,7 @@ function openSample(on) { const u = new URL(location.href); u.search = on ? '?sa
 const HOST = window.HOST = {
   version: VERSION, name: NAME, sample, key: KEY, project, stepsOf, confirmSteps, commissionOf: money.commissionOf,
   engine: { ...derive, ...feed, ...feedBook, ...feedMonths, ...money, alerts }, figures, ask, show, backup, backupNow, backupFile, restore, wipe, cloud: { info: cloud.info, connect: once(cloud.connect), unlink: once(cloud.unlink) }, asides, openSample, api: n => views[n]?.api, guard: arm, shareFile, download, theme,
-  clientsFile, canPick, pickContact,
+  clientsFile, dataInfo, dataFile, canPick, pickContact,
   loaded: load, // شاشة تجهز من غير ما تظهر
   words: e => formal(e.message),
   run: async (steps, from) => { try { return await book.run(steps, { from }); } catch (e) { if (typeof e.code !== 'string') { console.error(e); throw Object.assign(new Error('لم تُحفظ العملية. حاول مرة أخرى.'), { code: 'WRITE' }); } e.message = formal(e.message || ''); throw e; } },
