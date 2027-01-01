@@ -49,7 +49,7 @@ test('كل ورقة فيها صفوف، والملغي مش موجود، وال�
   const { b } = full(), { fish, feed } = exportAgrees(b.ledger, { today });
   for (const t of [...Object.values(fish), ...Object.values(feed)]) assert.ok(t.rows.length, `${t.name} فاضية`);
   assert.ok(!JSON.stringify(fish.sales.rows).includes('7777'), 'الفاتورة الملغية');
-  const draft = fish.sales.rows.find(r => fish.sales.get(r, 'السعر مسجّل') === 'بدون سعر'); assert.equal(fish.sales.get(draft, 'المبلغ'), null); assert.equal(fish.sales.get(draft, 'البكش'), 25);
+  const draft = fish.sales.rows.find(r => fish.sales.get(r, 'السعر مسجّل') === 'مسودة'); assert.equal(fish.sales.get(draft, 'المبلغ'), null); assert.equal(fish.sales.get(draft, 'البكش'), 25);
   const bare = feed.supply.rows.find(r => feed.supply.get(r, 'السعر مسجّل') === 'بدون سعر'); assert.equal(feed.supply.get(bare, 'المبلغ'), null); assert.deepEqual(['الكمية', 'الوحدة'].map(h => feed.supply.get(bare, h)), [200, 'وحدة']);
   const wait = fish.ice.rows.find(r => fish.ice.get(r, 'الحالة') === 'بانتظار التأكيد'); assert.equal(fish.ice.get(wait, 'على المزرعة'), null);
   const s0 = fish.sales.rows[0]; assert.deepEqual(['التاريخ', 'الشهر', 'العميل', 'المزرعة', 'المبيع', 'السائق', 'البكش', 'المبلغ', 'سعر البكشة', 'تاريخ التصفية'].map(h => fish.sales.get(s0, h)), ['2026-11-20', '2026-11', 'عميل ألف', 'مزرعة ألف', 'مبيع ألف', 'سواق ألف', 40, 60000, 1500, '2026-12-05']);
