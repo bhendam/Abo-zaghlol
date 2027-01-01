@@ -86,6 +86,16 @@ await test('التنزيل: الملف في التنزيلات كامل، ثم �
   let f = screen().find(n => /shader-test/.test(n.text)); if (!f) { const m = screen().find(n => /roots|القائمة|Show roots/i.test(n.desc)); if (m) { tap(m); await sleep(800); tap(await see(/^(Downloads|التنزيلات|عمليات التنزيل)$/)); } f = await see(/shader-test/); }
   tap(f); assert.equal(await until(() => page.evaluate(() => window.got), 'الملف المختار'), text);
 });
+await test('جهات الاتصال: الرقم المختار بس، من غير إذن قراية الأسامي، والرجوع من غير اختيار', async () => {
+  assert.doesNotMatch(sh('dumpsys', 'package', PKG), /READ_CONTACTS/);
+  const put = (uri, ...b) => sh('content', 'insert', '--uri', 'content://com.android.contacts/' + uri, ...b.flatMap(x => ['--bind', x]));
+  put('raw_contacts', 'account_type:n:', 'account_name:n:'); const id = sh('content', 'query', '--uri', 'content://com.android.contacts/raw_contacts', '--projection', '_id').match(/_id=(\d+)/g).at(-1).slice(4);
+  put('data', 'raw_contact_id:i:' + id, 'mimetype:s:vnd.android.cursor.item/name', 'data1:s:Shader-Test'); put('data', 'raw_contact_id:i:' + id, 'mimetype:s:vnd.android.cursor.item/phone_v2', 'data1:s:01000000006', 'data2:i:2');
+  assert.equal(await page.evaluate(() => HOST.canPick), true);
+  const open = async () => { await page.evaluate(() => { window.who = 'wait'; HOST.pickContact().then(v => { window.who = v; }); }); await until(() => front() && !/shader/.test(front()), 'شاشة الأسامي'); await sleep(2500); }, got = () => until(() => page.evaluate(() => window.who === 'wait' ? '' : JSON.stringify(window.who)), 'الرد');
+  await open(); shot('contacts'); tap(await see(/Shader-Test/, 'الاسم في القايمة')); assert.deepEqual(JSON.parse(await got()), { name: 'Shader-Test', phone: '01000000006' });
+  await open(); for (let i = 0; i < 3 && !/shader/.test(front()); i++) { key(4); await sleep(1200); } assert.equal(await got(), 'null');
+});
 await test('النسخ في الحافظة', async () => {
   await page.evaluate(() => { const b = document.querySelector('#pk'); b.onclick = () => navigator.clipboard.writeText('x').then(() => { window.clip = 'ok'; }, e => { window.clip = e.message; }); b.style.cssText = 'position:fixed;inset:0;z-index:99'; });
   sh('input', 'tap', 500, 1200); assert.equal(await until(() => page.evaluate(() => window.clip), 'الحافظة'), 'ok'); await page.evaluate(() => document.querySelector('#pk').remove()); });

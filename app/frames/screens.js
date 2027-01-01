@@ -90,6 +90,12 @@ X2.nwx=()=>{ui.nwx=1;db.nw=0;store()};
 // سطر في «إضافة عدة أسماء»: الرفض بيتكتب تحت السطر نفسه
 {const b0=blSave;blSave=i=>{const r=S.bl?.R[i];if(!r||busy)return;const was={...r},own=!acting;if(own)acting=1;try{b0(i);if(own){acting=0;flush()}}catch(e){fresh();Object.assign(r,was,{ok:0,err:words(e)})}finally{if(own)acting=0}}}
 empS=()=>`<div class="lbl">دفتر التجربة</div>${H.sample?B('smp','0','العودة للدفتر الحقيقي','ad'):B('smp','1','فتح دفتر التجربة','ad')}<p class="mu">بيانات متخيّلة في دفتر منفصل تمامًا.</p>`;
+// رقم من جهات الاتصال، وملف Excel. v: رقم السطر في «إضافة عدة أسماء»، وفاضي في صفحة الاسم
+pickOn=()=>H.canPick;pickOn.xl=1;
+X2.xl=()=>{H.clientsFile()};
+X2.pk=v=>{const ed=v===''?S.ed:null,r=ed?null:S.bl?.R[+v];H.pickContact().then(async c=>{if(!c)return;while(busy||tx)await new Promise(r=>setTimeout(r,20)); // السطر لسه بيتحفظ من الضغطة نفسها
+ if(ed){if(S.ed?.k!=ed.k||S.ed.id!=ed.id)return;S.ed.err='';pkSet(S.ed.v,ed.k,c);return draw()}
+ const b=S.bl,i=+v,q=b?.R[i];if(!q||!r||q.id!=r.id)return;pkSet(q,b.k,c);q.ok=0;if(i==b.R.length-1&&q.name.trim())b.R.push(blNew());if(q.name.trim())blSave(i);draw()}).catch(e=>{tell(words(e));draw()})};
 X2.smp=v=>H.openSample(v=='1');
 // كارت البداية: أجرة السروح لازم تتكتب مرة، لأن الرحلة بتتقترح بيها
 {const c0=startC;startC=()=>{const h=c0();if(!h)return h;const r=of('route').find(r=>r.def),x=r.sf?`للسائق ${m$(r.sf)} · على العميل ${m$(r.ff)}`:'';return h.replace('<button type="button" class="itb"',()=>B('ed','route|'+r.id,`<i class="${x?'dn1':''}">${x?I('ok'):''}</i><span class="tx"><b>أجرة رحلة السروح</b>${x?`<small>${x}</small>`:''}</span>${I('fw')}`,'str')+'<button type="button" class="itb"')}}
