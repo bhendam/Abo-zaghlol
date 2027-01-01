@@ -142,7 +142,7 @@ APP.view=()=>({S,db,X});
 // التقارير في إطار لوحده. اللي يتفتح منها هنا يرجع لها لما يخلص، ومعاه رسالة الحفظ والتراجع
 let ret='';
 APP.open=(a,v,from)=>{ret=from;toast=null;if(from&&S.tab=='arc')S.tab='home';if(a!='tab'&&S.d&&!S.d.inl)S.d=null;X2[a](v);draw()};
-{const d1=draw;draw=()=>{if(ret&&!tx&&!busy&&!(S.d&&!S.d.inl)&&!S.ed&&!S.fnd&&!(S.vw&&vwR(S.vw))&&!['st','arc'].includes(S.tab)){const to=ret,t=toast;ret='';toast=null;d1();H.show(to,r=>t?r.toast(t):0);return}d1()}}
+{const d1=draw;draw=()=>{if(ret&&!tx&&!busy&&!(S.d&&!S.d.inl)&&!S.ed&&!S.fnd&&!(S.vw&&vwR(S.vw))&&!['st','arc','xlx'].includes(S.tab)){const to=ret,t=toast;ret='';toast=null;d1();H.show(to,r=>t?r.toast?.(t):0);return}d1()}}
 {const t0=X2.tab;X2.tab=v=>{ret='';if(['hand','kk','rp'].includes(v)){if(S.d?.inl&&(S.d.a||S.d.b))S.fm[okK(S.d)]=S.d;H.show('reports',r=>r.open('tab',v,''));return}t0(v)}}
 const toSt=(a,v)=>{const n=S.fnd;S.fnd=0;H.show('reports',r=>r.open(a,v,'screens'));if(n)S.fnd=n};
 X2.st=v=>toSt('st',v);X2.stb=v=>toSt('stb',v); // stb: كشف البكش على طول

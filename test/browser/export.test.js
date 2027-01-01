@@ -55,3 +55,13 @@ test('المدة: من تاريخ لتاريخ بتصفّي الملف، وال�
   const e = await app(c, s.url); await e.f.evaluate(() => APP.run('xlx', '')); assert.ok(await e.f.locator('.xlr:disabled').count() > 8);
   assert.deepEqual([...a.errors, ...e.errors], []); await c.close();
 });
+
+test('من إعدادات العلف: الصفحة بتفتح على العلف، والرجوع بيرجّع للعلف، ومن السمك بيرجّع للسمك', { timeout: 90000 }, async () => {
+  const c = await ctx(), a = await app(c, s.url, SAMPLE), on = () => a.page.evaluate(() => document.querySelector('iframe.on').name || document.querySelector('iframe.on').id || document.querySelector('iframe.on').src);
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); const feed = await on();
+  await a.page.evaluate(() => HOST.show('screens', x => x.open('xlx', 'feed', 'feed'))); // نفس سطر toExcel في app/frames/feed.js، لحد ما السطر ينزل في إعدادات العلف
+  await box(a, 'supply').waitFor(); assert.notEqual(await on(), feed);
+  assert.match((await out(a)).name, /العلف/); await a.act('back'); await a.page.waitForTimeout(300); assert.equal(await on(), feed, 'رجع للعلف');
+  await a.page.evaluate(() => HOST.show('screens')); await a.act('tab', 'set'); await a.f.evaluate(() => APP.run('xlx', '')); await a.act('back'); await a.page.waitForTimeout(300); assert.notEqual(await on(), feed, 'من السمك يفضل في السمك');
+  assert.deepEqual(a.errors, []); await c.close();
+});
