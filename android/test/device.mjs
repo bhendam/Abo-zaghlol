@@ -93,12 +93,8 @@ await test('جهات الاتصال: الرقم المختار بس، من غي�
   put('data', 'raw_contact_id:i:' + id, 'mimetype:s:vnd.android.cursor.item/name', 'data1:s:Shader-Test'); put('data', 'raw_contact_id:i:' + id, 'mimetype:s:vnd.android.cursor.item/phone_v2', 'data1:s:01000000006', 'data2:i:2');
   assert.equal(await page.evaluate(() => HOST.canPick), true);
   const open = async () => { await page.evaluate(() => { window.who = 'wait'; HOST.pickContact().then(v => { window.who = v; }); }); await until(() => front() && !/shader/.test(front()), 'شاشة الأسامي'); await sleep(2500); }, got = () => until(() => page.evaluate(() => window.who === 'wait' ? '' : JSON.stringify(window.who)), 'الرد');
-  // تشخيص مؤقت: أندرويد 16 رجّع «من غير اختيار» بعد الضغط على الاسم
-  for (let i = 0; i < 3; i++) {
-    adb('logcat', '-b', 'all', '-c'); await open(); shot('diag' + i + 'a'); const n = await see(/Shader-Test/, 'الاسم'); shot('diag' + i + 'b');
-    console.log('DIAG', i, front(), JSON.stringify(n), JSON.stringify(screen().filter(x => x.text || x.desc).map(x => [x.text || x.desc, x.x, x.y, x.pkg]))); tap(n); console.log('DIAG got', await got());
-    console.log(adb('logcat', '-b', 'all', '-d').toString().split('\n').filter(l => /contact result|wm_(finish|create|destroy|restart|new_intent|on_(create|paused|destroy|activity_result)|relaunch)|input_(interaction|focus)|ActivityTaskManager|AndroidRuntime|ANR/.test(l)).map(l => 'DIAG ' + l.slice(0, 300)).join('\n'));
-  }
+  // على أندرويد 16، أول مرة بس: لو تطبيق جهات الاتصال نفسه لسه ماخدش إذنه، بيطلبه ويفتح قايمة جديدة ردّها مابيوصلش لحد. فأول مرة ممكن ترجع فاضية، والتانية لازم تنجح
+  await open(); tap(await see(/Shader-Test/, 'الاسم في القايمة')); const first = JSON.parse(await got()); if (first) assert.equal(first.phone, '01000000006'); else console.log('أول اختيار رجع فاضي: تطبيق جهات الاتصال كان من غير إذن');
   await open(); shot('contacts'); tap(await see(/Shader-Test/, 'الاسم في القايمة')); assert.deepEqual(JSON.parse(await got()), { name: 'Shader-Test', phone: '01000000006' });
   await open(); for (let i = 0; i < 3 && !/shader/.test(front()); i++) { key(4); await sleep(1200); } assert.equal(await got(), 'null');
 });
