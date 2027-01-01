@@ -65,3 +65,14 @@ test('كشف العميل: المصاريف إجمالي واحد بعد الف�
   await a.cashSt(farmId); await a.R('[data-a=sp][data-v=a]'); assert.equal(await real(), all, 'الفتح من جديد بيرجّع بند المصاريف');
   assert.deepEqual(a.errors, []); await a.c.close();
 });
+
+test('المبيع: كشف الفواتير والتحصيل مع بعض من غير بكش، ورصيده هو رصيد الكشف الكامل', { timeout: 120000 }, async () => {
+  const a = await start(), { merchantId } = await pick(a), N = s => +s.replace(/[^\d]/g, '') || 0;
+  await a.cashSt(merchantId); await a.R('[data-a=sp][data-v=a]');
+  const full = N((await a.rep.locator('.hsm b').allInnerTexts()).at(-1));
+  await a.R('[data-a=sv][data-v=mon]'); assert.equal(N(await a.rep.locator('.hvt .hv b').innerText()), full);
+  assert.doesNotMatch(await a.rep.locator('#fres').innerText(), /بكش/);
+  const p = await a.paper(); assert.match(p, /كشف الفواتير والتحصيل/); assert.doesNotMatch(p, /بكش/); assert.ok(p.includes(full.toLocaleString('en-US'))); assert.doesNotMatch(p, /ولا تمثل الرصيد الفعلي/);
+  await a.R('[data-a=stg][data-v=nb]'); assert.match(await a.paper(), /ولا تمثل الرصيد الفعلي/);
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
