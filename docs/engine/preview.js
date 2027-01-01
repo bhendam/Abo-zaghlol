@@ -21,7 +21,7 @@ export function preview(ledger, recs) {
 const by = k => (x, y) => x[k] < y[k] ? -1 : 1;
 
 /* شكلها متسجّلة قبل كده: بيعة بنفس اليوم والمزرعة والمبيع ونفس العدد أو المبلغ،
-   أو بكش البيعة متسجّل لوحده كمان، أو تحصيل أو دفع بنفس النوع والجهة والمبلغ واليوم. تنبيه مش منع، لأن بيعتين زي بعض ممكنين */
+   أو بكش البيعة أو فارغها متسجّل لوحده كمان، أو تحصيل أو دفع بنفس النوع والجهة والمبلغ واليوم. تنبيه مش منع، لأن بيعتين زي بعض ممكنين */
 const PAID = { collection: 'merchantId', farm_payment: 'farmId', farm_collection: 'farmId', driver_advance: 'driverId', driver_payment: 'driverId', factory_payment: 'factoryId', feed_payment: 'supplierId', feed_collection: 'clientId' };
 const SAME = { feed_sale: ['date', 'clientId', 'farmId', 'source', 'kg', 'qty'], feed_line: ['date', 'supplierId', 'billId', 'name', 'feedTypeId', 'kg', 'unit', 'qty', 'amount'], feed_trip: ['date', 'driverId', 'fare'] };
 function similar(state, rec) {
@@ -29,11 +29,11 @@ function similar(state, rec) {
   if (who) return state.live.filter(r => r.type === rec.type && r.id !== rec.replaces && ['date', 'amount', who, 'farmId'].every(k => r[k] === rec[k])).map(r => r.id);
   const keys = SAME[rec.type];
   if (keys) return state.live.filter(r => r.type === rec.type && r.id !== rec.replaces && keys.every(k => r[k] === rec[k])).map(r => r.id);
-  const shape = r => r.type === 'sale' ? r : r.type === 'box' ? { date: r.date, farmId: r.from, merchantId: r.to, boxes: r.intact } : null;
+  const shape = r => r.type === 'sale' ? r : r.type === 'box' ? { date: r.date, farmId: r.from, merchantId: r.to, boxes: r.intact, empties: r.intact } : null;
   const n = shape(rec);
   if (!n) return [];
   return state.live.filter(r => {
     const o = r.id !== rec.replaces && (r.type === 'sale' || rec.type === 'sale') && shape(r);
-    return o && ['date', 'farmId', 'merchantId'].every(k => o[k] === n[k]) && ((n.boxes && o.boxes === n.boxes) || (n.amount && o.amount === n.amount));
+    return o && ['date', 'farmId', 'merchantId'].every(k => o[k] === n[k]) && ((n.boxes && o.boxes === n.boxes) || (r.type !== rec.type && n.empties && o.empties === n.empties) || (n.amount && o.amount === n.amount));
   }).map(r => r.id);
 }

@@ -83,3 +83,12 @@ print(json.dumps(o))`;
     });
   } finally { fs.rmSync(d, { recursive: true }); }
 });
+
+test('الفارغ اللي راح مع الفاتورة: عمود لوحده في الفواتير، وحركة لوحدها في البكش، وسعر البكشة على بكش الفاتورة بس', () => {
+  const { b } = full(), day = { from: '2026-12-12', to: '2026-12-13', today }; // مدة مافيهاش غير الفاتورتين
+  b.do('sale', sale({ date: '2026-12-12', boxes: 78, empties: 2, amount: EGP(78000) })); b.do('sale', sale({ date: '2026-12-13', boxes: 10, amount: EGP(10000) }));
+  const f = sheets(b.ledger, 'fish', day), [x, y] = f.sales.rows;
+  assert.deepEqual(['البكش', 'فارغ', 'سعر البكشة'].map(k => f.sales.get(x, k)), [78, 2, 1000]); assert.equal(f.sales.get(y, 'فارغ'), 0);
+  assert.deepEqual(f.boxes.rows.map(r => [f.boxes.get(r, 'الحركة'), f.boxes.get(r, 'سليم')]), [['مع فاتورة بيع', 78], ['فارغ مع فاتورة بيع', 2], ['مع فاتورة بيع', 10]]);
+  for (const p of [{}, day]) exportAgrees(b.ledger, { ...p, today });
+});

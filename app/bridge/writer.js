@@ -15,7 +15,7 @@ const step = (op, input, opts) => () => ({ op, input, opts });
 
 /* حركة من الشاشة: اسم العملية وخاناتها، ونوع حركتها في السجل */
 const ENC = {
-  sale: r => ['sale', 'sale', { farmId: r.f, merchantId: r.m, driverId: r.d, boxes: r.boxes || 0, amount: c(r.amt) }],
+  sale: r => ['sale', 'sale', { farmId: r.f, merchantId: r.m, driverId: r.d, boxes: r.boxes || 0, empties: r.emp || undefined, amount: c(r.amt) }],
   coll: r => ['collect', 'collection', { merchantId: r.m, amount: c(r.amt) }],
   disc: r => ['discount', 'discount', { merchantId: r.m, amount: c(r.amt), kind: /معدوم/.test(r.why || '') ? 'bad_debt' : 'discount', note: r.note ? (r.why || 'خصم') + NOTE_CUT + r.note : r.why }],
   payF: r => ['payFarm', 'farm_payment', { farmId: r.f, amount: c(r.amt) }],

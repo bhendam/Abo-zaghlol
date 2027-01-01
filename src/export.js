@@ -64,7 +64,7 @@ function boxRows({ s, name, of }) {
   const put = (r, what, from, to, intact, damaged, more = {}) => out.push([...dated(r), what, from, to, intact || 0, damaged || 0, more.unsorted ?? null, name(r.driverId), egp(more.cost), r.negligence ? 'نعم' : '', r.note || '']);
   const kind = ({ from, to }) => ({ '#PURCHASE': 'شراء', '#REPLACE': 'استبدال', '#EXT': 'بدون مصدر' })[from] || ({ '#RECYCLE': 'تدوير', '#REPLACE': 'استبدال', '#LOSS': 'فاقد', '#EXT': 'خارج الدفتر' })[to] || (from === WH ? 'صادر من المخزن' : to === WH ? 'وارد للمخزن' : 'تحويل بين جهتين');
   for (const r of of('sale', 'box', 'box_swap', 'box_fix', 'audit', 'opening_box')) {
-    if (r.type === 'sale') { if (r.boxes) put(r, 'مع فاتورة بيع', at(r.farmId), at(r.merchantId), r.boxes, 0); }
+    if (r.type === 'sale') { for (const [what, n] of [['مع فاتورة بيع', r.boxes], ['فارغ مع فاتورة بيع', r.empties]]) if (n) put(r, what, at(r.farmId), at(r.merchantId), n, 0); }
     else if (r.type === 'box') put(r, kind(r), at(r.from), at(r.to), r.intact, r.damaged, r);
     else if (r.type === 'box_swap') { put(r, 'استبدال تالف', at(WH), 'استبدال', 0, r.damaged); if (r.intact || r.cost) put(r, 'استبدال تالف', 'استبدال', at(WH), r.intact, 0, r); }
     else if (r.type === 'box_fix') { const n = r.to === 'intact' ? r.count : -r.count; put(r, 'تصحيح الفرز', '', at(WH), n, -n); }
@@ -89,8 +89,8 @@ function fish(x) {
         [C, 'للمزارع', s.totals.farm], [C, 'على المبايع', s.totals.merchant], [C, 'للسائقين', s.totals.driver, null, 'سمك وعلف، حساب واحد'], [C, 'لمصانع الثلج', s.totals.factory],
       ]);
     } },
-    { key: 'sales', name: 'فواتير البيع', about: 'العميل والمزرعة والمبيع والبكش والسعر', cols: [...day, T('العميل'), T('المزرعة'), T('المبيع'), T('السائق'), N('البكش'), N('المبلغ'), N('سعر البكشة'), T('السعر مسجّل'), D('تاريخ التصفية'), T('بيان')],
-      rows: () => of('sale').map(r => [...dated(r), ...farm(r.farmId), name(r.merchantId), name(r.driverId), r.boxes, r.amount ? egp(r.amount) : null, r.amount && r.boxes ? Math.round(r.amount / r.boxes) / 100 : null, r.amount ? 'نعم' : 'بدون سعر', settledOn(s, r), r.note || '']) },
+    { key: 'sales', name: 'فواتير البيع', about: 'العميل والمزرعة والمبيع والبكش والسعر', cols: [...day, T('العميل'), T('المزرعة'), T('المبيع'), T('السائق'), N('البكش'), N('فارغ'), N('المبلغ'), N('سعر البكشة'), T('السعر مسجّل'), D('تاريخ التصفية'), T('بيان')],
+      rows: () => of('sale').map(r => [...dated(r), ...farm(r.farmId), name(r.merchantId), name(r.driverId), r.boxes, r.empties || 0, r.amount ? egp(r.amount) : null, r.amount && r.boxes ? Math.round(r.amount / r.boxes) / 100 : null, r.amount ? 'نعم' : 'بدون سعر', settledOn(s, r), r.note || '']) },
     { key: 'collections', name: 'تحصيل المبايع', about: 'التحصيل والخصم والسماح', cols: [...day, T('المبيع'), T('النوع'), N('المبلغ'), T('بيان')],
       rows: () => of('collection', 'discount', 'forgive').filter(r => r.type !== 'forgive' || E.get(r.entityId).kind === 'merchant').map(r => [...dated(r), name(r.merchantId || r.entityId), r.type === 'collection' ? 'تحصيل' : r.type === 'forgive' ? 'سماح' : r.kind === 'bad_debt' ? 'دين معدوم' : 'خصم', egp(r.amount), r.note || '']) },
     { key: 'payments', name: 'المدفوعات', about: 'للمزارع والسائقين ومصانع الثلج', cols: [...day, T('الجهة'), T('نوع الجهة'), T('العميل'), T('النوع'), N('مدفوع'), N('محصّل'), N('سماح'), T('بيان')],

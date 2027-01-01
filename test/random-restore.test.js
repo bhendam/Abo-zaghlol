@@ -24,7 +24,7 @@ function randomBook(seed, steps, done) {
     const pending = pick(s.settlements.filter(x => x.pending))?.id, confirm = pick(s.settlements.flatMap(x => x.confirms).filter(c => c.closed || c.kept))?.id;
     const closedFarms = s.settlements.filter(x => x.confirms.some(c => c.closed)).map(x => x.farmId), paid = pick(s.live.filter(r => r.type === 'farm_payment' && closedFarms.includes(r.farmId)))?.id;
     const [op, input, more] = pick([
-      ['sale', { date, farmId, merchantId, driverId, boxes: upTo(20), amount: pick([0, amount, amount]) }, { openCycle: true }],
+      ['sale', { date, farmId, merchantId, driverId, boxes: upTo(20), ...(i % 3 ? {} : { empties: 1 + i % 4 }), amount: pick([0, amount, amount]) }, { openCycle: true }],
       ['sale', { date, farmId, merchantId, amount }, { toSettled: settled }],
       ['collect', { date, merchantId, amount }], ['payFarm', { date, farmId, amount }], ['collectFarm', { date, farmId, amount }], ['payFarm', { farmId, amount: Math.max(1, s.cash.get(farmId) || 1) }],
       ['discount', { date, merchantId, amount, kind: 'discount', note: 'سماح' }],

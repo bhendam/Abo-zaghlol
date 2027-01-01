@@ -25,7 +25,7 @@ const party = e => ({
 
 // اسم كل حركة وخاناتها زي ما التقارير بتقراها. اللي مش هنا مالوش سطر في أي ورقة
 const SHOW = {
-  sale: r => ({ type: 'sale', f: r.farmId, m: r.merchantId, d: r.driverId, boxes: r.boxes, amt: r.amount }),
+  sale: r => ({ type: 'sale', f: r.farmId, m: r.merchantId, d: r.driverId, boxes: r.boxes, ...(r.empties ? { emp: r.empties } : {}), amt: r.amount }),
   collection: r => ({ type: 'coll', m: r.merchantId, amt: r.amount }),
   discount: r => ({ type: 'disc', m: r.merchantId, amt: r.amount, why: r.kind === 'bad_debt' ? 'دين معدوم' : r.note || '' }),
   farm_payment: r => ({ type: 'payF', f: r.farmId, amt: r.amount }),

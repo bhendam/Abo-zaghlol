@@ -66,7 +66,7 @@ const EFF={open:r=>r.p=='WH'?[]:[[r.p,r.amt]],sale:r=>r.amt?[[r.m,r.amt],[r.f,r.
  ice:r=>[[r.i,r.q*r.sp],...(r.wt?[]:[[r.f,-r.q*r.fp]])],trip:r=>[[r.d,r.sf],...(r.f?[[r.f,-r.ff]]:[])],exp:r=>[[r.f,-r.amt]],settle:r=>[[r.f,-r.comm-(r.adj||0)]]};
 const TYPE={open:'رصيد بداية',sale:'فاتورة بيع',coll:'تحصيل',disc:'خصم',payF:'دفعت للعميل',adv:'سلفة',payD:'دفعت للسائق',payI:'دفعت للمصنع',ice:'ثلج',trip:'رحلة',exp:'مصروف',settle:'تصفية',box:'بكش',no:'لا يوجد',cx:'مصروف شركة',bfix:'تصحيح بكش',audit:'جرد',dclr:'تصفير عدّاد'};
 // أثر البكش: [المكان، سليم، تالف]. اللي عند جهة خرج سليم، فيتخصم منها سليم حتى لو رجع تالف
-const boxEff=r=>r.type=='open'?(r.boxes?[[r.p,r.boxes,r.bad||0]]:[]):r.type=='sale'?(r.boxes?[[r.f,-r.boxes,0],[r.m,r.boxes,0]]:[]):r.type=='box'?[r.from=='WH'||r.from[0]=='#'?[r.from,-r.ok,-r.bad]:[r.from,-r.ok-r.bad,0],[r.to,r.ok,r.bad]]:r.type=='bfix'?[['WH',r.to=='ok'?r.n:-r.n,r.to=='ok'?-r.n:r.n]]:[];
+const boxEff=r=>r.type=='open'?(r.boxes?[[r.p,r.boxes,r.bad||0]]:[]):r.type=='sale'?(n=>n?[[r.f,-n,0],[r.m,n,0]]:[])((r.boxes||0)+(r.emp||0)):r.type=='box'?[r.from=='WH'||r.from[0]=='#'?[r.from,-r.ok,-r.bad]:[r.from,-r.ok-r.bad,0],[r.to,r.ok,r.bad]]:r.type=='bfix'?[['WH',r.to=='ok'?r.n:-r.n,r.to=='ok'?-r.n:r.n]]:[];
 function calc(){
  const dead=new Set(),pos=new Map(),root=new Map();
  db.L.forEach((r,i)=>{if(r.void)dead.add(r.void);if(r.rep){dead.add(r.rep);root.set(r.id,root.get(r.rep)||r.rep)}pos.set(r.id,i)});

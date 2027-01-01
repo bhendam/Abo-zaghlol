@@ -20,7 +20,7 @@ const SHAPES = {
   company: { name: 'text?', phone: 'any?', logo: 'any?' },
   cycle_open: { farmId: 'farm' },
   settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?', num: 'ratio?', den: 'ratio?', boxCounts: 'counts?', iceCounts: 'counts?', farmItems: 'names?', companyItems: 'names?', discountReasons: 'names?', plus: 'names?', feedOverPct: 'ratio?', feedInSettle: 'bool?', feedItems: 'names?', feedOfficeItems: 'names?', feedUnits: 'units?', feedHaulItems: 'names?' },
-  sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', amount: 'zero', lateTo: 'text?' },
+  sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', empties: 'pos?', amount: 'zero', lateTo: 'text?' }, // empties: بكش فارغ راح مع الفاتورة على نفس العربية، فوق boxes
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
   farm_payment: { farmId: 'farm', amount: 'pos' },

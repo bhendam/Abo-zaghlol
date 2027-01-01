@@ -47,7 +47,7 @@ export const screenEntity = e => ({
 });
 
 const REC = {
-  sale: r => ({ type: 'sale', f: r.farmId, m: r.merchantId, d: r.driverId, boxes: r.boxes, amt: L(r.amount) }),
+  sale: r => ({ type: 'sale', f: r.farmId, m: r.merchantId, d: r.driverId, boxes: r.boxes, ...(r.empties ? { emp: r.empties } : {}), amt: L(r.amount) }),
   collection: r => ({ type: 'coll', m: r.merchantId, amt: L(r.amount) }),
   discount: r => { const [why, ...x] = (r.note || '').split(NOTE_CUT); return { type: 'disc', m: r.merchantId, amt: L(r.amount), why, note: x.join(NOTE_CUT) || undefined }; },
   farm_payment: r => ({ type: 'payF', f: r.farmId, amt: L(r.amount) }),
