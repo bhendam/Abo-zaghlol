@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sale as fishSale } from './helpers.js';
 import { bookAgrees, feedBook } from './feed-helpers.js';
+import { exportAgrees } from './export-agrees.js';
 import { chain } from '../src/chain.js';
 import { exportBook, planImport } from '../src/backup.js';
 import { derive } from '../src/derive.js';
@@ -97,6 +98,7 @@ test('كل سجل علف مقبول بيرجع بنفس الأرصدة، وبي�
     assert.deepEqual(seen(derive(await planImport([], exportBook(await chain('', ledger))))), seen(s), at);
     for (const id of ['v1', 'v2']) { assert.equal(s.feed.suppliers.get(id) || 0, h.owed(id), at); assert.equal(feedSupplier(s, id).closing, h.owed(id), at); }
     assert.equal(feedNet(s).net, h.net, at);
+    for (const p of [{}, { from: '2026-12-13', to: '2026-12-17' }]) exportAgrees(ledger, { ...p, today: '2026-12-20' });
     for (const id of ['d1', 'd2']) assert.equal(s.cash.get(id) || 0, h.driver(id), at);
     // ومن الناحية التانية: رصيد السواق = اللي متأكد أو محسوب من رحلاته، ومافيش رحلة تضيع بين الاتنين
     const rides = feedTrips(s);

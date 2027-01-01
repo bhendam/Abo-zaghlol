@@ -46,7 +46,7 @@ test('السلامة لسه بتتفحص: رابط لحركة مش موجودة�
 test('ملف من إصدار أحدث: حدّث البرنامج', async () => {
   const f = JSON.parse(await file(book().ledger));
   await assert.rejects(planImport([], JSON.stringify({ ...f, format: 99 })), code('UPDATE'));
-  assert.equal(f.format, 8, 'فيه مسئول للمبيع، و0.1.15 مايعرفهوش، فهو اللي يقول حدّث البرنامج');
+  assert.equal(f.format, 9, 'الفاتورة فيها خانة الفارغ، و0.1.16 مايعرفهاش، فهو اللي يقول حدّث البرنامج');
   assert.equal((await planImport([], JSON.stringify({ ...f, format: 1 }))).length, f.count);
   for (const format of [0, null, undefined, 'x', 1.5]) await assert.rejects(planImport([], JSON.stringify({ ...f, format })), code('FILE'));
 });
@@ -61,11 +61,12 @@ test('نوع حركة أو حقل مجهول في ملف سلسلته سليمة
 test('ملف ثابت من كل إصدار لسه بيرجع بنفس الأرصدة', async () => {
   const dir = new URL('./fixtures/', import.meta.url);
   for (const n of fs.readdirSync(dir)) {
-    const { file: f, cash, feed, accounts } = JSON.parse(fs.readFileSync(new URL(n, dir)));
+    const { file: f, cash, feed, accounts, boxes } = JSON.parse(fs.readFileSync(new URL(n, dir)));
     const s = derive(await planImport([], JSON.stringify(f)));
     assert.deepEqual(Object.fromEntries(s.cash), cash, n);
     if (accounts) assert.deepEqual(Object.fromEntries(s.feed.accounts), accounts, n);
     else for (const [id, a] of s.feed.accounts) assert.deepEqual([a.clientId, a.farmId], [id, null], `${n}: القديم كله على الحساب الشخصي`);
+    if (boxes) assert.deepEqual(Object.fromEntries([...s.boxes].filter(([k]) => !k.startsWith('#')).map(([k, v]) => [k, v.intact])), boxes, n);
     if (feed) assert.deepEqual(Object.fromEntries(s.feed.suppliers), feed, n);
   }
   assert.ok(fs.readdirSync(dir).length);

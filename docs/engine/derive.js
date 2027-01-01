@@ -36,7 +36,7 @@ export const moneyEffects = r => MONEY[r.type]?.(r) || [];
 const UNSORTED = '#UNSORTED';
 export function boxEffects(r) {
   switch (r.type) {
-    case 'sale': return r.boxes ? [[r.farmId, -r.boxes, 0], [r.merchantId, r.boxes, 0]] : [];
+    case 'sale': { const n = r.boxes + (r.empties || 0); return n ? [[r.farmId, -n, 0], [r.merchantId, n, 0]] : []; } // الفارغ بيتحرّك مع بكش الفاتورة
     case 'box': {
       // اللي خرج للجهة خرج سليم، فيتخصم منها سليم حتى لو رجع تالف
       const custody = r.from !== WH && !r.from.startsWith('#');

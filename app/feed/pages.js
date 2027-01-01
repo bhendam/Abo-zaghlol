@@ -223,9 +223,9 @@ const bkPaper=doc=>{const P=[],a5=doc.a5,W0=595.28,H0=a5?419.53:841.89,M=a5?18:3
    if(!np&&!b.per&&b.fr&&b.L.length>1)rows.push({c:['','','','','نقل','','',mo(b.fr),''],tr:1});
    if(b.note)rows[0].nt=b.note;
    const lay1=r=>{const L1=r.c.map((t,i)=>{const num=i>=5||i==3;return num?(t?[t]:[]):wrap(t,i==0?z:z,i==0?'b':'r',X[i][1]-6)});if(r.nt)L1[0]=[...L1[0],cut(r.nt,8*s,X[0][1]-6)];return{L1,h:Math.max(1,...L1.map(a=>a.length))}};
-   const Ls=rows.map(lay1),H=sum(Ls,q=>q.h)*LR+2*pad;if(!room(H/LH)){page(1);head('التوزيع، تابع','k-farm');hdr()}
+   const Ls=rows.map(lay1),H=(Ls[0].h+(Ls[1]?.h||0))*LR+2*pad;if(!room(H/LH)){page(1);head('التوزيع، تابع','k-farm');hdr()}
    box(L,y,w,.5,C.ln);y+=pad;
-   rows.forEach((r,ri)=>{const q=Ls[ri],c=r.m?C.no:C.ink;q.L1.forEach((ls,i)=>ls.forEach((t,k)=>{const x=X[i][0]-3,yy=y+LR*(k+1)-3.5*s,isN=i==0&&r.nt&&k==ls.length-1;
+   rows.forEach((r,ri)=>{const q=Ls[ri],c=r.m?C.no:C.ink;if(ri&&y+q.h*LR>bot+.5){page(1);head('التوزيع، تابع','k-farm');hdr();if(!q.L1[0].join("")){const nm=wrap(`${b.n}، تابع`,z,'b',X[0][1]-6);q.L1[0]=nm;q.h=Math.max(q.h,nm.length)}}q.L1.forEach((ls,i)=>ls.forEach((t,k)=>{const x=X[i][0]-3,yy=y+LR*(k+1)-3.5*s,isN=i==0&&r.nt&&k==ls.length-1;
      if(isN)return T(t,x,yy,8*s,{c:C.mu});const num=i>=5||i==3;const zz=i==0||i==8?10*s:z,bb=i==0||i==8;T(t,x,yy,num?fit(t,zz,bb,X[i][1]-6):zz,{b:bb,c:i==6?C['k-farm']:i==1||i==2?C.mu:r.tr&&i==4?C.mu:c})}));y+=q.h*LR});
    y+=pad}};
  for(m of doc.book){pn=[];const k=m.k;page();summ();
