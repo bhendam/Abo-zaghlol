@@ -16,6 +16,7 @@ final class Native {
     void share(String id, String name, String type, byte[] data);
     void save(String id, String name, String type, byte[] data);
     void open(String url);
+    void contact(String id);
     void quietDone();
     void tell(String id, String what);
     String take();
@@ -30,6 +31,8 @@ final class Native {
   @JavascriptInterface public void share(String id, String name, String type, String b64) { byte[] b = bytes(b64); main.execute(() -> phone.share(id, name, type, b)); }
   @JavascriptInterface public void save(String id, String name, String type, String b64) { byte[] b = bytes(b64); main.execute(() -> phone.save(id, name, type, b)); }
   @JavascriptInterface public void open(String url) { main.execute(() -> phone.open(url)); }
+  /** رقم من جهات الاتصال. الرد: {name, phone}، أو فاضي لو رجع من غير اختيار، أو no لو مافيش شاشة أسامي. */
+  @JavascriptInterface public void contact(String id) { main.execute(() -> phone.contact(id)); }
   @JavascriptInterface public void quietDone() { main.execute(phone::quietDone); }
   /** المكان المطلوب من الودجت، مرة واحدة. */
   @JavascriptInterface public String take() { return phone.take(); }

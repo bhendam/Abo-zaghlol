@@ -7,6 +7,8 @@ import * as feedMonths from '../engine/feed-months.js';
 import * as money from '../engine/money.js';
 import { alerts } from '../engine/alerts.js';
 import { exportBook } from '../engine/backup.js';
+import { clientsTable } from '../engine/clients.js';
+import { xlsx } from '../engine/xlsx.js';
 import { project } from './project.js';
 import { confirmSteps, stepsOf } from './writer.js';
 import { makeBook } from './book.js';
@@ -16,7 +18,7 @@ import { shareFile, download, pickFile } from './files.js';
 import { makeCloud } from './cloud.js';
 import { boards, phone } from './phone.js';
 
-const VERSION = '0.1.15', NAME = 'الشادر';
+const VERSION = '0.1.16', NAME = 'الشادر';
 const $ = s => document.querySelector(s), q = new URLSearchParams(location.search);
 const sample = q.has('sample'), DB = sample ? 'daftar2-sample' : 'daftar2', KEY = (sample ? 'shader-sample-' : 'shader-');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -173,6 +175,28 @@ async function saveFile() {
   }
   await st.confirmBackup(token, 'share');
 }
+// ملف Excel بالعملاء، بيتعمل على الهاتف نفسه
+const clientsFile = once(async () => {
+  const t = clientsTable(st.state), d = new Date(), p = n => String(n).padStart(2, '0');
+  if (!t.rows.length) return tellUser('لا يوجد عملاء');
+  const file = new File([xlsx({ name: 'العملاء', ...t })], `${sample ? 'تجربة-' : ''}عملاء-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const how = await ask({ t: 'ملف Excel بالعملاء', x: `عدد العملاء: ${num(t.rows.length)}.`, b: [['share', 'مشاركة'], ['save', 'تنزيل على الهاتف']] });
+  if (how && (how === 'save' || await shareFile(file) === 'no')) await download(file);
+});
+/* رقم من جهات الاتصال: { name, phone } أو null. أندرويد بشاشته، وكروم على أندرويد بشاشته، وغير كده الزرار مابيظهرش */
+const canPick = phone ? !!phone.contact : 'ContactsManager' in window && !!navigator.contacts?.select;
+async function pickContact() {
+  let c;
+  if (phone) c = await phone.contact();
+  else try {
+    const [p] = await navigator.contacts.select(['name', 'tel']), T = [...new Set(p?.tel || [])];
+    const i = T.length > 1 ? await ask({ t: 'اختر الرقم', b: T.map((t, i) => [i, t, '']) }) : 0;
+    c = p && i !== null ? { name: p.name?.[0] || '', phone: T[i] || '' } : null;
+  } catch (e) { console.warn('contacts', e); c = 'no'; }
+  if (c === 'no') await tellUser('لم تُفتح جهات الاتصال', 'اكتب الرقم يدويًا.');
+  else if (c && !c.phone) await tellUser('لا يوجد رقم لهذا الاسم', 'اكتب الرقم يدويًا.');
+  return c?.phone ? c : null;
+}
 const TYPE = { sale: 'فاتورة بيع', collection: 'تحصيل', discount: 'خصم', forgive: 'سماح', farm_payment: 'دفع لمزرعة', driver_payment: 'دفع لسائق', driver_advance: 'سلفة سائق', factory_payment: 'دفع لمصنع ثلج', ice: 'ثلج', trip: 'رحلة', expense: 'مصروف مزرعة', company_expense: 'مصروف شركة', box: 'حركة بكش', box_swap: 'استبدال تالف', box_fix: 'تصحيح بكش', audit: 'جرد', settlement: 'تصفية', cycle_open: 'فتح دورة', opening_cash: 'رصيد افتتاحي', opening_box: 'بكش افتتاحي', entity: 'اسم', void: 'إلغاء', day_delivery: 'تسليم يوم', feed_bill: 'فاتورة علف', feed_line: 'بند علف', feed_batch: 'تشغيلة علف', feed_sale: 'توزيع علف', feed_return: 'مرتجع علف', feed_collection: 'دفعة عميل علف', feed_payment: 'دفع لمورد علف', feed_deduct: 'خصم علف', feed_close: 'إغلاق دورة علف', feed_order: 'طلب علف', feed_trip: 'رحلة علف', feed_waste: 'هالك خامات' };
 const lostList = L => L.length ? `<ul>${L.slice(0, 20).map(r => `<li>${esc(r.date || '')} ${TYPE[r.type] || 'حركة'}${r.name ? ' ' + esc(r.name) : ''}${r.amount ? ' ' + num(r.amount / 100) : ''}</li>`).join('')}</ul>${L.length > 20 ? `<p>و${num(L.length - 20)} غيرها.</p>` : ''}` : '';
 const broken = () => st.broken || st.health?.ok === false;
@@ -250,6 +274,7 @@ function openSample(on) { const u = new URL(location.href); u.search = on ? '?sa
 const HOST = window.HOST = {
   version: VERSION, name: NAME, sample, key: KEY, project, stepsOf, confirmSteps, commissionOf: money.commissionOf,
   engine: { ...derive, ...feed, ...feedBook, ...feedMonths, ...money, alerts }, figures, ask, show, backup, backupNow, backupFile, restore, wipe, cloud: { info: cloud.info, connect: once(cloud.connect), unlink: once(cloud.unlink) }, asides, openSample, api: n => views[n]?.api, guard: arm, shareFile, download, theme,
+  clientsFile, canPick, pickContact,
   loaded: load, // شاشة تجهز من غير ما تظهر
   words: e => formal(e.message),
   run: async (steps, from) => { try { return await book.run(steps, { from }); } catch (e) { if (typeof e.code !== 'string') { console.error(e); throw Object.assign(new Error('لم تُحفظ العملية. حاول مرة أخرى.'), { code: 'WRITE' }); } e.message = formal(e.message || ''); throw e; } },

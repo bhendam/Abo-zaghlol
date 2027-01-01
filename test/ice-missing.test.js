@@ -49,3 +49,12 @@ test('مزرعة مابتاخدش ثلج: مابتطلعش في القايمة �
   }
   assert.throws(() => b.do('setEntity', { entityId: 'm1', noIce: true }), e => e.code === 'FIELD');
 });
+
+test('علامة «مابتاخدش ثلج» اتلغت من 2027-01-02: الأيام اللي بعدها بتتسأل، واللي قبلها ساكتة زي ما كانت، والعلامة ماتمسحتش', () => {
+  const b = book('2027-01-03'); b.do('setEntity', { entityId: 'f1', noIce: true });
+  for (const date of [E, '2027-01-01', '2027-01-02']) b.do('sale', sale({ date }));
+  assert.deepEqual(list(b), [['f1', '2027-01-02']]);
+  assert.equal(b.s.idx.entities.get('f1').noIce, true);
+  b.do('noIce', { farmId: 'f1', date: '2027-01-02' });
+  assert.deepEqual(list(b), [], '«مافيش ثلج» لليوم لسه شغالة');
+});

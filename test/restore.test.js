@@ -46,7 +46,7 @@ test('السلامة لسه بتتفحص: رابط لحركة مش موجودة�
 test('ملف من إصدار أحدث: حدّث البرنامج', async () => {
   const f = JSON.parse(await file(book().ledger));
   await assert.rejects(planImport([], JSON.stringify({ ...f, format: 99 })), code('UPDATE'));
-  assert.equal(f.format, 7, 'فيه علف على حساب مزرعة، و0.1.14 مايعرفهوش، فهو اللي يقول حدّث البرنامج');
+  assert.equal(f.format, 8, 'فيه مسئول للمبيع، و0.1.15 مايعرفهوش، فهو اللي يقول حدّث البرنامج');
   assert.equal((await planImport([], JSON.stringify({ ...f, format: 1 }))).length, f.count);
   for (const format of [0, null, undefined, 'x', 1.5]) await assert.rejects(planImport([], JSON.stringify({ ...f, format })), code('FILE'));
 });

@@ -138,6 +138,7 @@ export const confirmSteps = (id, cl) => {
 };
 const fields = e => ({
   kind: ENGINE_KIND[e.kind], name: e.name, archived: e.off ? true : undefined,
+  ...(e.kind === 'client' || e.kind === 'merch' ? { phone: e.ph || undefined } : {}), ...(e.kind === 'merch' ? { manager: e.mg || undefined } : {}),
   ...(e.kind === 'farm' ? { clientId: e.c, isDefault: e.def ? true : undefined, noIce: e.ni ? true : undefined } : {}),
   ...(e.kind === 'ice' ? { price: c(e.sp), farmPrice: c(e.fp) } : {}),
   ...(e.kind === 'route' ? { business: e.fk || 'fish', fare: c(e.sf), farmFare: e.fk === 'feed' ? undefined : c(e.ff), isDefault: e.def ? true : undefined } : {}),
@@ -153,7 +154,7 @@ function entities(db, base, newId) {
       out.push(step('setEntity', { entityId: newId(), ...f }));
     } else if (isNew(e)) {
       const { kind, name, ...f } = fields(e), first = e.kind === 'client' && (db.E.find(x => x.c === e.id && isNew(x) && x.def) || db.E.find(x => x.c === e.id && isNew(x)));
-      if (first) { done.add(first.id); out.push(step('setEntity', { entityId: e.id, kind, name, farmId: first.id, farmName: first.name })); if (first.ni) out.push(step('setEntity', { entityId: first.id, noIce: true })); }
+      if (first) { done.add(first.id); out.push(step('setEntity', { entityId: e.id, kind, name, phone: f.phone, farmId: first.id, farmName: first.name })); if (first.ni) out.push(step('setEntity', { entityId: first.id, noIce: true })); }
       else out.push(step('setEntity', { entityId: e.id, kind, name, ...f }));
     } else {
       const p = patchOf(fields(was.get(e.id)), fields(e));

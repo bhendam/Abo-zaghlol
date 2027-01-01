@@ -15,6 +15,8 @@ export const phone = app ? {
   share: async file => { const d = await b64(file); return ask(id => app.share(id, file.name, type(file), d)); },
   save: async file => { const d = await b64(file); return ask(id => app.save(id, file.name, type(file), d)); },
   take: () => app.take(),
+  // رقم واحد من جهات الاتصال بشاشة أندرويد نفسها، من غير إذن قراية الأسامي. null لو رجع من غير اختيار
+  contact: app.contact && (async () => { const v = await ask(id => app.contact(id)); return v === 'no' ? 'no' : v ? JSON.parse(v) : null; }),
   quietDone: () => app.quietDone(),
   widgets: x => app.widgets(JSON.stringify(x)),
   pin: key => ask(id => app.pin(id, key)),

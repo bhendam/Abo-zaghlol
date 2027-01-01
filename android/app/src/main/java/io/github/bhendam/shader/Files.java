@@ -35,7 +35,7 @@ public final class Files extends ContentProvider {
     return f;
   }
   @Override public boolean onCreate() { return true; }
-  @Override public String getType(Uri u) { String n = String.valueOf(u.getLastPathSegment()); return n.endsWith(".pdf") ? "application/pdf" : n.endsWith(".txt") ? "text/plain" : "application/octet-stream"; }
+  @Override public String getType(Uri u) { String n = String.valueOf(u.getLastPathSegment()); return n.endsWith(".pdf") ? "application/pdf" : n.endsWith(".txt") ? "text/plain" : n.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/octet-stream"; }
   @Override public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException { return ParcelFileDescriptor.open(file(u), ParcelFileDescriptor.MODE_READ_ONLY); }
   @Override public Cursor query(Uri u, String[] want, String s, String[] a, String o) {
     try {

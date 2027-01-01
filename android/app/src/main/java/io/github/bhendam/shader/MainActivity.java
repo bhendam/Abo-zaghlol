@@ -9,12 +9,14 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.database.Cursor;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.provider.MediaStore;
 import android.view.WindowInsets;
 import android.webkit.ConsoleMessage;
@@ -28,7 +30,7 @@ import java.io.OutputStream;
 
 /** شاشة واحدة فيها البرنامج كله. الشغل كله في docs/، وهنا بس اللي المتصفح كان بيعمله. */
 public final class MainActivity extends Activity implements Page.Owner, Native.Phone {
-  private static final int PICK = 1, SHARE = 2, CREATE = 3;
+  private static final int PICK = 1, SHARE = 2, CREATE = 3, CONTACT = 4;
   private static final String CHOSEN = "io.github.bhendam.shader.CHOSEN";
   static final String GO = "io.github.bhendam.shader.GO"; // من ودجت: extra باسم go فيه المكان، زي coll|رقم المبيع
   static MainActivity live;
@@ -37,7 +39,7 @@ public final class MainActivity extends Activity implements Page.Owner, Native.P
   private FrameLayout root;
   WebView web;
   private ValueCallback<Uri[]> picking;
-  private String sharing, saving;
+  private String sharing, saving, asking;
   private byte[] savingData;
   private boolean chosen;
   private final BroadcastReceiver onChosen = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { chosen = true; } };
@@ -128,6 +130,18 @@ public final class MainActivity extends Activity implements Page.Owner, Native.P
   @Override public void open(String url) { outside(Uri.parse(url)); }
   @Override public void quietDone() { QuietJob.done(); }
 
+  // شاشة الأسامي بتاعة أندرويد: بتدّي الرقم المختار بس، فمافيش إذن قراية جهات الاتصال
+  @Override public void contact(String id) {
+    if (asking != null) tell(asking, "");
+    asking = id;
+    try { startActivityForResult(new Intent(Intent.ACTION_PICK).setType(Phone.CONTENT_TYPE), CONTACT); } catch (ActivityNotFoundException e) { asking = null; tell(id, "no"); }
+  }
+  private String chosen(Uri u) {
+    try (Cursor c = getContentResolver().query(u, new String[] { Phone.NUMBER, Phone.DISPLAY_NAME }, null, null, null)) {
+      if (c == null || !c.moveToFirst()) return "no";
+      return new org.json.JSONObject().put("phone", String.valueOf(c.getString(0))).put("name", c.isNull(1) ? "" : c.getString(1)).toString();
+    } catch (org.json.JSONException | RuntimeException e) { android.util.Log.w("shader", "contact", e); return "no"; }
+  }
   @Override public void share(String id, String name, String type, byte[] data) {
     try {
       Uri u = Files.put(this, name, data);
@@ -171,6 +185,11 @@ public final class MainActivity extends Activity implements Page.Owner, Native.P
       Uri u = result == RESULT_OK && i != null ? i.getData() : null;
       picking.onReceiveValue(u == null ? null : new Uri[] { u });
       picking = null;
+    }
+    if (what == CONTACT && asking != null) {
+      String id = asking; asking = null;
+      android.util.Log.i("shader", "contact result " + result + (i == null ? " no intent" : i.getData() == null ? " no data" : " data")); // من غير اسم ولا رقم
+      tell(id, result == RESULT_OK && i != null && i.getData() != null ? chosen(i.getData()) : "");
     }
     if (what == SHARE && sharing != null) {
       String id = sharing; sharing = null;

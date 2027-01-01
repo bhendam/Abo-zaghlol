@@ -98,7 +98,9 @@ function engineBook(host){
     if(e.kind=='s'){const was=B.nq(o?.name??n),on=e.nq??(o?was:hasN(n));if(on!=B.nq(n)){const L=new Set(nqL()||V().items.filter(i=>hasN(i.name)).map(i=>i.name));on?L.add(n):L.delete(n);await go([['setSettings',{feedHaulItems:[...L]}]])}}return'item:'+n}
    const id=e.id||twin?.id||uuid(),old=v.E.get(id),K={client:'client',driver:'driver',supplier:'feed_supplier',maker:'feed_supplier',type:'feed_type',trip:'route'},steps=[];
    if(e.k=='trip'&&!e.price)bad('اكتب سعر الرحلة');
-   if(!old||old.name!=n||(e.k=='maker'&&!old.maker)||(e.k=='trip'&&old.price!=e.price))steps.push(['setEntity',{entityId:id,kind:K[e.k],name:n,...(e.k=='maker'?{maker:true}:{}),...(e.k=='trip'?{business:'feed',fare:e.price,...(old||B.ents('trip').length?{}:{isDefault:true})}:{})}]);
+   // رقم هاتف العميل الجديد من الإضافة السريعة: أرقام بس، والدولي المصري بيبقى محلي
+   const ph=e.k=='client'&&e.phone!=null?String(e.phone).replace(/[٠-٩]/g,x=>'٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[^\d+]/g,'').replace(/^(?:\+|00)20(?=\d{8,10}$)/,'0'):'';if(ph&&!/^\+?\d{5,15}$/.test(ph))bad('رقم الهاتف غير صحيح. اكتب رقمًا واحدًا، أرقام فقط.');
+   if(!old||old.name!=n||(ph&&old.phone!=ph)||(e.k=='maker'&&!old.maker)||(e.k=='trip'&&old.price!=e.price))steps.push(['setEntity',{entityId:id,kind:K[e.k],name:n,...(ph?{phone:ph}:{}),...(e.k=='maker'?{maker:true}:{}),...(e.k=='trip'?{business:'feed',fare:e.price,...(old||B.ents('trip').length?{}:{isDefault:true})}:{})}]);
    if(e.k=='supplier'&&e.open!=null){const r=v.open.get(id);if(r&&r.amount!=e.open)steps.push(['edit',{id:r.id,amount:e.open}]);else if(!r&&e.open)steps.push(['openFeed',{supplierId:id,amount:e.open}])}
    await go(steps);return id},
   async offEnt(id){const i=V().items.find(i=>i.id==id);if(i){if(i.l)await list(i.l,L=>L.filter(x=>x!=i.name));return}const e=V().x.entities.get(id);await go([['setEntity',{entityId:id,kind:e.kind,archived:true}]])},
