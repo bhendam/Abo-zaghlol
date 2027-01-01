@@ -172,6 +172,44 @@ const stDoc=()=>{const c=x=>x.map(cP),q=s=>({...s,rows:s.rows.map(r=>({c:c(r.c)}
 RP.unshift(['stat','التحليلات','الصافي والمتوسطات والمدفوع كل شهر']);RM.stat=()=>stDoc();
 const rep0=ACT.rep;Object.assign(ACT,{rep(v){return v=='r|stat'?ACT.stat():rep0(v)},stat(t){if(S.tab!='stat')push0();stash();S.tab='stat';S.id='';if(t)stZ().t=t;S.top=1},stt(v){stZ().t=v;S.top=1},stp(v){const z=stZ();z.p=v;if(v=='c'&&!S.pa){S.pa=stGo(today().slice(0,7),-2)+'-01';S.pb=today()}},sts(v){const z=stZ();if(z.p=='y')z.y=String(+z.y+ +v);else z.m=stGo(z.m,+v)},sty(v){stZ().y=v;S.top=1},stm(v){const z=stZ();z.p='m';z.m=v;S.top=stZ().t=='net'?1:0},stq(a){S.pa=a;S.pb=today()},stx(v){const[i,k]=v.split('|');stZ().x[i]=k},sti(v){push0();S.tab='stat1';S.id=v;stZ().i=stZ().p=='m'?stZ().m:'';S.top=1},stc(v){stZ().i=v}});
 }
+// ---- صفحة التقارير بشكل السمك: «الحسابات» و«التقارير» فوق، وجوه «التقارير» صف واحد بيتحرك بالعرض والتقرير المختار تحته على طول ----
+// المفضلة الأول بنجمة، وبعدها: اليوم، الحسابات، التوريد والتشغيل، النتيجة. المفضلة على الهاتف بس، مش في الدفتر
+{
+const FRO=()=>[...(HOST.engine?.feedPage?['book']:[]),'day','clb','spb','trp','sup','bat','one','dis','net',...(RP.some(r=>r[0]=='stat')?['stat']:[])];
+const FRT=k=>k=='book'?'دفتر العلف':RP.find(r=>r[0]==k)?.[1]||k;
+const FFK=()=>(HOST.key||'feed-')+'rfav';
+const ffav=()=>{try{const v=JSON.parse(localStorage.getItem(FFK()));return Array.isArray(v)?v.filter(k=>FRO().includes(k)):[]}catch{return[]}};
+// التقرير اللي مفتوح من صف التقارير (مش من الرئيسية أو من جوه تقرير تاني)
+const fCur=()=>S.hist.length?'':S.tab=='book'?'book':S.tab=='stat'?'stat':S.tab=='rep'?S.rk:'';
+const fBar=()=>{const k=fCur(),F=ffav(),L=[...F,...FRO().filter(x=>!F.includes(x))],on=F.includes(k);return`<div class="rtb"><div class="rsg" role="tablist">${[['acc','الحسابات'],['reps','التقارير']].map(([v,t])=>W('ks',v,t,(k?'reps':S.ks)==v?'on':'',`role="tab" aria-selected="${(k?'reps':S.ks)==v}"`)).join('')}</div>${k?`<div class="rfw"><div class="rsc" data-k="frsc">${L.map(v=>W('rch',v,(F.includes(v)?'<i class="st">★</i>':'')+FRT(v),v==k?'on':'',`aria-pressed="${v==k}"`)).join('')}</div>${W('rfv',k,`<i class="st">${on?'★':'☆'}</i>مفضلة`,'rfv'+(on?' on':''),`aria-pressed="${on}" aria-label="${on?'إزالة':'إضافة'} ${FRT(k)} ${on?'من':'إلى'} المفضلة"`)}</div>`:''}</div>`};
+const fOpen=k=>{stash();S.hist=[];S.more=0;S.frk=k;S.ks='reps';S.id='';if(k=='book'){S.tab='book';S.bd=''}else if(k=='stat')S.tab='stat';else{S.tab='rep';S.rk=k;if(k=='one')S.rbo=0;if(k=='day')S.rd=''}S.top=1};
+const fFirst=()=>{const F=ffav(),L=FRO();return L.includes(S.frk)?S.frk:F[0]||L[0]};
+const ks0=ACT.ks,tab0=ACT.tab;
+Object.assign(ACT,{
+ // «التقارير» بتفتح على آخر تقرير اتفتح فيها، و«الحسابات» بترجع لصفحتها
+ ks(v){if(v=='reps')return fOpen(fFirst());if(S.tab!='acc'){stash();S.hist=[];S.tab='acc'}ks0(v)},
+ tab(v){tab0(v);if(v=='acc'&&S.ks=='reps')fOpen(fFirst())},
+ rch(v){fOpen(v)},
+ rfv(k){const F=ffav(),i=F.indexOf(k);i<0?F.push(k):F.splice(i,1);try{localStorage.setItem(FFK(),JSON.stringify(F))}catch{}}});
+// الشريط بيتحط تحت عنوان الصفحة في التقارير اللي اتفتحت من الصف
+for(const p of['rep','stat','book']){const g=PG[p];if(g)PG[p]=()=>{const h=g();if(!fCur())return h;const i=h.indexOf('</header>');return i<0?fBar()+h:h.slice(0,i+9)+fBar()+h.slice(i+9)}}
+const acc0=PG.acc;PG.acc=()=>{const h=acc0(),i=h.indexOf('<div class="tb"><div class="og">'),j=h.indexOf('</div>',i);return S.ks=='acc'&&i>=0&&j>i?h.slice(0,i)+'<div class="tb">'+fBar()+h.slice(j+6):h};
+const d0=draw;draw=function(){d0();if(fCur())ROOT?.querySelector('nav [data-w=tab][data-v=acc]')?.classList.add('on');const o=ROOT?.querySelector('.rsc .on');if(o)o.scrollIntoView({inline:'nearest',block:'nearest'})};
+}
+// ---- الإعدادات بنفس شكل إعدادات السمك: مجموعات بشريط جنبي بلون المعنى، كل واحدة مقفولة لحد ما تتضغط، وواحدة تفتح في المرة ----
+{
+const SGD={supplier:'الاسم ورصيد البداية',maker:'يُضاف المصنع موردًا تلقائيًا',type:'الأنواع المتاحة في التشغيلة والتوزيع',item:'الخامات ووحدتها، والخدمات',trip:'سعر كل رحلة، وهو أجرة السائق'};
+const sRow=k=>W('set',k,`<span class="tx"><b>${LS[k][0]}</b><small>${SGD[k]||''}</small></span><span class="n">${B.ents(k).length}</span>${I('fw')}`,'rw');
+const FSG=()=>[
+ ['nm','fac','الأسماء','الموردون، المصانع، العملاء والسائقون',()=>['supplier','maker'].filter(k=>LS[k]).map(sRow).join('')+W('fnm','',`<span class="tx"><b>العملاء والسائقون</b><small>مشتركون مع السمك، ويُعدّلون من إعداداته</small></span>${I('fw')}`,'rw')],
+ ['ls','what','القوائم','أنواع العلف، بنود التوريد، رحلات العلف',()=>['type','item','trip'].filter(k=>LS[k]).map(sRow).join('')],
+ ['al','num','التنبيهات','زيادة الموزّع عن المنتج',()=>`<div class="fr"><span class="fl">تنبيه زيادة الموزّع عن المنتج</span><span class="stp">${W('ov1','-1','−','','aria-label="أقل"')}<b class="n">${B.set().over}%</b>${W('ov1','1','+','','aria-label="أكثر"')}</span></div>`],
+ ['st','drv','المخزن','إخراج خامات من المتبقي',()=>W('open','wst|',`<span class="tx"><b>إخراج خامات من المتبقي</b><small>هالك أو نقص، لخامات لن تدخل تشغيلة</small></span>${I('fw')}`,'rw')],
+ ...(HOST.backup?[['pr','day','البرنامج','النسخة الاحتياطية',()=>W('bak','',`<span class="tx"><b>النسخة الاحتياطية</b><small>نسخة واحدة للسمك والعلف</small></span><em>حفظ نسخة</em>`,'rw')+(HOST.toExcel?W('fxl','',`<span class="tx"><b>ملفات Excel</b><small>بيانات السمك والعلف، باختيارك</small></span>${I('fw')}`,'rw'):'')]]:[])];
+const ic={nm:'user',ls:'log',al:'warn',st:'bag',pr:'set'};
+PG.set=()=>head('الإعدادات')+`<div class="dsh fsgs">${FSG().map(([k,c,t,x,f])=>{const op=S.fsg==k;return`<section class="fsg k-${c}${op?' sgon':''}" data-k="fsg-${k}">${W('fsg',k,`${IC[ic[k]]?I(ic[k]):''}<span class="tx"><b>${t}</b><small>${x}</small></span>${I(op?'up':'dn')}`,'fsh',`aria-expanded="${op}"`)}${op?`<div class="fdr">${f()}</div>`:''}</section>`}).join('')}</div>`;
+Object.assign(ACT,{fsg(v){S.fsg=S.fsg==v?'':v},fnm(){(HOST.toFishNames||HOST.toFish)?.()},fxl(){HOST.toExcel?.()}});
+}
 // ---- الواجهة ----
 const setHost=h=>{HOST=h||{}};
 return{mount(root,book,host){ROOT=root;B=book;setHost(host);S=S0();try{const k=JSON.parse(localStorage.getItem((HOST.key||'feed-')+'form')||'null');if(k&&k.F){S.fm=Object.fromEntries(Object.entries(k.F).filter(([,d])=>dirty(d)).map(([o,d])=>[o,{...d,act:''}]));S.lo={...S.lo,...k.lo};if(FORM[k.op]||PG[k.op])S.op=k.op}}catch{}root.classList.add('feed');root.addEventListener('click',onClick);root.addEventListener('input',onInput);root.addEventListener('focusin',onFocus);root.addEventListener('focusout',onBlur);root.addEventListener('pointerdown',e=>{if(e.target.closest?.('.fxq,.dd'))e.preventDefault()});root.addEventListener('mousedown',e=>{if(e.target.closest?.('.fxq,.dd'))e.preventDefault()});root.addEventListener('change',onChange);document.addEventListener('keydown',e=>{if(!root.hidden)onKey(e)});root.addEventListener('click',e=>{const b=e.target.closest('[data-sw=fish]');if(b)HOST.toFish?.()});draw()},show(){ROOT.hidden=false;draw()},hide(){ROOT.hidden=true},redraw(){if(!S.busy)draw()},back(){const r=back();if(r)draw();return r},switchHTML,makeBook,engineBook,seedFeed}
