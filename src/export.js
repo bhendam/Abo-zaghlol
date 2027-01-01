@@ -33,12 +33,12 @@ const summaryRows = (x, list) => [...info(x, (...t) => [null, null, t.join(' ')]
 
 /* ---- السمك ---- */
 // رصيد كل جهة: أول المدة، وكل نوع حركة بأثره، وآخر المدة. نفس أرقام كشف الحساب
-function accounts({ s, from }) {
+function accounts({ s, from, to }) {
   const m = new Map();
   for (const r of s.live) for (const [id, v] of moneyEffects(r)) {
     if (!m.has(id)) m.set(id, { opening: 0, closing: 0, by: {} });
     const a = m.get(id);
-    a.closing += v;
+    if (!to || r.date <= to || isStart(r)) a.closing += v; // تصحيح تصفية اتسجّل بعد المدة: مش في رصيدها، زي الكشف
     if (isStart(r) || r.date < from) a.opening += v; else a.by[r.type] = (a.by[r.type] || 0) + v;
   }
   return m;
@@ -86,7 +86,7 @@ function fish(x) {
         [A, 'العمولة', m.commission], [A, 'فرق سعر الثلج', m.iceMargin, null, m.waiting.ice ? `${m.waiting.ice} ثلج بانتظار التأكيد محسوب بتكلفته فقط` : ''], [A, 'فرق سعر الرحلات', m.tripMargin],
         [A, 'خصومات المبايع', neg(m.discounts)], [A, 'ديون معدومة', neg(m.badDebts)], [A, 'سماح', neg(m.forgiven)], [A, 'تنازل عن مصاريف', neg(m.expenseCuts)], [A, 'شراء البكش واستبداله', neg(m.boxPurchases)], [A, 'مصاريف الشركة', neg(m.companyExpenses)], [A, 'الصافي', m.net, null, 'مجموع البنود التي فوقه'],
         [B, 'فواتير البيع', v.amount, v.sales, v.drafts ? `منها ${v.drafts} بدون سعر، غير محسوبة في المبلغ` : ''], [B, 'البكش المباع', null, v.boxes], [B, 'المحصّل من المبايع', total('collection')], [B, 'المدفوع للمزارع', total('farm_payment')], [B, 'المحصّل من العملاء', total('farm_collection')], [B, 'بيع لم تتم تصفيته', m.waiting.amount, m.waiting.sales, 'بيع حتى آخر المدة لم تتم تصفيته إلى الآن، قبل العمولة'],
-        [C, 'للمزارع', s.totals.farm], [C, 'على المبايع', s.totals.merchant], [C, 'للسائقين', s.totals.driver, null, 'سمك وعلف، حساب واحد'], [C, 'لمصانع الثلج', s.totals.factory],
+        [C, 'للمزارع', [...accounts(x)].reduce((t, [id, a]) => E.get(id)?.kind === 'farm' ? t + a.closing : t, 0)], [C, 'على المبايع', s.totals.merchant], [C, 'للسائقين', s.totals.driver, null, 'سمك وعلف، حساب واحد'], [C, 'لمصانع الثلج', s.totals.factory],
       ]);
     } },
     { key: 'sales', name: 'فواتير البيع', about: 'العميل والمزرعة والمبيع والبكش والسعر', cols: [...day, T('العميل'), T('المزرعة'), T('المبيع'), T('السائق'), N('البكش'), N('فارغ'), N('المبلغ'), N('سعر البكشة'), T('السعر مسجّل'), D('تاريخ التصفية'), T('بيان')],

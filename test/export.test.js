@@ -39,6 +39,12 @@ test('المجاميع نفس أرقام البرنامج: الدفتر كله،
   for (const p of [{}, { from: '2026-12-01', to: '2026-12-31' }, { from: '2026-11-01', to: '2026-11-30' }, { from: '2026-12-05', to: '2026-12-16' }, { to: '2026-12-10' }]) exportAgrees(b.ledger, { ...p, today });
 });
 
+test('عمولة تصفية اتصحّحت بعد آخر المدة: رصيد المزرعة في الملف زي كشفها لنفس اليوم', () => {
+  const { b } = full(), id = b.ledger.find(r => r.type === 'settlement').id, o = { id, commission: EGP(3000) };
+  try { b.do('fixSettlement', o); } catch (e) { if (e.code !== 'CONFIRM') throw e; b.do('fixSettlement', o, { acceptNetDelta: e.netDelta }); }
+  for (const p of [{ to: '2026-12-10' }, { from: '2026-12-01', to: '2026-12-14' }, { to: '2026-12-15' }, {}]) exportAgrees(b.ledger, { ...p, today });
+});
+
 test('كل ورقة فيها صفوف، والملغي مش موجود، واللي من غير سعر خانته فاضية ومكتوب', () => {
   const { b } = full(), { fish, feed } = exportAgrees(b.ledger, { today });
   for (const t of [...Object.values(fish), ...Object.values(feed)]) assert.ok(t.rows.length, `${t.name} فاضية`);

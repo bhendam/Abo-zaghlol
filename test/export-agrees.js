@@ -33,7 +33,9 @@ export function exportAgrees(ledger, { from, to, today }) {
   const net = f.summary.rows.filter(r => r[0] === 'الصافي'); eq(Math.round(net.at(-1)[2] * 100), m.net, 'الصافي'); eq(Math.round(net.slice(0, -1).reduce((t, r) => t + r[2], 0) * 100), m.net, 'بنود الصافي');
   eq(Math.round(f.summary.rows.find(r => r[1] === 'بيع لم تتم تصفيته')[2] * 100), f.farmBalances.sum('منه بيع قبل العمولة'), 'غير المصفّى');
   for (const [key, k, close] of [['farmBalances', 'farm', 'آخر المدة (له)'], ['buyerBalances', 'merchant', 'آخر المدة (عليه)'], ['driverBalances', 'driver', 'آخر المدة (له)'], ['factoryBalances', 'factory', 'آخر المدة (له)']]) {
-    eq(f[key].sum(close), s.totals[k], key);
+    // المزارع بكشوفها: تصحيح تصفية اتسجّل بعد آخر المدة مش في رصيدها
+    eq(f[key].sum(close), k === 'farm' ? [...s.idx.entities.values()].filter(e => e.kind === k).reduce((t, e) => t + accountStatement(s, e.entityId, period).closing, 0) : s.totals[k], key);
+    if (k === 'farm') eq(Math.round(f.summary.rows.find(r => r[1] === 'للمزارع')[2] * 100), f[key].sum(close), 'ملخص المزارع');
     // نفس أول المدة وآخرها في كشف الحساب، جهة جهة
     const open = close.replace('آخر', 'أول'), names = new Map([...s.idx.entities.values()].filter(e => e.kind === k).map(e => [e.name, e.entityId])), who = { farm: 'المزرعة', merchant: 'المبيع', driver: 'السائق', factory: 'المصنع' }[k];
     for (const r of f[key].rows) { const a = accountStatement(s, names.get(f[key].get(r, who)), period); near(f[key].get(r, close) * 100, a.closing, key); near(f[key].get(r, open) * 100, from ? a.opening : a.rows.filter(x => x.type.startsWith('opening_')).reduce((t, x) => t + x.amount, 0), key + ' أول المدة'); }
