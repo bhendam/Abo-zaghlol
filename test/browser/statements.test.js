@@ -50,3 +50,18 @@ test('الكشف بيتفتح من الرئيسية كامل بالرصيد ال
   }
   assert.deepEqual(a.errors, []); await a.c.close();
 });
+
+test('كشف العميل: المصاريف إجمالي واحد بعد الفواتير وبيتخصم، وتتخفى، أو سطر كل يوم من غير خصم مرتين', { timeout: 120000 }, async () => {
+  const a = await start(), { farmId } = await pick(a), N = s => +s.replace(/[^\d]/g, '') || 0;
+  const real = async () => N(await a.rep.locator('.exT .n').innerText()), last = async () => N((await a.rep.locator('.exr .n').nth(1).innerText()));
+  await a.cashSt(farmId); await a.R('[data-a=sp][data-v=a]');
+  const all = await real(), cost = await last(); assert.ok(cost > 0);
+  let m = await a.main(); assert.ok(m.lastIndexOf('إجمالي المصاريف') > m.indexOf('الأحدث الأول')); assert.doesNotMatch(m, /مصاريف اليوم/);
+  let p = await a.paper(); assert.match(p, /إجمالي المصاريف/); assert.ok(p.includes(all.toLocaleString('en-US'))); assert.doesNotMatch(p, /غير مخصومة/);
+  await a.R('[data-a=stg][data-v=xdy]'); assert.equal(await a.rep.locator('.exh').count(), 0); assert.match(await a.main(), /مصاريف اليوم/);
+  p = await a.paper(); assert.match(p, /مصاريف اليوم/); assert.ok(p.includes(all.toLocaleString('en-US')));
+  await a.R('[data-a=stg][data-v=xh]'); assert.equal(await a.rep.locator('.exh').count(), 0); m = await a.main(); assert.match(m, /قبل المصاريف/); assert.doesNotMatch(m, /مصاريف اليوم/);
+  assert.match(await a.paper(), /غير مخصومة في هذا الكشف/);
+  await a.cashSt(farmId); await a.R('[data-a=sp][data-v=a]'); assert.equal(await real(), all, 'الفتح من جديد بيرجّع بند المصاريف');
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
