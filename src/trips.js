@@ -68,9 +68,12 @@ export function tripWarnings(state) {
 // اقتراح التلج في التطليع: آخر مصنع للمزرعة وسعر العميل بس (سعر الشراء بيتاخد من المصنع وقت الحفظ). العدد يكتبه المستخدم، و recorded اللي اتسجّل للمزرعة في اليوم ده
 /* أيام فيها تطليع لمزرعة ومافيش تلج متسجّل عليها، ولا «مافيش تلج». مرة لكل مزرعة في اليوم.
    تلج منسي = فلوس ضايعة، فبيفضل ظاهر لحد ما المستخدم يرد. مابيمنعش حاجة ومالوش رقم */
+// «مابتاخدش تلج» على المزرعة اتشالت (المالك 2027-01-01: كل المزارع بتاخد تلج وقت التطليع، و«مافيش تلج» لليوم بس).
+// العلامة مابتتمسحش من السجل ولا من النسخ، وبتسكّت بس أيام البيع لحد اليوم ده، عشان الأيام القديمة ماتطلعش فجأة
+export const NO_ICE_END = '2027-01-01';
 export function iceMissing(state) {
   const key = r => r.date + '|' + r.farmId, answered = new Set(state.live.filter(r => r.type === 'ice' || r.type === 'ice_dismiss').map(key)), days = new Map();
-  for (const r of state.live) if (r.type === 'sale' && !answered.has(key(r)) && !state.idx.entities.get(r.farmId).noIce) days.set(key(r), { farmId: r.farmId, date: r.date });
+  for (const r of state.live) if (r.type === 'sale' && !answered.has(key(r)) && !(state.idx.entities.get(r.farmId).noIce && r.date <= NO_ICE_END)) days.set(key(r), { farmId: r.farmId, date: r.date });
   return [...days.values()];
 }
 export function iceSuggestion(state, farmId, date) {
