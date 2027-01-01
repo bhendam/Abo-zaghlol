@@ -1,0 +1,7 @@
+/* ---- صفحة الاسم في الإعدادات بشكل العمليات (names.js): صفوف بعمود عنوان، وخانات بيضا صغيرة زي العمليات ---- */
+.feed .edr.nmf{border:0;padding:0 0 10px;margin:0;background:none;box-shadow:none;border-bottom:1px solid var(--ln)}
+.nmf .nf{display:block;margin:0 0 8px}.nmf .nf b{display:block;font-size:14px;font-weight:600;color:var(--bl);margin-bottom:3px}
+.feed .nmf .nf input{width:100%;height:46px;min-height:0;background:light-dark(#fff,#0d1417);color:var(--ink);border:0;border-radius:8px;padding:0 12px;box-shadow:inset 0 0 0 1px light-dark(#8fa0a6,#51646c);font:inherit;font-size:17px;font-weight:600;text-align:start}
+.feed .nmf .nf input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--bl)}
+.nmf .crd{padding-bottom:8px}.nmf .nh{margin:-2px 0 8px;font-size:14px;color:var(--mu)}.nmf .xf{margin:0 0 8px}
+.feed .nmf .two{padding:10px 12px 0}
