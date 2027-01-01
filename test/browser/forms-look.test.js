@@ -74,11 +74,11 @@ test('إعدادات العلف بنفس الصفوف، وإضافة العمي�
   const c = await b.newContext(PHONE), a = await app(c, s.url, { path: '/Abo-zaghlol/?sample' });
   const W = async (w, v) => { await a.feed.locator(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`).first().click({ timeout: 5000 }); await a.quiet(); };
   const fs0 = () => a.feed.evaluate(() => [...document.querySelectorAll('.nmf .bd0 .bl b')].map(e => e.innerText.replace(/\s+/g, ' ')));
-  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'set'); await W('set', 'supplier'); await W('se', 'new');
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'set'); if (await a.feed.locator('[data-w=fsg][data-v=nm]:visible').count()) await W('fsg', 'nm'); await W('set', 'supplier'); await W('se', 'new');
   assert.deepEqual(await fs0(), ['المورد', 'رصيد البداية']);
   await a.feed.locator('#sn').fill('مورد تجربة'); await a.feed.locator('#sx').fill('2500'); await W('sok');
   assert.match(await a.feed.locator('main').innerText(), /مورد تجربة[\s\S]*2,500/);
-  await W('tab', 'set'); await W('set', 'item'); await W('se', 'new'); assert.deepEqual(await fs0(), ['البند', 'الوحدة']);
+  await W('tab', 'set'); if (await a.feed.locator('[data-w=fsg][data-v=ls][aria-expanded=false]:visible').count()) await W('fsg', 'ls'); await W('set', 'item'); await W('se', 'new'); assert.deepEqual(await fs0(), ['البند', 'الوحدة']);
   await a.feed.locator('#sn').fill('بند تجربة'); await W('sk', 'pc'); await a.feed.locator('#sg').fill('50'); await W('sok');
   assert.match(await a.feed.locator('main').innerText(), /بند تجربة\s*بالوحدة · الوحدة حوالي 50 كيلو/);
   // العميل الجديد من جوه طلب علف
@@ -87,4 +87,38 @@ test('إعدادات العلف بنفس الصفوف، وإضافة العمي�
   const e = await a.page.evaluate(() => [...HOST.book.state.idx.entities.values()].find(e => e.name === 'عميل علف تجربة'));
   assert.deepEqual([e.kind, e.phone], ['client', '01000000009']);
   assert.deepEqual(a.errors, []); await c.close();
+});
+
+test('تصليحات المراجع: أول ثلج مابيصحّيش أيام «لا تأخذ ثلج» القديمة، وعميل مزرعته التانية باسمه بيتحفظ، ورقم العلف الغلط بيتقال', { timeout: 90000 }, async () => {
+  const c = await b.newContext(PHONE), a = await app(c, s.url);
+  await a.run('setEntity', { entityId: 'c', kind: 'client', name: 'عميل ثلج', farmId: 'f', farmName: 'مزرعة ثلج' });
+  await a.run('setEntity', { entityId: 'm', kind: 'merchant', name: 'مبيع ثلج' }); await a.run('setEntity', { entityId: 'i', kind: 'factory', name: 'مصنع ثلج', price: 4000, farmPrice: 4500 });
+  await a.run('setEntity', { entityId: 'f', noIce: true });
+  await a.run('sale', { farmId: 'f', merchantId: 'm', boxes: 5, amount: 100000, date: '2026-12-30' }, { openCycle: true });
+  // ثلج بالضغط من شاشة الثلج لمزرعة عليها العلامة
+  await a.f.locator('nav [data-v=ops]').click(); await a.tap('.og5 [data-v=ice]'); await a.page.waitForTimeout(460); await a.tap('.opc [data-v=ice]'); await a.page.waitForTimeout(460);
+  if (await a.f.locator('main [data-a=fac][data-v=i]').count()) await a.tap('main [data-a=fac][data-v=i]');
+  await a.tap('main [data-a=party][data-v$="|f"]'); await a.put('n', 10); await a.save();
+  assert.equal((await a.ledger()).filter(r => r.type === 'ice').length, 1, 'الثلج اتسجّل');
+  assert.ok(!(await a.f.evaluate(() => APP.view().X.ice.map(x => x.date))).includes('2026-12-30'), 'اليوم القديم ماطلعش');
+  assert.equal(await a.page.evaluate(() => HOST.book.state.idx.entities.get('f').noIce), true);
+  // عميل أول مزرعة اسمها غير اسمه، والتانية باسمه
+  await a.run('setEntity', { entityId: 'c2', kind: 'client', name: 'عميل اتنين', farmId: 'f2', farmName: 'مزرعة أولى' });
+  await a.run('setEntity', { entityId: 'f3', kind: 'farm', clientId: 'c2', name: 'عميل اتنين' });
+  await a.f.evaluate(() => APP.run('ed', 'client|c2'));
+  assert.deepEqual([await a.f.locator('.ed [data-k=F0]').inputValue(), await a.f.locator('.ed [data-k=F1]').inputValue()], ['مزرعة أولى', 'عميل اتنين']);
+  await fill(a, 'ph', '01000000007'); await a.act('eds');
+  assert.equal(await a.f.locator('.ed').count(), 0, 'اتحفظ من غير «اكتب اسمًا لكل مزرعة»');
+  assert.equal(await a.page.evaluate(() => HOST.book.state.idx.entities.get('c2').phone), '01000000007');
+  assert.deepEqual(await a.page.evaluate(() => ['f2', 'f3'].map(id => HOST.book.state.idx.entities.get(id).name)), ['مزرعة أولى', 'عميل اتنين']);
+  assert.deepEqual(a.errors, []); await c.close();
+  // العلف: رقم بحروف
+  const c2 = await b.newContext(PHONE), a2 = await app(c2, s.url, { path: '/Abo-zaghlol/?sample' });
+  const W = async (w, v) => { await a2.feed.locator(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`).first().click({ timeout: 5000 }); await a2.quiet(); };
+  await a2.act('dep', 'feed'); await a2.feed.locator('nav').waitFor(); await W('tab', 'ops'); await W('grp', 'dis'); await W('op', 'ord'); await W('nw', 'cl');
+  await a2.feed.locator('#nwn').fill('عميل رقم غلط'); await a2.feed.locator('#nwph').fill('مش رقم'); await W('nwok');
+  assert.match(await a2.page.evaluate(() => [...document.querySelectorAll('iframe')].map(f => f.contentDocument?.body?.innerText || '').join(' ')), /رقم الهاتف غير صحيح/);
+  assert.equal(await a2.page.evaluate(() => [...HOST.book.state.idx.entities.values()].some(e => e.name === 'عميل رقم غلط')), false, 'ماتحفظش');
+  assert.equal(await a2.feed.locator('#nwn').inputValue(), 'عميل رقم غلط', 'الاسم فضل مكتوب');
+  assert.deepEqual(a2.errors, []); await c2.close();
 });
