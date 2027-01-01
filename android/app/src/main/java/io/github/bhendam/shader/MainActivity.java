@@ -188,6 +188,7 @@ public final class MainActivity extends Activity implements Page.Owner, Native.P
     }
     if (what == CONTACT && asking != null) {
       String id = asking; asking = null;
+      android.util.Log.i("shader", "contact result " + result + (i == null ? " no intent" : i.getData() == null ? " no data" : " data")); // من غير اسم ولا رقم
       tell(id, result == RESULT_OK && i != null && i.getData() != null ? chosen(i.getData()) : "");
     }
     if (what == SHARE && sharing != null) {
