@@ -139,6 +139,7 @@ export const confirmSteps = (id, cl) => {
 const fields = e => ({
   kind: ENGINE_KIND[e.kind], name: e.name, archived: e.off ? true : undefined,
   ...(e.kind === 'client' || e.kind === 'merch' ? { phone: e.ph || undefined } : {}), ...(e.kind === 'merch' ? { manager: e.mg || undefined } : {}),
+  ...(e.kind === 'driver' ? { phone: e.ph || undefined, phones: e.phs?.length ? e.phs : undefined } : {}),
   ...(e.kind === 'farm' ? { clientId: e.c, isDefault: e.def ? true : undefined, noIce: e.ni ? true : undefined } : {}),
   ...(e.kind === 'ice' ? { price: c(e.sp), farmPrice: c(e.fp) } : {}),
   ...(e.kind === 'route' ? { business: e.fk || 'fish', fare: c(e.sf), farmFare: e.fk === 'feed' ? undefined : c(e.ff), isDefault: e.def ? true : undefined } : {}),

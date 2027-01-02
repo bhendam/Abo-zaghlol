@@ -21,3 +21,5 @@
 .nmp .nfo{--bs:light-dark(#93a3aa,#6d7e86);border-inline-start:6px solid var(--bs);border-bottom:1.5px solid var(--bs);padding:0 12px}.c .nmp .nfo .fr0{border:0;min-height:52px}.nmp .nfo .fl0{color:var(--ink);font-weight:600;flex:1}
 .nmp .nad{display:flex;align-items:center;gap:12px;padding:6px 12px}.nmp .nad small{color:var(--mu);font-size:14px}
 .nmp .lgr{margin:0 0 8px}.nmp .cn.off{margin:22px 12px 0}
+.c .nmp .nph{margin:-4px 0 6px}.c .nmp .nph .ln{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:15px;color:var(--bl);text-decoration:none}.nph .i{width:18px;height:18px}
+.phx .pk span{display:none}.c .nmp .phx>.pk{width:46px;padding:0}

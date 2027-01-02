@@ -40,6 +40,7 @@ function trailing(list, v) {
 export const screenEntity = e => ({
   id: e.entityId, kind: KIND[e.kind], name: e.name, ...(e.archived ? { off: 1 } : {}),
   ...(e.kind === 'client' || e.kind === 'merchant' ? { ...(e.phone && { ph: e.phone }), ...(e.manager && { mg: e.manager }) } : {}),
+  ...(e.kind === 'driver' ? { ...(e.phone && { ph: e.phone }), ...(e.phones && { phs: e.phones }) } : {}),
   ...(e.kind === 'farm' ? { c: e.clientId, ...(e.noIce ? { ni: 1 } : {}) } : {}),
   ...(e.kind === 'farm' || e.kind === 'route' ? { def: e.isDefault && e.business !== 'feed' ? 1 : 0 } : {}), // الافتراضي هنا للسروح. افتراضي العلف في شاشته
   ...(e.kind === 'factory' ? { sp: L(e.price), fp: L(e.farmPrice ?? e.price) } : {}),

@@ -181,7 +181,7 @@ export function setCompany(state, input, ctx) {
 
 export const setSettings = simple('settings');
 
-const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'manager', 'price', 'farmPrice', 'business', 'fare', 'farmFare', 'isDefault', 'maker', 'noIce', 'num', 'den', 'archived', 'deleted'];
+const ENTITY_FIELDS = ['kind', 'name', 'clientId', 'place', 'phone', 'phones', 'manager', 'price', 'farmPrice', 'business', 'fare', 'farmFare', 'isDefault', 'maker', 'noIce', 'num', 'den', 'archived', 'deleted'];
 // ومعاها رصيد البداية لو اتكتب. رصيد العميل الجديد بينزل على مزرعته الافتراضية
 export function setEntity(state, { openingCash, openingRecent, openingBoxes, ...input }, ctx) {
   const recs = entityRecs(state, input, ctx), make = maker(ctx), id = (recs[0].kind === 'client' && recs[1] ? recs[1] : recs[0]).entityId;
