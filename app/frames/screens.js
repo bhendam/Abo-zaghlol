@@ -79,6 +79,8 @@ const runOp=(op,input)=>{tx=H.book.begin();tx.add([{op,input}]);take(tx.ledger,t
 X2.ftq=v=>{const i=v.lastIndexOf('|'),id=v.slice(0,i),y=v.slice(i+1)=='y',t=ftQ().find(t=>t.id==id);if(!t)return tell('الرحلة تغيّرت. راجع القائمة.');
  if(t.chg||t.off){runOp('fixFeedTrip',{id});return say(t.off?'تم إلغاء رحلة العلف':'تم تعديل رحلة العلف')}
  runOp(y?'confirmFeedTrip':'dismissFeedTrip',{saleId:t.sale,driverId:t.d,freight:t.fr});say(y?'تم تأكيد رحلة العلف':'تم: لا توجد رحلة')};
+// «تأكيد الكل»: رحلات العلف عمليات في نفس حفظة رحلات السمك والثلج، فالتراجع بيرجّعهم كلهم
+cfAll=T=>{if(!T.length)return;sync();tx??=H.book.begin({late,close:closeAs});tx.add(T.map(({ft:t})=>({op:'confirmFeedTrip',input:{saleId:t.sale,driverId:t.d,freight:t.fr}})));take(tx.ledger,tx.state)};
 {const r0=ftR;ftR=(t,me)=>!t.chg&&!t.off?r0(t,me):`<div class="wt2 ftw"><span class="tx"><b>${me?esc(nm(t.cl)):'رحلة '+esc(nm(t.d))} <i class="fdt">علف</i></b><small>${[me?'':esc(nm(t.cl)),dm(t.was.date)].filter(Boolean).join(' · ')}<br>${t.off?`لم تعد في التوزيعة. في حسابه <b class="n">${m$(t.was.amt)}</b>`:`اتغيّرت التوزيعة بعد التأكيد: <b class="n">${m$(t.was.amt)}</b> ← <b class="n">${m$(t.now)}</b>${t.was.date!=t.date?` · ${dm(t.date)}`:''}`}</small></span>${B('ftq',t.id+'|y',t.off?'إلغاء الرحلة':'اعتماد التعديل','p1')}</div>`}
 /* المتجاهَل من التنبيهات حركة في الدفتر، فبيرجع مع النسخة وبيتلغي بالتراجع. print حالة التنبيه وقتها: لو اتغيّرت بيرجع يظهر */
 let igS=null,igM;const igE=()=>{const st=H.book.state;if(igS!=st){igS=st;const k=H.engine.alerts(st,{today:today()}).know;igM=new Map([...k.items,...k.ignored].map(a=>[a.key,a]))}return igM};
