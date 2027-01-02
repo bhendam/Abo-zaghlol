@@ -60,7 +60,7 @@ function run(fn,s,lt,cl){acting=1;late=lt;closeAs=cl;tx=null;let er;try{fn()}cat
  // فرق على مزرعة مدفوعة، والشاشة مابعتتش الاختيار
  if(er.code=='CONFIRM'&&er.close!==undefined&&!cl){const n=er.close;restore(s);busy=1;shown.add=n;
   H.ask({t:'فرق بعد التصفية والدفع',x:`${m$(Math.abs(n)/100)} ${n>0?'للعميل':'على العميل'}.`,b:[['out','اتحاسبنا'],['keep','لسه في حسابه']]}).then(v=>{busy=0;if(v)run(fn,s,lt,v);else draw()});return}
- restore(s);tell(words(er));draw()}
+ restore(s);S.ask=0;tell(words(er));draw()}
 const asks=t=>{const A=[],n=v=>m$(v/100);
  for(const q of t.settled())if(!shown.cov.includes(`ويصبح ${n(q.now)}،`))A.push(`ضمن تصفية ${nm(q.farmId)} ${dm(q.date)}. صافيها كان ${n(q.was)} ويصبح ${n(q.now)}، وتحتاج تأكيدًا جديدًا.`);
  for(const q of t.asks){if(q.kind=='close'&&q.amount!==shown.add)A.push(`${n(Math.abs(q.amount))} ${q.amount>0?'للعميل':'على العميل'} ${q.pick=='keep'?'تبقى في حسابه':'تمت تسويتها خارج البرنامج'}.`);
@@ -72,7 +72,7 @@ const asks=t=>{const A=[],n=v=>m$(v/100);
 async function finish(s){const t=tx;if(!t?.recs.length){tx=null;if(want)draw();return}
  busy=1;try{const A=asks(t);if(A.length&&!await H.ask({t:'تأكيد قبل الحفظ',x:A.join('\n'),b:[['y','حفظ']]})){busy=0;restore(s);draw();return}
   await H.book.commit(t,{from:'screens',key:FORM,form:formNow()});lastOp=t.undo?'':t.opId;tx=null;busy=0;draw()}
- catch(e){busy=0;restore(s);tell(words(e));draw()}}
+ catch(e){busy=0;restore(s);S.ask=0;tell(words(e));draw()}}
 X2.undo=()=>{if(undoL){db[undoL.k]=undoL.b;undoL=null;store();toast=null;return}toast=null;if(!lastOp)return;tx=H.book.begin();tx.undo=1;tx.add([{op:'undo',input:{opId:lastOp}}]);take(tx.ledger,tx.state)};
 const runOp=(op,input)=>{tx=H.book.begin();tx.add([{op,input}]);take(tx.ledger,tx.state)};
 // رحلات التوزيعات: التأكيد و«لا يوجد» حركات في الدفتر. واللي اتغيّرت توزيعتها بعد التأكيد ليها سطر لوحدها
