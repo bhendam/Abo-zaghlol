@@ -32,6 +32,9 @@ test('الودجتين: نفس أرقام الشاشات، وبيتحدّثوا 
   const sum = await a.page.evaluate(() => [...HOST.book.state.idx.entities.values()].filter(e => e.kind === 'merchant').reduce((t, e) => t + (HOST.book.state.cash.get(e.entityId) || 0), 0));
   assert.equal(sum, 1545050);
   assert.deepEqual(w.orders, { total: '', list: [] });
+  // رصيد بداية بتاريخ النهارده: متأخر، ومن غير عدد أيام
+  await a.run('setEntity', { entityId: 'm9', kind: 'merchant', name: 'مبيع د' }); const day = await a.page.evaluate(() => new Date().toLocaleDateString('en-CA')); await a.run('openCash', { entityId: 'm9', amount: 100, date: day });
+  const nine = (await board(a)).buyers.list.find(b => b.who === 'مبيع د'); assert.deepEqual([nine.what, nine.late], ['متأخر · رصيد البداية', true]);
   await a.run('feedOrder', { clientId: 'c', feedTypeId: 't', kg: 2500, date: '2026-12-20' });
   w = await board(a); assert.deepEqual(w.orders, { total: '2.5 طن', list: [{ who: 'عميل أ', what: 'الحساب الشخصي · علف 25 · 20/12', num: '2.5', go: 'orders' }] });
   // طلب على مزرعة: الودجت بيقول أنهي مزرعة

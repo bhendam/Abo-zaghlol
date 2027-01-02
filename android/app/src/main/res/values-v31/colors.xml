@@ -9,7 +9,7 @@
   <color name="on_head_soft">@android:color/system_accent1_100</color>
   <color name="stripe">@android:color/system_accent1_200</color>
   <color name="strip">@android:color/system_accent1_300</color>
-  <color name="action">@android:color/system_accent1_100</color>
-  <color name="on_action">@android:color/system_accent1_900</color>
+  <color name="action">@android:color/system_accent2_100</color>
+  <color name="on_action">@android:color/system_accent2_900</color>
   <color name="late">#9a3d00</color>
 </resources>
