@@ -1,10 +1,10 @@
 // دفتر العلف اليومي: كل يوم صفحة. الأرقام من نفس دوال feed.js، ومجموع أيام أي مدة = feedNet لنفس المدة.
 import { rootOf } from './ref.js';
 import { amountOf, returnAmount, returnPrice, freightOf, tripsOf } from './feed-rules.js';
-import { supply } from './feed.js';
+import { supply, lineIdOf } from './feed.js';
 
 const OUT = ['feed_sale', 'feed_return', 'feed_clear', 'feed_waste'], IN = ['feed_line', 'feed_batch'];
-const PAY = 'feed_payment', kindOf = r => OUT.includes(r.type) ? 'out' : IN.includes(r.type) ? 'in' : r.type === PAY ? 'paid' : null;
+const PAY = 'feed_payment', kindOf = r => OUT.includes(r.type) ? 'out' : IN.includes(r.type) || lineIdOf(r) ? 'in' : r.type === PAY ? 'paid' : null;
 
 // الأيام اللي ليها صفحة، الأقدم الأول: out وin وpaid كام حركة، وfeedKg العلف اللي اتباع ناقص المرتجع (من غير الخامات)
 export function feedBookDays(state) {
@@ -51,9 +51,9 @@ export function feedPage(state, date) {
     } else if (r.type === 'feed_waste') out.push({ ...base, source: r.line, feedTypeId: null, item: r.line, kg: r.kg, qty: r.qty });
     else if (r.type === PAY) { payments.push({ id: base.id, recId: r.id, supplierId: r.supplierId, amount: r.amount, note: r.note }); totals.paid += r.amount; }
     else if (r.type === 'feed_batch') { batches.push(base.id); if (r.kg) type(r.feedTypeId).in += r.kg; }
-    else if (r.type === 'feed_line') {
-      const l = F.lines.get(base.id);
-      lines.push(base.id);
+    else if (lineIdOf(r)) { // بند توريد، أو نقل مكونات جوه تشغيلة
+      const l = F.lines.get(lineIdOf(r));
+      lines.push(l.id);
       totals.supply += l.amount;
       if (l.supplierId === 'OFFICE') totals.office += l.amount;
       if (l.unpriced) totals.unpriced++;

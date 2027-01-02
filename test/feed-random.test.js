@@ -40,7 +40,7 @@ function randomFeed(seed, steps, done) {
       ['feedBatch', { date, feedTypeId, makerId: pick(['v2', undefined]), kg: pick([kg, kg, undefined]), salePrice: amount, parts: [part(), part()], extras: pick([undefined, [{ name: 'نقل', amount }, { name: 'تصنيع', kg, price: amount }]]) }], ['feedBatch', { date, feedTypeId, kg, salePrice: amount, parts: [part()] }],
       ['feedSale', { date, ...who, source, kg, price: pick([undefined, amount]), driverId: pick([undefined, 'd1']) }], ['feedSale', { date, ...who, source, kg: 1 + upTo(500), price: amount }],
       ['feedReturn', { date, saleId, kg: 1 + upTo(300) }], ...Array(4).fill(['feedSale', { date, ...who, source: raw0, ...rawQ, price: amount }]), ['feedReturn', { date, saleId: rawSale, ...(s.idx.current.get(rawSale)?.qty ? { qty: 1 + upTo(300) } : { kg: 1 + upTo(300) }) }], ['feedWaste', { date, line: raw0 }], ['cancel', { id: pick(s.live.filter(r => r.type === 'feed_return'))?.id }], ['feedClear', { date, source }], ['feedWaste', { date, line: pick([...f.lines.keys()]), ...pick([{}, { kg: 1 + upTo(500) }, { qty: 1 + upTo(500) }]) }], ['feedOrder', { date, ...who, feedTypeId, kg }],
-      ['feedCollect', { date, ...who, amount }], ['payFeedSupplier', { date, supplierId: 'v1', amount }], ['feedTrip', { date, driverId: 'd1' }],
+      ['feedCollect', { date, ...who, amount }], ['payFeedSupplier', { date, supplierId: 'v1', amount }], ['feedTrip', { date, driverId: 'd1' }], ...Array(3).fill(['feedTrip', { batchId: pick(roots('feed_batch')), driverId: pick(['d1', 'd2']), fare: amount }]), ...Array(3).fill(['edit', { id: pick(s.live.filter(r => r.batchId))?.id, fare: amount }]), ...Array(2).fill(['edit', { id: s.idx.current.get(pick(s.live.filter(r => r.batchId))?.batchId)?.id, date }]),
       ['closeFeedCycle', { date: pick([date, '2026-12-20']), ...who }], ...Array(3).fill(['sale', fishSale({ date, farmId: pick(['f1', 'f9']) })]), ...Array(3).fill(['settle', { farmId: pick(['f1', 'f9']), date: pick([undefined, date]), feedDeduct: pick([undefined, 1 + upTo(9000)]), feedDeductFarm: pick([undefined, 1 + upTo(9000)]) }]), ['feedDeduct', { settlementId, amount: 1 + upTo(90000000) }], ...Array(2).fill(['feedDeduct', { settlementId, farmAccount: pick([undefined, true]), amount: 1 + upTo(9000) }]), ['edit', { id: pick(s.live.filter(r => r.type === 'feed_deduct'))?.id, amount: 1 + upTo(20000) }],
       ['feedSale', { date, ...who, source, kg, price: amount, trips: trips() }], ...Array(4).fill(['confirmFeedTrip', ride]), ['dismissFeedTrip', ride], ...Array(2).fill(['fixFeedTrip', { id: pick(all.filter(t => ['changed', 'removed'].includes(t.status)))?.id }]), ['old', { date, ...who, source, kg, price: amount, driverId: pick(['d1', 'd2']), freight: amount }], ['edit', { id: pick(s.live.filter(r => r.type === 'feed_sale'))?.id, trips: pick([trips(), trips(), []]), note: 'س' }],
       ['edit', { id: any, amount, note: 'س' }], ['edit', { id: any, kg, note: 'س' }], ['edit', { id: any, date, note: 'س' }], ['edit', { id: any, clientId, note: 'س' }], ['edit', { id: any, farmId: pick([null, 'f1', 'f9']), note: 'س' }], ['edit', { id: any, clientId, farmId: who.farmId ?? null, note: 'س' }], ['edit', { id: any, price: amount, note: 'س' }],
@@ -64,6 +64,7 @@ function randomFeed(seed, steps, done) {
     for (const r of recs) if (r.type.startsWith('feed_') && (r.farmAccount || (r.farmId && r.type !== 'feed_deduct'))) done['farm_' + r.type] = (done['farm_' + r.type] || 0) + 1;
     for (const r of recs) if (r.replaces && r.type === 'feed_sale' && (r.farmId || '') !== (s.idx.recs.get(r.replaces).farmId || '')) done.moved = (done.moved || 0) + 1;
     for (const r of recs) { const src = s.idx.current.get(r.source || s.idx.current.get(r.saleId)?.source); if (src?.type === 'feed_line' && !src.feedTypeId) done['raw_' + r.type] = (done['raw_' + r.type] || 0) + 1; }
+    for (const r of recs) if (r.batchId) { done.haul = (done.haul || 0) + 1; if (r.replaces) done[op + '_haul'] = (done[op + '_haul'] || 0) + 1; }
     if (op === 'feedBatch' && recs[0].parts.some(p => p.qty)) done.byUnit = (done.byUnit || 0) + 1;
     // خصم أو قفل عمره ما ينزّل علف عميل تحت الصفر، وإلغاء تصفية بيرجّع خصمها للعلف بالظبط
     const after = derive(b.ledger), raised = op === 'edit' && s.idx.recs.get(input.id).type === 'feed_deduct' && recs[0].amount > s.idx.recs.get(input.id).amount;
@@ -88,12 +89,12 @@ function byHand(s) {
     if (r.type === 'feed_sale') return t + money(r) + (r.freight || 0) + sum((r.trips || []).map(x => x.freight));
     return r.type === 'feed_close' ? 0 : r.type === 'feed_return' ? t - money(r) : ['feed_collection', 'feed_deduct'].includes(r.type) ? t - r.amount : t;
   }, 0);
-  return { account, owed, sold, net: sum(of('feed_sale').map(money)) - sum(of('feed_return').map(money)) - sum(of('feed_line').map(money)), driver: id => sum(of('feed_sale').filter(r => r.driverId === id).map(r => r.freight)) + sum(of('feed_sale_trip').filter(r => r.driverId === id).map(r => r.freight)) + sum(of('feed_trip').filter(r => r.driverId === id).map(r => r.fare)) };
+  return { account, owed, sold, net: sum(of('feed_sale').map(money)) - sum(of('feed_return').map(money)) - sum(of('feed_line').map(money)) - sum(of('feed_trip').filter(r => r.batchId).map(r => r.fare)), driver: id => sum(of('feed_sale').filter(r => r.driverId === id).map(r => r.freight)) + sum(of('feed_sale_trip').filter(r => r.driverId === id).map(r => r.freight)) + sum(of('feed_trip').filter(r => r.driverId === id).map(r => r.fare)) };
 }
 
 test('كل سجل علف مقبول بيرجع بنفس الأرصدة، وبيساوي الحساب التاني', async () => {
   const done = {};
-  for (let k = 1; k <= 150; k++) {
+  for (let k = 1; k <= 220; k++) {
     const ledger = randomFeed(k * 6151, 70, done), s = derive(ledger), h = byHand(s), at = `دفتر ${k}`;
     assert.deepEqual(seen(derive(await planImport([], exportBook(await chain('', ledger))))), seen(s), at);
     for (const id of ['v1', 'v2']) { assert.equal(s.feed.suppliers.get(id) || 0, h.owed(id), at); assert.equal(feedSupplier(s, id).closing, h.owed(id), at); }
@@ -132,5 +133,5 @@ test('كل سجل علف مقبول بيرجع بنفس الأرصدة، وبي�
     feedAlerts(s);
     bookAgrees(s); // صفحات الدفتر اليومي
   }
-  for (const op of ['feedBill', 'feedLine', 'feedBatch', 'feedSale', 'feedReturn', 'feedClear', 'feedWaste', 'feedOrder', 'feedCollect', 'payFeedSupplier', 'feedTrip', 'closeFeedCycle', 'feedDeduct', 'settle', 'edit', 'cancel', 'undo', 'closed', 'raised', 'byUnit', 'trips', 'confirmFeedTrip', 'dismissFeedTrip', 'fixFeedTrip', 'old', 'counted', 'changed', 'removed', 'raw_feed_sale', 'raw_feed_return', 'farm_feed_sale', 'farm_feed_order', 'farm_feed_collection', 'farm_feed_close', 'farm_feed_deduct', 'moved']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
+  for (const op of ['feedBill', 'feedLine', 'feedBatch', 'feedSale', 'feedReturn', 'feedClear', 'feedWaste', 'feedOrder', 'feedCollect', 'payFeedSupplier', 'feedTrip', 'haul', 'edit_haul', 'closeFeedCycle', 'feedDeduct', 'settle', 'edit', 'cancel', 'undo', 'closed', 'raised', 'byUnit', 'trips', 'confirmFeedTrip', 'dismissFeedTrip', 'fixFeedTrip', 'old', 'counted', 'changed', 'removed', 'raw_feed_sale', 'raw_feed_return', 'farm_feed_sale', 'farm_feed_order', 'farm_feed_collection', 'farm_feed_close', 'farm_feed_deduct', 'moved']) assert.ok(done[op] > 5, `${op}: ${done[op]}`);
 });

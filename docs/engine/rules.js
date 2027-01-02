@@ -19,7 +19,7 @@ const SHAPES = {
   entity: { entityId: 'text', kind: 'text', name: 'text', clientId: 'any?', place: 'text?', phone: 'text?', phones: 'names?', manager: 'text?', price: 'pos?', farmPrice: 'zero?', business: 'text?', fare: 'pos?', farmFare: 'zero?', isDefault: 'bool?', maker: 'bool?', noIce: 'bool?', num: 'ratio?', den: 'ratio?', archived: 'bool?', deleted: 'bool?' },
   company: { name: 'text?', phone: 'any?', logo: 'any?' },
   cycle_open: { farmId: 'farm' },
-  settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?', num: 'ratio?', den: 'ratio?', boxCounts: 'counts?', iceCounts: 'counts?', farmItems: 'names?', companyItems: 'names?', discountReasons: 'names?', plus: 'names?', feedOverPct: 'ratio?', feedInSettle: 'bool?', feedItems: 'names?', feedOfficeItems: 'names?', feedUnits: 'units?', feedHaulItems: 'names?' },
+  settings: { driverDay: 'zero?', iceDay: 'zero?', lateDays: 'pos?', backupWarn: 'pos?', backupAuto: 'pos?', num: 'ratio?', den: 'ratio?', boxCounts: 'counts?', iceCounts: 'counts?', farmItems: 'names?', companyItems: 'names?', discountReasons: 'names?', plus: 'names?', feedOverPct: 'ratio?', feedInSettle: 'bool?', feedItems: 'names?', feedOfficeItems: 'names?', feedUnits: 'units?', feedHaulItems: 'names?', feedPlus: 'names?' },
   sale: { farmId: 'farm', merchantId: 'merchant', driverId: 'driver?', boxes: 'zero', empties: 'pos?', amount: 'zero', lateTo: 'text?' }, // empties: بكش فارغ راح مع الفاتورة على نفس العربية، فوق boxes
   collection: { merchantId: 'merchant', amount: 'pos' },
   discount: { merchantId: 'merchant', amount: 'pos', kind: 'text' },
@@ -67,11 +67,11 @@ const LOCK_FREE = ['entity', 'company', 'settings', 'day_delivery', 'agreement',
 export const newIndex = () => ({ recs: new Map(), order: new Map(), dead: new Set(), current: new Map(), entities: new Map(), covered: new Map(), cycles: new Map(), lateSales: new Map(), lateCosts: new Map(), dayConfirms: new Map(), reasons: new Map(), openings: new Map(), confirms: new Map(), terms: new Map(), diffs: new Map(), paidFixes: [], at: new Map(), company: {}, settings: {}, shapes: new Map(), ignored: new Map(), lastId: null, lockedUntil: '', undone: new Set(), lastOp: null });
 
 const COMPANY = ['name', 'phone', 'logo'], DAYS = ['driverDay', 'iceDay'];
-// بداية الإعدادات. النسبة الفاضية معناها ٤ على ٩٦، و plus الفاضية معناها ترتيب الشاشة
+// بداية الإعدادات. النسبة الفاضية معناها ٤ على ٩٦، و plus و feedPlus (زر + في العلف) الفاضية معناها ترتيب الشاشة
 const DEFAULTS = { driverDay: 4, iceDay: 5, lateDays: 7, backupWarn: 10, backupAuto: 20, num: 4, den: 96, boxCounts: [70, 84, 60], iceCounts: [60, 70, 90],
   farmItems: ['عمال', 'نثريات'], companyItems: ['إيجار', 'مرتبات', 'كهربا', 'بنزين', 'أخرى'], discountReasons: ['سماح', 'خصم بضاعة', 'فرق حساب'], plus: [],
   feedOverPct: 2, feedInSettle: false, feedItems: ['دُرة', 'صويا', 'شكاير', 'أجرة تصنيع'], feedOfficeItems: ['نقل مكونات', 'مواصلات', 'مصاريف شخصية'], feedUnits: [],
-  feedHaulItems: null }; // أسامي بنود النقل. فاضية يعني المالك لسه ما علّمش، والشاشة بتبدأ من الاسم
+  feedHaulItems: null, feedPlus: [] }; // feedHaulItems: أسامي بنود النقل، وفاضية يعني المالك لسه ما علّمش، والشاشة بتبدأ من الاسم
 const SETTINGS = Object.keys(DEFAULTS);
 // كل حقل بآخر قيمة ليه في ترتيب السجل، مش بالساعة لأنها ممكن تكون غلط. وتغيير التليفون مايكررش اللوجو
 function latest(into, keys, r) { for (const k of keys) if (r[k] !== undefined) into[k] = r[k]; }

@@ -9,7 +9,7 @@ import { buyerAges } from './buyers.js';
 import { clientsTable } from './clients.js';
 import { WH } from './rules.js';
 import { OFFICE, amountOf, returnAmount, returnPrice, freightOf, tripsOf, isRest } from './feed-rules.js';
-import { feedNet, feedTrips, feedClient, feedAccounts, feedSupplier } from './feed.js';
+import { HAUL, feedNet, feedTrips, feedClient, feedAccounts, feedSupplier } from './feed.js';
 
 const egp = v => v === null || v === undefined ? null : v / 100 || 0;
 const T = t => [t, 'text'], N = t => [t, 'num'], D = t => [t, 'date'];
@@ -149,14 +149,14 @@ function feed(x) {
         return [...dated(r), back ? 'مرتجع' : 'توزيع', name(d.clientId), account(d.clientId, d.farmId), g.item, g.kind, g.date, g.from, sign * qty, unit, egp(back ? returnPrice(s.idx, r) : r.price), egp(amount), egp(freight), egp(amount + freight), back ? '' : [...new Set(tripsOf(r).map(t => name(t.driverId)))].join('، '), r.note || ''];
       }) },
     { key: 'supply', name: 'توريد العلف', about: 'كل بند من كل مورد بكميته وسعره', cols: [...day, T('المورد'), T('البند'), T('نوع البند'), N('الكمية'), T('الوحدة'), N('سعر الوحدة'), N('المبلغ'), T('السعر مسجّل'), T('بند نقل'), T('ضمن فاتورة'), T('بيان')],
-      rows: () => lines.map(l => { const [qty, unit] = sized(l.kg, l.qty, l.unit); return [...dated(l), who(l.supplierId), l.feedTypeId ? name(l.feedTypeId) : l.name, l.feedTypeId ? 'علف جاهز' : l.unit === 'money' ? 'خدمة أو مصروف' : 'خامة', qty, unit, qty ? egp(l.price) : null, l.unpriced ? null : egp(l.amount), l.unpriced ? 'بدون سعر' : 'نعم', haul.has(l.name) ? 'نعم' : '', l.billId ? 'نعم' : '', l.note || '']; }) },
+      rows: () => lines.map(l => { const [qty, unit] = sized(l.kg, l.qty, l.unit); return [...dated(l), who(l.supplierId), l.feedTypeId ? name(l.feedTypeId) : l.name, l.feedTypeId ? 'علف جاهز' : l.unit === 'money' ? 'خدمة أو مصروف' : 'خامة', qty, unit, qty ? egp(l.price) : null, l.unpriced ? null : egp(l.amount), l.unpriced ? 'بدون سعر' : 'نعم', l.haul || haul.has(l.name) ? 'نعم' : '', l.billId ? 'نعم' : '', l.note || '']; }) },
     { key: 'batches', name: 'التشغيلات', about: 'المنتج والتكلفة والمباع والباقي', cols: [...day, T('نوع العلف'), T('المصدر'), T('المصنع أو المورد'), N('المنتج بالطن'), N('التكلفة'), N('تكلفة الطن'), N('سعر البيع المقترح'), N('المباع بالطن'), N('المرتجع بالطن'), N('تسوية بالطن'), N('الباقي بالطن'), N('قيمة المباع'), T('الحالة'), T('التكلفة كاملة'), T('المكونات'), T('بيان')],
       rows: () => [...F.sources.values()].filter(inside).map(b => [...dated(b), name(b.feedTypeId), b.kind === 'batch' ? 'تشغيلة' : 'علف جاهز', who(b.makerId || b.supplierId), b.made / 1000, egp(b.cost), egp(b.perTon), egp(b.salePrice), b.sold / 1000, b.returned / 1000, b.cleared / 1000, b.left / 1000, egp(b.revenue), { making: 'لم تخرج', available: 'فيها باقي', done: 'انتهت' }[b.status], b.incomplete ? 'لا' : 'نعم',
-        (b.parts || []).map(p => { const l = all.feed.lines.get(p.line), [n, u] = sized(p.kg, p.qty, l?.unit); return `${l?.name || ''}${n ? ` ${n} ${u}` : p.amount ? ` ${egp(p.amount)} جنيه` : isRest(p) && l?.unit !== 'money' ? ' (الباقي كله)' : ''}`; }).concat((b.extras || []).map(e => e.name)).join('، '), b.note || '']) },
+        (b.parts || []).map(p => { const l = all.feed.lines.get(p.line), [n, u] = sized(p.kg, p.qty, l?.unit); return `${l?.name || ''}${n ? ` ${n} ${u}` : p.amount ? ` ${egp(p.amount)} جنيه` : isRest(p) && l?.unit !== 'money' ? ' (الباقي كله)' : ''}`; }).concat((b.hauls || []).map(h => `${HAUL} مع ${name(h.driverId)}`), (b.extras || []).map(e => e.name)).join('، '), b.note || '']) },
     { key: 'trips', name: 'رحلات العلف', about: 'كل رحلة بسائقها وعميلها وأجرتها', cols: [...day, T('السائق'), T('نوع الرحلة'), T('العميل'), T('المزرعة'), N('الكمية بالطن'), N('على العميل'), N('محسوب للسائق'), T('الحالة'), T('بيان')],
       rows: () => [
         ...feedTrips(s, period).map(t => [...dated(t), name(t.driverId), name(t.routeId), name(t.clientId), account(t.clientId, t.farmId), t.kg ? t.kg / 1000 : null, t.status === 'removed' ? null : egp(t.freight), t.status === 'pending' || t.status === 'dismissed' ? null : egp(t.was?.freight ?? t.freight), TRIP[t.status], '']),
-        ...of('feed_trip').map(r => [...dated(r), name(r.driverId), name(r.routeId), '', '', null, null, egp(r.fare), 'رحلة مستقلة', r.note || '']),
+        ...of('feed_trip').map(r => [...dated(r), name(r.driverId), name(r.routeId), '', '', null, null, egp(r.fare), r.batchId ? 'نقل مكونات تشغيلة' : 'رحلة مستقلة', r.note || '']),
       ].sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0) },
     { key: 'collections', name: 'تحصيل العلف', about: 'دفعات العملاء والخصم من التصفيات', cols: [...day, T('العميل'), T('المزرعة'), T('النوع'), N('المبلغ'), T('بيان')],
       rows: () => of('feed_collection', 'feed_deduct', 'feed_close').map(r => { const deduct = r.type === 'feed_deduct', client = deduct ? E.get(r.farmId).clientId : r.clientId; return [...dated(r), name(client), account(client, deduct ? r.farmAccount && r.farmId : r.farmId), deduct ? 'خصم من تصفية سمك' : r.type === 'feed_close' ? 'إغلاق الحساب' : 'تحصيل', egp(r.amount), r.note || '']; }) },

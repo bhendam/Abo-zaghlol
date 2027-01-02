@@ -27,7 +27,9 @@ export const FEED_SHAPES = {
   feed_waste: { line: 'text', kg: 'pos?', qty: 'pos?' }, // خامة خرجت من غير تشغيلة: هالك أو نقص. التوريد وحساب المورد زي ما هم
   feed_order: { clientId: 'client', farmId: 'farm?', feedTypeId: 'feed_type', kg: 'pos' },
   feed_collection: { clientId: 'client', farmId: 'farm?', amount: 'pos' },
-  feed_trip: { driverId: 'driver', routeId: 'route?', fare: 'pos' },
+  /* رحلة مكونات. من غير batchId: على السواق بس، وتمنها في التوريد بيتكتب باليد.
+     batchId نقل مكونات مكتوب جوه تشغيلة: نفس الحركة على السواق، وبند على «المكتب» في التوريد، وفي تكلفة التشغيلة (كلام المالك ٢٠٢٧-٠١-٠٢) */
+  feed_trip: { driverId: 'driver', routeId: 'route?', fare: 'pos', batchId: 'text?' },
   feed_close: { clientId: 'client', farmId: 'farm?', amount: 'int' }, // اتحاسبنا بره البرنامج. amount الباقي وقتها
   feed_deduct: { settlementId: 'text', farmId: 'farm', farmAccount: 'bool?', amount: 'pos' }, // خصم من تصفية سمك. farmId المزرعة اللي اتصفّت، وfarmAccount الخصم من حساب علفها هي مش الشخصي
 };
@@ -118,6 +120,7 @@ const find = (x, id, type, what) => { const r = x.current.get(id); return r?.typ
 const all = (x, f) => [...x.current.values()].filter(f);
 const batchesOf = (x, line) => all(x, r => r.type === 'feed_batch' && r.parts.some(p => p.line === line));
 const movesOf = (x, source) => all(x, r => (r.type === 'feed_sale' || r.type === 'feed_clear') && r.source === source);
+const haulsOf = (x, batch) => all(x, r => r.type === 'feed_trip' && r.batchId === batch);
 const wastesOf = (x, line) => all(x, r => r.type === 'feed_waste' && r.line === line);
 const returnsOf = (x, sale) => all(x, r => r.type === 'feed_return' && r.saleId === sale);
 const used = (message, recs) => { if (recs.length) fail('USED', message, { ids: recs.map(r => r.id) }); };
@@ -243,7 +246,11 @@ export const FEED_EXTRA = {
   },
   feed_order: ownFarm,
   feed_collection: sameCycle,
-  feed_trip: feedRoute,
+  feed_trip(x, r) {
+    feedRoute(x, r);
+    if (r.replaces && x.recs.get(r.replaces).batchId !== r.batchId) fail('FIELD', 'النقل مربوط بتشغيلته. الغيه وسجّله من جديد');
+    if (r.batchId && find(x, r.batchId, 'feed_batch', 'التشغيلة').date !== r.date) fail('FIELD', 'يوم النقل من التشغيلة نفسها');
+  },
   feed_close(x, r) {
     sameCycle(x, r);
     const { left, count, after } = leftAt(x, accountOf(x, r), keyOf(x, r));
@@ -283,9 +290,9 @@ export function checkFeedVoid(x, t) {
   if (t.type === 'feed_return') keepBack(x, x.current.get(t.saleId), sizeOf(t));
   if (t.type === 'feed_bill') used('الفاتورة فيها بنود', all(x, r => r.type === 'feed_line' && r.billId === root));
   else if (t.type === 'feed_line') used('البند متاخد في تشغيلة أو اتوزّع منه أو خرج منه هالك', [...batchesOf(x, root), ...movesOf(x, root), ...wastesOf(x, root)]);
-  else if (t.type === 'feed_batch') used('التشغيلة اتوزّع منها', movesOf(x, root));
+  else if (t.type === 'feed_batch') { used('التشغيلة اتوزّع منها', movesOf(x, root)); used('التشغيلة فيها نقل مكونات', haulsOf(x, root)); }
   else if (t.type === 'feed_sale') used('التوزيعة عليها مرتجع. الغيه الأول', returnsOf(x, root));
   else if (t.type === 'feed_close' && closesOf(x, accountOf(x, t)).at(-1).r !== t) fail('FEED_CLOSED', 'آخر قفل بس هو اللي يتلغي');
 }
 // روابط حركة راجعة من نسخة
-export const feedLinks = r => [r.billId, r.source, r.saleId, r.type === 'feed_waste' && r.line, ...(r.parts || []).map(p => p.line)];
+export const feedLinks = r => [r.billId, r.batchId, r.source, r.saleId, r.type === 'feed_waste' && r.line, ...(r.parts || []).map(p => p.line)];
