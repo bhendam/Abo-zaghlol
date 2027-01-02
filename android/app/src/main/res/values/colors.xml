@@ -1,0 +1,15 @@
+<!-- ألوان الودجت قبل أندرويد 12: ألوان البرنامج -->
+<resources>
+  <color name="card">#ffffff</color>
+  <color name="text">#12262b</color>
+  <color name="muted">#4d6268</color>
+  <color name="line">#d5dfe1</color>
+  <color name="head">#0b5563</color>
+  <color name="on_head">#ffffff</color>
+  <color name="on_head_soft">#d3e6ea</color>
+  <color name="stripe">#ffc24d</color>
+  <color name="strip">#8fb6be</color>
+  <color name="action">#d3e6ea</color>
+  <color name="on_action">#0b3f4a</color>
+  <color name="late">#9a3d00</color>
+</resources>

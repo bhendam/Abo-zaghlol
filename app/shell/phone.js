@@ -42,7 +42,7 @@ export function boards({ state, ages, at, hide = false, days }) {
     at,
     buyers: {
       total: money(owe.reduce((t, b) => t + b.v, 0)),
-      list: owe.map(({ id, v }) => { const a = ages.get(id); return { who: name(id), what: v < 0 ? 'له رصيد' : a?.late ? `متأخر ${days(a.older.days)}` : '', num: money(v), go: 'st|' + id, ...(v > 0 && { collect: 'coll|' + id }) }; }),
+      list: owe.map(({ id, v }) => { const a = ages.get(id); return { who: name(id), what: v < 0 ? 'له رصيد' : a?.late ? `متأخر ${days(a.older.days)}` : '', num: money(v), go: 'st|' + id, ...(v > 0 && a?.late && { late: true }), ...(v > 0 && { collect: 'coll|' + id }) }; }),
     },
     orders: { total: orders.length ? say(orders.reduce((t, o) => t + o.left, 0) / 1000) + ' طن' : '', list: orders.map(o => ({ who: name(o.clientId), what: `${orderOn(state, o)}${name(o.feedTypeId)} · ${+o.date.slice(8)}/${+o.date.slice(5, 7)}`, num: say(o.left / 1000), go: 'orders' })) },
   };

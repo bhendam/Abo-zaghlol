@@ -28,7 +28,7 @@ test('الودجتين: نفس أرقام الشاشات، وبيتحدّثوا 
   const c = await android(), a = await app(c, s.url + '', {}); await book(a);
   let w = await board(a);
   assert.deepEqual(w.buyers.list.map(x => [x.who, x.num, x.go, x.collect]), [['مبيع أ', '12,500', 'st|m1', 'coll|m1'], ['مبيع ب', '3,000.5', 'st|m2', 'coll|m2'], ['مبيع ج', '−50', 'st|m3', undefined]]);
-  assert.equal(w.buyers.total, '15,450.5'); assert.match(w.buyers.list[0].what, /^متأخر \d+ (يوم|أيام|يومًا)/); assert.match(w.at, /آخر تحديث/);
+  assert.equal(w.buyers.total, '15,450.5'); assert.match(w.buyers.list[0].what, /^متأخر \d+ (يوم|أيام|يومًا)/); assert.match(w.at, /آخر تحديث/); assert.equal(w.buyers.list[0].late, true);
   const sum = await a.page.evaluate(() => [...HOST.book.state.idx.entities.values()].filter(e => e.kind === 'merchant').reduce((t, e) => t + (HOST.book.state.cash.get(e.entityId) || 0), 0));
   assert.equal(sum, 1545050);
   assert.deepEqual(w.orders, { total: '', list: [] });

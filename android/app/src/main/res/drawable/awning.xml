@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- حرف مظلة الشادر، زي أيقونة البرنامج. بيتكرر بعرض الودجت -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item><bitmap android:src="@drawable/awning_a" android:tint="@color/head" android:tileModeX="repeat" android:tileModeY="clamp"/></item>
+  <item><bitmap android:src="@drawable/awning_b" android:tint="@color/stripe" android:tileModeX="repeat" android:tileModeY="clamp"/></item>
+</layer-list>

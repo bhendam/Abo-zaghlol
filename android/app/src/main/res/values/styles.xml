@@ -1,8 +1,5 @@
 <resources>
   <color name="teal">#0b5563</color>
-  <color name="card">#ffffff</color>
-  <color name="text">#12262b</color>
-  <color name="muted">#4d6268</color>
   <style name="App" parent="android:Theme.Material.Light.NoActionBar">
     <item name="android:windowBackground">@color/teal</item>
     <item name="android:colorPrimary">@color/teal</item>
