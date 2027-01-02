@@ -142,11 +142,30 @@ test('تقرير اليوم وتقرير التشغيلة: كل يوم وكل م
   for (const [d, x] of Object.entries(days)) { await a.feed.locator('input[data-r=rd]').fill(d); await a.page.waitForTimeout(30); assert.deepEqual(await big(), [x.dis / 100, x.sup / 100], d); }
   await W('rch', 'one');
   for (const [id, x] of Object.entries(src)) {
-    await a.feed.locator('[data-w=rbo]').click(); await W('rb', id);
+    await a.feed.locator('[data-w=rbo]').click(); await W('rb', id); await W('rop', 's');
     const [rev, all, kg] = await big(); assert.deepEqual([rev, all, kg], [x.dis / 100, (x.dis + x.fr) / 100, x.kg / 1000], id); // بدون النقل، وبالنقل، والطن
+    // قسم التكاليف: الإجمالي هو تكلفة السجل، وهو مجموع بنوده
+    await W('rop', 'c'); const cost = await a.page.evaluate(id => HOST.book.state.feed.sources.get(id).cost / 100, id);
+    assert.equal((await big())[0], cost, id);
   }
+  await W('rop', '');
   await a.F('[data-w=pdf]:visible'); await a.feed.locator('canvas').first().waitFor();
   const [f] = await Promise.all([a.page.waitForEvent('download'), a.F('[data-w=pds]:visible')]); assert.equal(fs.readFileSync(await f.path()).subarray(0, 5).toString(), '%PDF-');
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
+
+test('تأكيد كل رحلات العلف: عملية واحدة في السجل، والمشالة تفضل مستنية، والتراجع يرجّع الكل', { timeout: 90000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); await a.quiet(); };
+  const x = await a.page.evaluate(() => { const st = HOST.book.state, r = st.live.filter(r => r.type === 'feed_sale').at(-1), d = [...st.idx.entities].filter(([, e]) => e.kind === 'driver' && !e.archived).slice(0, 2).map(([id]) => id); return { source: r.source, clientId: r.clientId, price: r.price, d }; });
+  const day = await a.page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+  await a.run('feedSale', { clientId: x.clientId, source: x.source, kg: 1000000, price: x.price, date: day, trips: [{ driverId: x.d[0], freight: 51700 }, { driverId: x.d[1], freight: 93100 }, { driverId: x.d[1], freight: 93100 }] }, {});
+  const pend = () => a.page.evaluate(() => HOST.engine.feedTrips(HOST.book.state, { status: 'pending' }).map(t => [t.driverId, t.freight, t.date])), cash = async () => [await a.cash(x.d[0]), await a.cash(x.d[1])];
+  const p0 = await pend(), c0 = await cash(), marks = async () => (await a.ledger()).filter(r => r.type === 'feed_sale_trip').length, m0 = await marks(), n = p0.length; assert.ok(n >= 3);
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'home'); await W('sec', 'tr'); await W('tca');
+  const row = a.feed.locator('.tcr'), off = row.filter({ hasText: '517' }).first(); assert.equal(await row.count(), n); await off.click(); await a.page.waitForTimeout(450); await W('tcs'); await a.page.waitForTimeout(200);
+  const left = await pend(); assert.equal(left.length, 1); assert.equal(left[0][1], 51700); assert.equal(await marks(), m0 + n - 1);
+  const add = d => p0.reduce((t, p, i) => t + (p[0] === d ? p[1] : 0), 0) - (d === x.d[0] ? 51700 : 0); assert.deepEqual((await cash()).map((v, i) => v - c0[i]), x.d.map(d => add(d) / 100), 'كل أجرة مرة واحدة على سائقها');
+  await W('undo'); await a.page.waitForTimeout(200); assert.deepEqual(await pend(), p0); assert.deepEqual(await cash(), c0);
   assert.deepEqual(a.errors, []); await a.c.close();
 });
 

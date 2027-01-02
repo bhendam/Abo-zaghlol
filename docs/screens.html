@@ -481,6 +481,15 @@ main>.swh{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 14px;
 .dsh .k-warn :is(.cn0,.cn){background:var(--bc);color:light-dark(#fff,#241203);border-radius:9px;min-width:30px;padding:1px 8px;text-align:center}
 .dsh .k-drv .rw small .tw{color:var(--wa)}
 
+/* ---- تأكيد الكل ---- */
+.caq button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;margin:8px 0 10px;border-radius:10px;font-size:16px;font-weight:700;background:var(--p);color:var(--po)}.caq .i{width:20px;height:20px}
+.c .ca{--g:var(--p)}.c .ovw .ca{height:88%}.c .ovw .ca .bd{flex:1;min-height:0;overflow-y:auto;padding:4px 14px 12px!important}
+.cag{border-inline-start:6px solid var(--bs);padding-inline-start:10px;margin-top:12px}.cag h3{display:flex;align-items:center;gap:8px;min-height:40px;margin:0;font-size:16px;color:var(--bl);border-bottom:1px solid var(--bs)}.cag h3 .i{width:22px;height:22px}.cag h3 span{flex:1}
+.c .car{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:6px 0;text-align:start;border-bottom:1px solid var(--ln)}.c .car:last-child{border-bottom:0}.car .tx{flex:1;min-width:0}.car .tx b{display:block;font-size:16px;font-weight:600}.car small{display:block;font-size:14px;line-height:1.35;color:var(--mu)}
+.car>i{flex:none;width:26px;height:26px;border-radius:7px;border:2px solid var(--mu);display:grid;place-items:center}.car[aria-checked=true]>i{background:var(--bl);border-color:var(--bl)}.car[aria-checked=true]>i::after{content:"";width:7px;height:13px;margin-top:-3px;border:solid light-dark(#fff,#0d1417);border-width:0 3px 3px 0;transform:rotate(45deg)}
+.caa{flex:none;text-align:end}.caa b{font-size:18px}.car[aria-checked=false] :is(.tx b,.caa b){color:var(--mu);font-weight:500}.c .car:disabled{opacity:1}.car:disabled>i{border-style:dashed}
+.cano p{margin:0;padding:7px 0;border-bottom:1px solid var(--ln)}.cano p:last-child{border:0}.cano p b{font-weight:600;font-size:15px}.cano small{display:block;font-size:14px;color:var(--mu)}.cat{display:flex;gap:10px;margin:0 0 10px}.cat>div{flex:1;font-size:14px;color:var(--mu)}.cat b{display:block;text-align:right;font-size:20px;color:var(--ink)}.c .cag .mu{margin:0;padding:8px 0}.c .ca .fxb .go:disabled{opacity:.45}.c .ca .fxb .go{flex:2}
+
 /* ---- ملفات Excel ---- */
 .xlh{display:flex;align-items:center;justify-content:space-between;min-height:48px;margin-top:6px;font-size:17px}.c .xlh .cl{min-height:44px;padding:0 6px;color:var(--mu);font-weight:600;text-decoration:underline;text-underline-offset:5px}
 .c .xlw{margin:0}.c .fpc+.xlw{margin:-6px 0 -10px;font-size:15px}.xlg+.xlg{margin-top:8px}.xlls{padding:0 10px}.xlg .bl .i{width:20px;height:20px}
@@ -1422,7 +1431,7 @@ Object.assign(X2,{ig(v){const i=v.lastIndexOf('|'),k=v.slice(0,i);igSet(k,+v.sli
 
 // ---- الحركة المحفوظة مقفولة: الضغط عليها بيعرضها للقراءة، و«تعديل» هو اللي بيفتح الفورم ----
 // الناقصة (فاتورة من غير مبلغ، أو وارد مستني الفرز) لسه ماخلصتش، فبتفتح على خانتها على طول
-let vwR=id=>X.live.find(r=>r.id==id),opnQ=r=>r.type=='sale'&&!r.amt||!!r.w;
+let vwR=id=>X.live.find(r=>r.id==id);const opnQ=r=>r.type=='sale'&&!r.amt||!!r.w;
 let vwL=r=>{const o=opOf(r),[a,b]=ends(r),M=OPS[o]?.m,W={farm:'المزرعة',merch:'المبيع',driver:'السائق',ice:'المصنع'},P=x=>isP(x)?[[W[kd(x)]||'الجهة',nm(x)]]:[],n=(t,v,u='')=>[t,`${m$(v)}${u&&' '+u}`,1],J='جنيه';
  const L=r.type=='open'?[...(r.p=='WH'?[]:P(r.p)),...(r.amt?[n('المبلغ',r.amt,J)]:[]),...(r.boxes?[n('البكش',r.boxes)]:[]),...(r.bad?[n('منه تالف',r.bad)]:[])]:
  r.type=='sale'?[...P(r.f),...P(r.m),n('عدد البكش',r.boxes),...(r.emp?[n('بكش فارغ',r.emp),n('إجمالي البكش',r.boxes+r.emp)]:[]),n('إجمالي البيعة',r.amt,J),n('سعر البكشة',Math.round(r.amt/r.boxes),J)]:
@@ -1437,6 +1446,32 @@ let vwL=r=>{const o=opOf(r),[a,b]=ends(r),M=OPS[o]?.m,W={farm:'المزرعة',m
 let vwC=(k,n)=>/^(المزرعة|العميل)$/.test(k)?'farm':k=='المبيع'?'mer':/^(السائق|الناقل)$/.test(k)?'drv':k=='المصنع'?'fac':n?'num':k=='ملاحظة'?'day':'what';
 let vwPg=()=>{const r=vwR(S.vw);if(!r)return'';const o=opOf(r),s=S4.includes(r.type)&&sOfR(r),t=['open','adv'].includes(r.type)?TYPE[r.type]:o=='oth'?opN(r):OPS[o].t;return`<div class="fl vw g-${o=='oth'?'bk':grp(o)}" role="dialog" aria-label="${t}"><div class="et"><h2>${t} <small class="n">${dm(r.date)}</small></h2></div><div class="bd"><dl>${vwL(r).map(([k,v,n])=>`<div class="k-${vwC(k,n)}"><dt>${k}</dt><dd${n?' class="nn"':''}>${esc(v)}</dd></div>`).join('')}</dl>${s?`<p class="mu">ضمن تصفية ${dm(s.date)}.</p>`:''}</div><div class="ft"><div class="fxb">${B('edit',r.id,'تعديل','go')}${r.type=='open'?'':B('dlq',r.id,'حذف','rd')}${B('vwx','','رجوع')}</div></div></div>`};
 Object.assign(X2,{vw(id){const r=vwR(id);if(!r)return;if(opnQ(r))return X2.edit(id);if(r.type=='settle'){S.fnd=0;return X2.arcv(X.rt(r))}S.vw=id;S.enter=1;toast=null},vwx(){S.vw=0}});
+// ---- تأكيد الكل: قايمة واحدة بالمبالغ، كله متعلّم، وأي سطر يتشال. حفظة واحدة وتراجع واحد ----
+// بيدخل اللي يتأكد زي ما هو بس. الناقص أو اللي محتاج اختيار بيفضل بره ومكتوب سببه، ومابيتأكدش بالتخمين
+// S.cx اللي اتشال التعليم من عليه. cfAll(T) بتسجّل رحلات العلف، والهيكل بيحط مكانها عمليته في نفس الحفظة
+let okE=(...L)=>L.every(id=>!id||X.E[id]&&live(X.E[id])),dOk=(f,x)=>X.days?X.days.get(f+'|'+x)?.status=='confirmed':db.L.some(r=>r.type=='dayok'&&r.f==f&&r.date==x);
+let caL=()=>{const R=rt0(),A=[],no=(g,t,w)=>A.push({g,t,w}),on=(g,k,t,x)=>A.push({g,k:g+'|'+k,t,...x});
+ tripQ().forEach(t=>{const n={n:nm(t.d),s:`${nm(t.f)} · ${dm(t.date)}`,f:t.f,date:t.date};cvd(t.f,t.date)?no('trip',n,'رحلة في تصفية سابقة'):!R.sf?no('trip',n,'رحلة بدون أجرة في الإعدادات'):!okE(t.d,t.f)?no('trip',n,'رحلة لاسم موقوف'):on('trip',[t.date,t.d,t.f],n,{d:R.sf,c:R.ff,r:{date:t.date,f:t.f,d:t.d,type:'trip',r:R.id,sf:R.sf,ff:R.ff}})});
+ ftQ().forEach(t=>{const n={n:nm(t.d),s:`${nm(t.cl)} · ${dm(t.date)}`};t.chg||t.off?no('ftrip',n,'رحلة علف تغيّرت بعد تأكيدها'):!t.amt?no('ftrip',n,'رحلة علف بدون أجرة'):on('ftrip',t.id,n,{d:t.amt,ft:t})});
+ iceQ().forEach(t=>{const s=iceS(t.f,t.date),n={n:nm(t.f),s:`${s?.q?`${m$(s.q)} بلاطة × ${m$(s.fp)} · `:''}${dm(t.date)}`,f:t.f,date:t.date};!s?.id?no('ice',n,'ثلج بدون عدد'):cvd(t.f,t.date)?no('ice',n,'ثلج في تصفية سابقة'):!s.q?no('ice',n,'ثلج بدون عدد'):!s.fp?no('ice',n,'ثلج بدون سعر للعميل'):!okE(t.f,s.i)?no('ice',n,'ثلج لاسم موقوف'):on('ice',s.id,n,{c:s.q*s.fp,r:{date:t.date,f:t.f,...cfI(s)}})});
+ // مصاريف يوم: لازم ثلجها ورحلاتها يتأكدوا معاها أو قبلها
+ const wt=(f,x)=>A.filter(a=>['trip','ice'].includes(a.g)&&a.t.f==f&&a.t.date==x);
+ dirty().forEach(t=>{const n={n:nm(t.f),s:`${dm(t.date)} · ${t.ch.slice(-2).join('، ')}`,f:t.f,date:t.date};wt(t.f,t.date).some(a=>a.w)?no('day',n,'مصاريف لها ثلج أو رحلة غير مؤكدة'):on('day',t.f+'|'+t.date,n,{r:{type:'dayok',f:t.f,date:t.date}})});
+ srtQ().forEach(r=>no('srt',{n:nm(r.from)},'بكش بانتظار الفرز'));stl().forEach(s=>no('st',{n:nm(s.f)},'تصفية تحتاج مراجعة'));
+ const off=a=>(S.cx||{})[a.k];A.forEach(a=>{if(a.g=='day'&&!a.w)a.lk=wt(a.t.f,a.t.date).some(off);a.on=!a.w&&!a.lk&&!off(a)});return A};
+let caN=()=>caL().filter(a=>!a.w).length;
+let CA=[['ice','ثلج على المزارع','ice'],['trip','رحلات السمك','drv'],['ftrip','رحلات العلف','drv'],['day','مصاريف مُعدّلة','day']];
+let caPg=()=>{const A=caL(),Y=A.filter(a=>!a.w),T=Y.filter(a=>a.on),c=sum(T,a=>a.c||0),d=sum(T,a=>a.d||0),W=new Map();A.filter(a=>a.w).forEach(a=>W.set(a.w,[...(W.get(a.w)||[]),a.t.n]));
+ const am=a=>a.g=='day'?'':`<span class="caa"><b class="n">${m$(a.g=='ice'?a.c:a.d)}</b>${a.g=='trip'&&a.c!=a.d?`<small>على المزرعة <span class="n">${m$(a.c)}</span></small>`:''}</span>`;
+ return`<div class="fl ca" role="dialog" aria-label="تأكيد الكل"><div class="et"><h2>تأكيد الكل</h2></div><div class="bd">${CA.map(([g,t,k])=>{const L=Y.filter(a=>a.g==g);return L.length?`<section class="cag k-${k=='ice'?'fac':k}"><h3>${I({ice:'ice',trip:'truck',ftrip:'truck',day:'cal'}[g])}<span>${t}</span><b class="n">${L.filter(a=>a.on).length}${L.every(a=>a.on)?'':` من ${L.length}`}</b></h3>${L.map(a=>`<button type="button" class="car" role="checkbox" aria-checked="${a.on}" ${a.lk?'disabled':''} data-a="cax" data-v="${esc(a.k)}"><i></i><span class="tx"><b>${esc(a.t.n)}</b><small>${a.lk?'أكّد ثلج اليوم ورحلاته أولًا':esc(a.t.s)}</small></span>${am(a)}</button>`).join('')}${g=='day'?'<p class="mu">مبالغها محسوبة بالفعل.</p>':''}</section>`:''}).join('')}${W.size?`<section class="cag k-day cano"><h3><span>لا تدخل في التأكيد</span><b class="n">${A.length-Y.length}</b></h3>${[...W].map(([w,L])=>{const U=[...new Set(L)];return`<p><b>${w}${L.length>1?` <span class="n">(${L.length})</span>`:''}</b><small>${U.slice(0,4).map(esc).join('، ')}${U.length>4?` و${U.length-4} غيرها`:''}</small></p>`}).join('')}</section>`:''}</div><div class="ft">${toast&&!toast.u?`<p class="wn" role="alert">${esc(toast.t)}</p>`:''}<div class="cat"><div>على المزارع<b class="n">${m$(c)}</b></div><div>للسائقين<b class="n">${m$(d)}</b></div></div><div class="fxb">${B('cago','',T.length?`تأكيد ${m$(T.length)}`:'تأكيد','go',T.length?'':'disabled')}${B('vwx','','رجوع')}</div></div></div>`};
+{const r0=vwR,p0=vwPg,c0=cfPg;vwR=id=>id=='#all'?caN():r0(id);vwPg=()=>S.vw=='#all'?caPg():p0();
+ cfPg=()=>{const n=caN();return(n>1?`<div class="caq">${B('ca','',`${I('ok')}تأكيد الكل <span class="n">(${n})</span>`)}</div>`:'')+c0()}}
+let cfAll=T=>T.forEach(a=>db.L.push({id:uid(),op:uid(),date:a.ft.date,d:a.ft.d,cl:a.ft.cl,ft:a.ft.id,type:'trip',r:a.ft.r,sf:a.ft.amt,ff:0}));
+Object.assign(X2,{ca(){S.cx={};S.vw='#all';S.enter=1;toast=null},cax(k){const o=S.cx={...S.cx};o[k]?delete o[k]:o[k]=1;toast=null},
+ cago(){const A=caL(),T=A.filter(a=>a.on),P=T.filter(a=>a.r);if(!T.length)return;
+  // يوم كان متأكد ودخله ثلج أو رحلة من هنا: يتأكد معاهم، وإلا يرجع في القايمة بعد «تأكيد الكل». لو باقي منه حاجة يفضل
+  const D=new Map(P.filter(a=>a.g!='day').map(a=>[a.t.f+'|'+a.t.date,a.t]));for(const[k,t]of D)if(dOk(t.f,t.date)&&!P.some(a=>a.k=='day|'+k)&&!A.some(a=>['trip','ice'].includes(a.g)&&!a.on&&a.t.f==t.f&&a.t.date==t.date))P.push({r:{type:'dayok',f:t.f,date:t.date}});
+  mark=db.L.length;P.forEach(a=>db.L.push({id:uid(),op:uid(),...a.r}));cfAll(T.filter(a=>a.ft));S.vw=0;S.cx={};calc();store();say(`تم تأكيد ${m$(T.length)}`)}});
 
 // ---- الخطوة صف واحد: عمود عنوان ملوّن، وجنبه محتواها على أرضية من نفس اللون. اللون بمعنى الحاجة، وثابت في كل العمليات ----
 Object.assign(IC,{tel:'M9 4l4 7-3 3c1 3 4 6 7 7l3-3 7 4c0 4-2 6-5 6C12 28 4 20 4 9c0-3 2-5 5-5z',who:'M16 14a5 5 0 100-10 5 5 0 000 10zM5 28c0-7 4-10 11-10s11 3 11 10',shop:'M5 12l3-7h16l3 7M7 12v15h18V12M5 12h22M13 27v-8h6v8',trk:'M2 8h17v14H2zM19 12h6l5 5v5H19M8 26a3 3 0 100-6 3 3 0 000 6zM23 26a3 3 0 100-6 3 3 0 000 6z',num:'M7 12h18M7 20h18M14 5l-3 22M21 5l-3 22',tag:'M5 5h11l12 12-11 11L5 16zM11 11v.1',find:IC.find||'M14 23a9 9 0 100-18 9 9 0 000 18zM21 21l6 6'});
@@ -1607,6 +1642,8 @@ const runOp=(op,input)=>{tx=H.book.begin();tx.add([{op,input}]);take(tx.ledger,t
 X2.ftq=v=>{const i=v.lastIndexOf('|'),id=v.slice(0,i),y=v.slice(i+1)=='y',t=ftQ().find(t=>t.id==id);if(!t)return tell('الرحلة تغيّرت. راجع القائمة.');
  if(t.chg||t.off){runOp('fixFeedTrip',{id});return say(t.off?'تم إلغاء رحلة العلف':'تم تعديل رحلة العلف')}
  runOp(y?'confirmFeedTrip':'dismissFeedTrip',{saleId:t.sale,driverId:t.d,freight:t.fr});say(y?'تم تأكيد رحلة العلف':'تم: لا توجد رحلة')};
+// «تأكيد الكل»: رحلات العلف عمليات في نفس حفظة رحلات السمك والثلج، فالتراجع بيرجّعهم كلهم
+cfAll=T=>{if(!T.length)return;sync();tx??=H.book.begin({late,close:closeAs});tx.add(T.map(({ft:t})=>({op:'confirmFeedTrip',input:{saleId:t.sale,driverId:t.d,freight:t.fr}})));take(tx.ledger,tx.state)};
 {const r0=ftR;ftR=(t,me)=>!t.chg&&!t.off?r0(t,me):`<div class="wt2 ftw"><span class="tx"><b>${me?esc(nm(t.cl)):'رحلة '+esc(nm(t.d))} <i class="fdt">علف</i></b><small>${[me?'':esc(nm(t.cl)),dm(t.was.date)].filter(Boolean).join(' · ')}<br>${t.off?`لم تعد في التوزيعة. في حسابه <b class="n">${m$(t.was.amt)}</b>`:`اتغيّرت التوزيعة بعد التأكيد: <b class="n">${m$(t.was.amt)}</b> ← <b class="n">${m$(t.now)}</b>${t.was.date!=t.date?` · ${dm(t.date)}`:''}`}</small></span>${B('ftq',t.id+'|y',t.off?'إلغاء الرحلة':'اعتماد التعديل','p1')}</div>`}
 /* المتجاهَل من التنبيهات حركة في الدفتر، فبيرجع مع النسخة وبيتلغي بالتراجع. print حالة التنبيه وقتها: لو اتغيّرت بيرجع يظهر */
 let igS=null,igM;const igE=()=>{const st=H.book.state;if(igS!=st){igS=st;const k=H.engine.alerts(st,{today:today()}).know;igM=new Map([...k.items,...k.ignored].map(a=>[a.key,a]))}return igM};
