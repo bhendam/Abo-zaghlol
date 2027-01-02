@@ -1,0 +1,15 @@
+<!-- نفسها في الوضع الغامق -->
+<resources>
+  <color name="card">@android:color/system_neutral1_900</color>
+  <color name="text">@android:color/system_neutral1_50</color>
+  <color name="muted">@android:color/system_neutral2_200</color>
+  <color name="line">@android:color/system_neutral2_700</color>
+  <color name="head">@android:color/system_accent1_700</color>
+  <color name="on_head">@android:color/system_accent1_50</color>
+  <color name="on_head_soft">@android:color/system_accent1_100</color>
+  <color name="stripe">@android:color/system_accent1_300</color>
+  <color name="strip">@android:color/system_accent1_400</color>
+  <color name="action">@android:color/system_accent1_700</color>
+  <color name="on_action">@android:color/system_accent1_50</color>
+  <color name="late">#ffb787</color>
+</resources>

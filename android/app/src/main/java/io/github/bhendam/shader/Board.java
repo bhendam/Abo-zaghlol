@@ -63,7 +63,7 @@ public abstract class Board extends AppWidgetProvider {
     // اللي في السطر بيتضاف على الأصل، فلازم الأصل يقبل الإضافة. وعنوانه التطبيق نفسه بالاسم
     Intent row = new Intent(c, MainActivity.class).setAction(MainActivity.GO).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     v.setPendingIntentTemplate(R.id.list, PendingIntent.getActivity(c, title, row, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)));
-    v.setOnClickPendingIntent(R.id.card, PendingIntent.getActivity(c, none, go(c, key), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+    v.setOnClickPendingIntent(android.R.id.background, PendingIntent.getActivity(c, none, go(c, key), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
     m.updateAppWidget(ids, v);
     m.notifyAppWidgetViewDataChanged(ids, R.id.list);
   }

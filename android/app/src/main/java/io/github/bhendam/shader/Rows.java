@@ -7,7 +7,7 @@ import android.widget.RemoteViewsService;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** سطور الودجت: {who, what, num, go} وcollect لو فيه زرار تحصيل. */
+/** سطور الودجت: {who, what, num, go} وcollect لو فيه زرار تحصيل، وlate لو متأخر. */
 public final class Rows extends RemoteViewsService {
   @Override public RemoteViewsFactory onGetViewFactory(Intent i) {
     String key = i.getData() == null ? "" : i.getData().getSchemeSpecificPart();
@@ -22,8 +22,14 @@ public final class Rows extends RemoteViewsService {
         if (o == null) o = new JSONObject();
         RemoteViews v = new RemoteViews(getPackageName(), R.layout.row);
         v.setTextViewText(R.id.who, o.optString("who"));
-        v.setTextViewText(R.id.what, o.optString("what"));
-        v.setViewVisibility(R.id.what, o.optString("what").isEmpty() ? View.GONE : View.VISIBLE);
+        // لون التأخير من ملف الألوان، عشان يتغيّر مع الفاتح والغامق من غير تحديث: فسطرين، وواحد بس ظاهر
+        boolean late = o.optBoolean("late"), plain = !late && !o.optString("what").isEmpty();
+        v.setTextViewText(late ? R.id.late : R.id.what, o.optString("what"));
+        v.setViewVisibility(R.id.what, plain ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.late, late ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.strip, late ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.strip_late, late ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.unit, "orders".equals(key) ? View.VISIBLE : View.GONE);
         v.setTextViewText(R.id.num, o.optString("num"));
         v.setOnClickFillInIntent(R.id.row, new Intent().putExtra("go", o.optString("go")));
         v.setViewVisibility(R.id.collect, o.has("collect") ? View.VISIBLE : View.GONE);
