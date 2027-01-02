@@ -14,6 +14,13 @@ function lineRow(idx, r) {
     unpriced: !!(kg || qty) && !amountOf(r), unit: r.unit || (kg ? 'kg' : 'money'), left: 0, leftAmount: 0, batches: [], wasted: 0, sold: 0, returned: 0, revenue: 0, soldCost: 0 };
 }
 
+/* نقل مكونات مكتوب جوه تشغيلة: حركة واحدة على السواق، وهنا بند على «المكتب» متاخد كله في تشغيلته.
+   haul رقم أصل الرحلة. البند ده مالوش حركة لوحده، فتعديله وإلغاؤه من الرحلة */
+export const HAUL = 'نقل مكونات';
+const haulId = r => r.type === 'feed_trip' && r.batchId ? `haul:${rootOf(r)}` : null;
+export const lineIdOf = r => r.type === 'feed_line' ? rootOf(r) : haulId(r);
+const haulRow = r => ({ ...lineRow(null, { ...r, id: r.id, name: HAUL, amount: r.fare, supplierId: OFFICE }), id: haulId(r), haul: rootOf(r), driverId: r.driverId, batches: [r.batchId] });
+
 /* توزيع البند على تشغيلاته بترتيبها: كل جزء بنصيبه من المبلغ، والجزء اللي بيقفل البند بياخد باقي القروش.
    «الباقي كله» بياخد اللي فضل بعد الأجزاء المحددة. بيرجّع تكلفة كل تشغيلة.
    المبيع زي ما هو، وبعده الهالك، بعد التشغيلات كلها، فتسجيلهم مابيغيّرش تكلفة تشغيلة.
@@ -24,7 +31,7 @@ function allocate(lines, batches, wastes) {
   for (const l of lines.values()) if (l.sold - l.returned > 0) parts.set(l.id, [...(parts.get(l.id) || []), { sale: true, p: { [l.qty ? 'qty' : 'kg']: l.sold - l.returned } }]);
   for (const w of wastes.values()) parts.set(w.line, [...(parts.get(w.line) || []), { w, p: w }]);
   for (const l of lines.values()) {
-    if (l.feedTypeId) continue;
+    if (l.feedTypeId || l.haul) continue;
     const size = sizeOf(l), mine = parts.get(l.id) || [], given = mine.reduce((t, { p }) => t + sizeOf(p), 0);
     let used = 0;
     for (const { batch, w, sale, p } of mine) {
@@ -44,14 +51,17 @@ function allocate(lines, batches, wastes) {
 }
 
 /* المخزن الافتراضي: كل تشغيلة وكل علف جاهز. status: making لسه ماطلعتش · available فاضل منها · done خلصت.
-   result نتيجة اللي اتباع منها، للعلم. التكلفة على اللي طلع بس، فالزيادة مالهاش تكلفة */
+   result نتيجة اللي اتباع منها، للعلم. hauls نقل مكوناتها { id, driverId, amount }، وhaulCost جوه cost. التكلفة على اللي طلع بس، فالزيادة مالهاش تكلفة */
 function stockOf(idx, live, lines, costs) {
   const out = new Map(), base = r => ({ id: rootOf(r), recId: r.id, date: r.date, feedTypeId: r.feedTypeId, salePrice: r.salePrice ?? null, note: r.note, made: r.kg || 0, sold: 0, returned: 0, cleared: 0, revenue: 0 });
+  const hauls = new Map();
+  for (const l of lines.values()) if (l.haul) hauls.set(l.batches[0], [...(hauls.get(l.batches[0]) || []), { id: l.haul, driverId: l.driverId, amount: l.amount }]);
   for (const r of live) {
     if (r.type === 'feed_batch') {
+      const mine = hauls.get(rootOf(r)) || [], haulCost = mine.reduce((t, h) => t + h.amount, 0);
       const extras = (r.extras || []).map(e => ({ ...e, total: amountOf(e) })), extraCost = extras.reduce((t, e) => t + e.total, 0);
-      const { cost, incomplete } = costs.get(rootOf(r)) || { cost: 0, incomplete: !extras.length };
-      out.set(rootOf(r), { ...base(r), kind: 'batch', makerId: r.makerId, supplierId: null, parts: r.parts, extras, extraCost, cost: cost + extraCost, incomplete });
+      const { cost, incomplete } = costs.get(rootOf(r)) || { cost: 0, incomplete: !extras.length && !mine.length };
+      out.set(rootOf(r), { ...base(r), kind: 'batch', makerId: r.makerId, supplierId: null, parts: r.parts, extras, extraCost, hauls: mine, haulCost, cost: cost + extraCost + haulCost, incomplete });
     }
     else if (r.type === 'feed_line' && r.feedTypeId) { const l = lines.get(rootOf(r)); out.set(l.id, { ...base(r), kind: 'ready', makerId: null, supplierId: l.supplierId, cost: l.amount, incomplete: l.unpriced }); }
   }
@@ -89,7 +99,7 @@ function openOrders(idx, live) {
 
 export function supply(idx, live) {
   const lines = new Map();
-  for (const r of live) if (r.type === 'feed_line') lines.set(rootOf(r), lineRow(idx, r));
+  for (const r of live) if (r.type === 'feed_line') lines.set(rootOf(r), lineRow(idx, r)); else if (haulId(r)) lines.set(haulId(r), haulRow(r));
   // خامة اتباعت زي ما هي: بتنقص من بندها، والمرتجع بيرجعله
   for (const r of live) {
     const sale = r.type === 'feed_sale' ? r : r.type === 'feed_return' && idx.current.get(r.saleId), l = sale && lines.get(sale.source);
@@ -186,14 +196,14 @@ export function feedSupplier(state, id, period = {}) {
   const rows = [], office = id === OFFICE;
   let after = 0, opening = 0, supplied = 0, paid = 0;
   for (const r of startFirst(state.live)) {
-    const l = r.type === 'feed_line' && state.feed.lines.get(rootOf(r));
+    const l = state.feed.lines.get(lineIdOf(r));
     const amount = l ? (l.supplierId === id ? l.amount : null) : r.supplierId !== id ? null : isStart(r) ? r.amount : r.type === 'feed_payment' ? -r.amount : null;
     if (amount === null || (!isStart(r) && r.date > (period.to || '9999'))) continue;
     if (!office) after += amount;
     if (period.from && (isStart(r) || r.date < period.from)) { opening = after; continue; }
     if (l) supplied += amount;
     if (r.type === 'feed_payment') paid += r.amount;
-    rows.push({ id: r.id, type: r.type, date: isStart(r) ? null : r.date, name: l?.name, billId: l?.billId, feedTypeId: l?.feedTypeId, kg: l?.kg, unit: l?.unit, qty: l?.qty, price: l?.price, unpriced: !!l?.unpriced, note: r.note, amount, after });
+    rows.push({ id: r.id, type: r.type, date: isStart(r) ? null : r.date, name: l?.name, ...(l?.haul && { line: l.id }), billId: l?.billId, feedTypeId: l?.feedTypeId, kg: l?.kg, unit: l?.unit, qty: l?.qty, price: l?.price, unpriced: !!l?.unpriced, note: r.note, amount, after });
   }
   return { opening, rows, supplied, paid, closing: after };
 }

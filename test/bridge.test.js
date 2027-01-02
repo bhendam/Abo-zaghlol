@@ -373,3 +373,12 @@ test('رحلة توزيعة علف متأكدة: بيانها يتعدّل من 
   k.push({ ...strip(R()), rep: R().id, date: R().date, note: 'بعد الضهر' }); assert.deepEqual([R().note, k.cash(dr)], ['بعد الضهر', 500]);
   k.push({ type: 'void', void: R().id }); assert.deepEqual([k.cash(dr), k.p.X.ftrips.length], [0, 2]);
 });
+
+test('نقل مكونات جوه تشغيلة: على السائق هنا، وتعديله وحذفه من التشغيلة بس', () => {
+  const k = kit();
+  k.engine([{ op: 'setEntity', input: { entityId: 't1', kind: 'feed_type', name: 'علف' } }, { op: 'feedBatch', input: { id: 'b1', date: D, feedTypeId: 't1', kg: 1000 } }, { op: 'feedTrip', input: { batchId: 'b1', driverId: 'd1', fare: 90000 } }]);
+  const r = k.last('trip'); assert.deepEqual([r.bt, r.sf, r.note, k.cash('d1')], [1, 900, 'نقل مكونات لتشغيلة علف', 900]);
+  assert.throws(() => k.edit('trip', { sf: 800 }), { code: 'FIELD' });
+  assert.throws(() => k.push({ type: 'void', void: r.id }), { code: 'FIELD' });
+  assert.equal(k.cash('d1'), 900);
+});

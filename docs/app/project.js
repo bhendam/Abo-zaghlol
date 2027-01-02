@@ -40,6 +40,7 @@ function trailing(list, v) {
 export const screenEntity = e => ({
   id: e.entityId, kind: KIND[e.kind], name: e.name, ...(e.archived ? { off: 1 } : {}),
   ...(e.kind === 'client' || e.kind === 'merchant' ? { ...(e.phone && { ph: e.phone }), ...(e.manager && { mg: e.manager }) } : {}),
+  ...(e.kind === 'driver' ? { ...(e.phone && { ph: e.phone }), ...(e.phones && { phs: e.phones }) } : {}),
   ...(e.kind === 'farm' ? { c: e.clientId, ...(e.noIce ? { ni: 1 } : {}) } : {}),
   ...(e.kind === 'farm' || e.kind === 'route' ? { def: e.isDefault && e.business !== 'feed' ? 1 : 0 } : {}), // الافتراضي هنا للسروح. افتراضي العلف في شاشته
   ...(e.kind === 'factory' ? { sp: L(e.price), fp: L(e.farmPrice ?? e.price) } : {}),
@@ -58,7 +59,7 @@ const REC = {
   ice: r => ({ type: 'ice', i: r.factoryId, f: r.farmId, d: r.driverId, q: r.qty, sp: L(r.supplierPrice), fp: L(r.farmPrice), ...(r.confirmed ? { ic2: 1 } : { wt: 1 }) }),
   ice_dismiss: r => ({ type: 'no', what: 'ice', f: r.farmId }),
   trip: r => ({ type: 'trip', d: r.driverId, ...(r.farmId ? { f: r.farmId } : {}), r: r.routeId, sf: L(r.supplierFare), ff: r.farmId ? L(r.farmFare) : 0 }),
-  feed_trip: r => ({ type: 'trip', wf: 1, d: r.driverId, r: r.routeId, sf: L(r.fare), ff: 0 }), // رحلة سائق للعلف: من غير مزرعة، وبره صافي السمك
+  feed_trip: r => ({ type: 'trip', wf: 1, d: r.driverId, r: r.routeId, sf: L(r.fare), ff: 0, ...(r.batchId ? { bt: 1, note: r.note || 'نقل مكونات لتشغيلة علف' } : {}) }), // رحلة سائق للعلف: من غير مزرعة، وبره صافي السمك. bt: مكتوبة جوه تشغيلة
   feed_sale_trip: (r, idx) => ({ type: 'trip', wf: 1, ft: 1, d: r.driverId, cl: feedWho(idx.current.get(r.saleId) || idx.recs.get(r.saleId)), r: r.routeId, sf: L(r.freight), ff: 0 }), // رحلة توزيعة اتأكدت
   trip_dismiss: r => ({ type: 'no', what: 'trip', d: r.driverId, f: r.farmId }),
   expense: r => ({ type: 'exp', f: r.farmId, cat: r.category, amt: L(r.amount) }),

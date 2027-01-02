@@ -60,7 +60,7 @@ function run(fn,s,lt,cl){acting=1;late=lt;closeAs=cl;tx=null;let er;try{fn()}cat
  // فرق على مزرعة مدفوعة، والشاشة مابعتتش الاختيار
  if(er.code=='CONFIRM'&&er.close!==undefined&&!cl){const n=er.close;restore(s);busy=1;shown.add=n;
   H.ask({t:'فرق بعد التصفية والدفع',x:`${m$(Math.abs(n)/100)} ${n>0?'للعميل':'على العميل'}.`,b:[['out','اتحاسبنا'],['keep','لسه في حسابه']]}).then(v=>{busy=0;if(v)run(fn,s,lt,v);else draw()});return}
- restore(s);tell(words(er));draw()}
+ restore(s);S.ask=0;tell(words(er));draw()}
 const asks=t=>{const A=[],n=v=>m$(v/100);
  for(const q of t.settled())if(!shown.cov.includes(`ويصبح ${n(q.now)}،`))A.push(`ضمن تصفية ${nm(q.farmId)} ${dm(q.date)}. صافيها كان ${n(q.was)} ويصبح ${n(q.now)}، وتحتاج تأكيدًا جديدًا.`);
  for(const q of t.asks){if(q.kind=='close'&&q.amount!==shown.add)A.push(`${n(Math.abs(q.amount))} ${q.amount>0?'للعميل':'على العميل'} ${q.pick=='keep'?'تبقى في حسابه':'تمت تسويتها خارج البرنامج'}.`);
@@ -72,7 +72,7 @@ const asks=t=>{const A=[],n=v=>m$(v/100);
 async function finish(s){const t=tx;if(!t?.recs.length){tx=null;if(want)draw();return}
  busy=1;try{const A=asks(t);if(A.length&&!await H.ask({t:'تأكيد قبل الحفظ',x:A.join('\n'),b:[['y','حفظ']]})){busy=0;restore(s);draw();return}
   await H.book.commit(t,{from:'screens',key:FORM,form:formNow()});lastOp=t.undo?'':t.opId;tx=null;busy=0;draw()}
- catch(e){busy=0;restore(s);tell(words(e));draw()}}
+ catch(e){busy=0;restore(s);S.ask=0;tell(words(e));draw()}}
 X2.undo=()=>{if(undoL){db[undoL.k]=undoL.b;undoL=null;store();toast=null;return}toast=null;if(!lastOp)return;tx=H.book.begin();tx.undo=1;tx.add([{op:'undo',input:{opId:lastOp}}]);take(tx.ledger,tx.state)};
 const runOp=(op,input)=>{tx=H.book.begin();tx.add([{op,input}]);take(tx.ledger,tx.state)};
 // رحلات التوزيعات: التأكيد و«لا يوجد» حركات في الدفتر. واللي اتغيّرت توزيعتها بعد التأكيد ليها سطر لوحدها
@@ -90,11 +90,11 @@ X2.nwx=()=>{ui.nwx=1;db.nw=0;store()};
 // سطر في «إضافة عدة أسماء»: الرفض بيتكتب تحت السطر نفسه
 {const b0=blSave;blSave=i=>{const r=S.bl?.R[i];if(!r||busy)return;const was={...r},own=!acting;if(own)acting=1;try{b0(i);if(own){acting=0;flush()}}catch(e){fresh();Object.assign(r,was,{ok:0,err:words(e)})}finally{if(own)acting=0}}}
 empS=()=>`<div class="lbl">دفتر التجربة</div>${H.sample?B('smp','0','العودة للدفتر الحقيقي','ad'):B('smp','1','فتح دفتر التجربة','ad')}<p class="mu">بيانات متخيّلة في دفتر منفصل تمامًا.</p>`;
-// رقم من جهات الاتصال، وملف Excel. v: رقم السطر في «إضافة عدة أسماء»، وفاضي في صفحة الاسم
+// رقم من جهات الاتصال، وملف Excel. v: رقم السطر في «إضافة عدة أسماء»، وفاضي أو P وخانة الرقم الزيادة في صفحة الاسم
 pickOn=()=>H.canPick;pickOn.xl=1;
 X2.xl=()=>{H.clientsFile()};
-X2.pk=v=>{const ed=v===''?S.ed:null,r=ed?null:S.bl?.R[+v];H.pickContact().then(async c=>{if(!c)return;while(busy||tx)await new Promise(r=>setTimeout(r,20)); // السطر لسه بيتحفظ من الضغطة نفسها
- if(ed){if(S.ed?.k!=ed.k||S.ed.id!=ed.id)return;S.ed.err='';pkSet(S.ed.v,ed.k,c);return draw()}
+X2.pk=v=>{const at=v[0]=='P'?v:'',ed=v===''||at?S.ed:null,r=ed?null:S.bl?.R[+v];H.pickContact().then(async c=>{if(!c)return;while(busy||tx)await new Promise(r=>setTimeout(r,20)); // السطر لسه بيتحفظ من الضغطة نفسها
+ if(ed){if(S.ed?.k!=ed.k||S.ed.id!=ed.id)return;if(at&&S.ed.v.phs[+at.slice(1)]===undefined)return;S.ed.err='';pkSet(S.ed.v,ed.k,c,at);return draw()}
  const b=S.bl,i=+v,q=b?.R[i];if(!q||!r||q.id!=r.id)return;pkSet(q,b.k,c);q.ok=0;if(i==b.R.length-1&&q.name.trim())b.R.push(blNew());if(q.name.trim())blSave(i);draw()}).catch(e=>{tell(words(e));draw()})};
 X2.smp=v=>H.openSample(v=='1');
 // كارت البداية: أجرة السروح لازم تتكتب مرة، لأن الرحلة بتتقترح بيها

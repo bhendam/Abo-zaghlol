@@ -18,7 +18,7 @@ const start = async () => {
   // لمسة البكش أو الاسم ثم الكشف، من الرئيسية
   a.box = async id => { await a.home(id); await a.tap(`[data-a=stb][data-v="${id}"]`); await a.rep.locator('.svw').waitFor(); };
   a.cashSt = async id => { await a.home(id); if (!await a.f.locator(`[data-a=st][data-v="${id}"]`).count()) await a.tap(`button[data-a=row][data-v="${id}"]`); await a.tap(`[data-a=st][data-v="${id}"]`); await a.rep.locator('.svw').waitFor(); };
-  a.paper = async () => { await a.rep.evaluate(() => { drawn.length = 0; }); await a.rep.getByRole('button', { name: 'PDF' }).first().click(); await a.rep.locator('.pv canvas,#pvs canvas').first().waitFor(); await a.page.waitForTimeout(300); const t = (await a.rep.evaluate(() => drawn.join(' '))).replace(/[\u2066-\u2069\u200e\u200f]/g, '').replace(/\s+/g, ' '); await a.page.goBack(); await a.rep.locator('.svw').waitFor(); return t; };
+  a.paper = async () => { await a.rep.evaluate(() => { drawn.length = 0; }); await a.rep.getByRole('button', { name: 'PDF' }).first().click(); await a.rep.locator('.pv canvas,#pvs canvas').first().waitFor(); await a.page.waitForTimeout(300); const t = (await a.rep.evaluate(() => drawn.join(' '))).replace(/[\u2066-\u2069\u200e\u200f]/g, '').replace(/\s+/g, ' '); await a.page.goBack(); await a.rep.locator('#fres').waitFor(); return t; };
   return a;
 };
 const pick = (a, q) => a.page.evaluate(q => { const L = HOST.book.state.live, r = L.filter(r => r.type === 'sale').at(-1); return { farmId: r.farmId, merchantId: r.merchantId }; }, q);
@@ -74,5 +74,16 @@ test('المبيع: كشف الفواتير والتحصيل مع بعض من غ
   assert.doesNotMatch(await a.rep.locator('#fres').innerText(), /بكش/);
   const p = await a.paper(); assert.match(p, /كشف الفواتير والتحصيل/); assert.doesNotMatch(p, /بكش/); assert.ok(p.includes(full.toLocaleString('en-US'))); assert.doesNotMatch(p, /ولا تمثل الرصيد الفعلي/);
   await a.R('[data-a=stg][data-v=nb]'); assert.match(await a.paper(), /ولا تمثل الرصيد الفعلي/);
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
+
+test('نقل مكونات التشغيلة: باسمه في كشف السائق على الشاشة والورق، والرصيد زاد بيه مرة واحدة', { timeout: 120000 }, async () => {
+  const a = await start();
+  const k = await a.page.evaluate(() => { const st = HOST.book.state; return { b: st.live.filter(r => r.type === 'feed_batch').at(-1)?.id, d: st.live.filter(r => r.type === 'trip').at(-1)?.driverId }; }); assert.ok(k.b && k.d, JSON.stringify(k));
+  const cash = () => a.page.evaluate(d => HOST.book.state.cash.get(d) || 0, k.d), was = await cash();
+  const [{ id }] = await a.run('feedTrip', { batchId: k.b, driverId: k.d, fare: 123000 }); assert.equal(await cash() - was, 123000); await a.page.waitForTimeout(300);
+  await a.home(); await a.f.locator('nav button', { hasText: 'التقارير' }).click(); await a.R('[data-a=tab][data-v=kk]'); await a.R('[data-a=kk][data-v=driver]'); await a.R(`[data-a=st][data-v="${k.d}"]`);
+  await a.R('[data-a=sp][data-v=a]'); const m = await a.main(); assert.equal(m.split('نقل مكونات علف').length - 1, 1); assert.match(m, /1,230/);
+  const p = await a.paper(); assert.match(p, /نقل مكونات علف/); assert.match(p, /1,230/);
   assert.deepEqual(a.errors, []); await a.c.close();
 });

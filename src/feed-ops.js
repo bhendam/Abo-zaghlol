@@ -85,9 +85,9 @@ export function feedWaste(state, raw, ctx) {
   }
   return [maker(ctx)('feed_waste', input)];
 }
-// رحلة مكونات: على السواق بس. تمنها في التوريد بيتكتب باليد على المكتب
+// رحلة مكونات: على السواق بس، وتمنها في التوريد بيتكتب باليد على المكتب. ومع batchId بتدخل التوريد وتكلفة التشغيلة لوحدها، بيوم التشغيلة
 export function feedTrip(state, raw, ctx) {
-  const input = filled(raw), routeId = input.routeId ?? (input.fare ? undefined : defaultRoute(state));
+  const input = { date: state.idx.current.get(raw.batchId)?.date, ...filled(raw) }, routeId = input.routeId ?? (input.fare ? undefined : defaultRoute(state));
   return [maker(ctx)('feed_trip', { ...input, routeId, fare: input.fare ?? state.idx.entities.get(routeId)?.fare })];
 }
 // المبلغ لازم يطابق الباقي، عشان المستخدم يبقى شاف هو بيقفل على كام
@@ -122,10 +122,12 @@ function again(make, old, patch, opId) {
   return opId ? { ...r, opId } : r;
 }
 const linesOf = (state, bill) => state.feed.bills.get(rootOf(bill))?.lines.map(root => state.idx.current.get(root)) || [];
+const haulsIn = (state, batch) => [...state.idx.current.values()].filter(r => r.type === 'feed_trip' && r.batchId === rootOf(batch));
 /* حركات بتتعدّل مع الأصل في نفس العملية:
-   تاريخ الفاتورة اتغيّر: بنود نفس يومها بتتنقل معاها · سعر توزيعة مقفولة اتصحّح: مرتجعها اللي في دورة تانية بيثبت على سعره، فرصيدها مايتغيّرش */
+   تاريخ الفاتورة اتغيّر: بنود نفس يومها بتتنقل معاها · تاريخ التشغيلة: نقل مكوناتها معاها · سعر توزيعة مقفولة اتصحّح: مرتجعها اللي في دورة تانية بيثبت على سعره، فرصيدها مايتغيّرش */
 export function feedAlso(state, old, next, make) {
   if (old.type === 'feed_bill' && old.date !== next.date) return linesOf(state, old).filter(l => l.date === old.date).map(l => again(make, l, { date: next.date }, next.opId));
+  if (old.type === 'feed_batch' && old.date !== next.date) return haulsIn(state, old).map(r => again(make, r, { date: next.date }, next.opId));
   const was = old.type === 'feed_sale' && old.driverId && next.trips?.find(t => t.driverId === old.driverId);
   const counted = was ? [{ ...markTrip('feed_sale_trip', make, { ...was, saleId: rootOf(old), date: next.date }), opId: next.opId }] : [];
   if (old.type === 'feed_sale' && old.price !== next.price) return [...counted, ...followers(state, old).filter(r => closeOver(state.idx, r) !== closeOver(state.idx, old)).map(r => again(make, r, { price: old.price }, next.opId))];
@@ -133,6 +135,7 @@ export function feedAlso(state, old, next, make) {
 }
 export function cancelFeed(state, old, note, make) {
   if (old.type === 'feed_bill') return [...linesOf(state, old), old].map(r => make('void', { voidOf: r.id, note }));
+  if (old.type === 'feed_batch') return [...haulsIn(state, old), old].map(r => make('void', { voidOf: r.id, note }));
   // طلب وصل جزء منه: اللي بيتشال هو الباقي، عشان اللي وصل مايتحسبش على طلب تاني
   const order = old.type === 'feed_order' && state.feed.orders.find(o => o.recId === old.id);
   if (order?.delivered) return [make('feed_order', { clientId: old.clientId, farmId: old.farmId, feedTypeId: old.feedTypeId, date: old.date, note: note || old.note, kg: order.delivered, replaces: old.id, root: rootOf(old) })];

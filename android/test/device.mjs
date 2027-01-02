@@ -41,7 +41,7 @@ const count = () => page.evaluate(() => HOST.store.ledger.length);
 // الجهاز الوهمي البطيء بيطلّع «Pixel Launcher isn't responding» فوق كل حاجة وتاخد الضغطات. بنقفل بتاعة أندرويد بس، ولو على الشادر نفسه تبقى غلطة
 const calm = async () => { for (let i = 0; i < 6; i++) { const s = screen(), m = s.find(n => /isn.t responding|keeps stopping/i.test(n.text)); if (!m) return; assert.ok(!/شادر|shader/i.test(m.text), m.text); console.log('أندرويد:', m.text); const w = s.find(n => /^(Wait|Close app)$/i.test(n.text)); if (w) tap(w); await sleep(4000); } };
 const results = []; let bad = 0;
-setTimeout(() => { console.log('التجربة وقفت. اللي خلص:\n' + results.join('\n')); process.exit(2); }, 14 * 60e3).unref();
+setTimeout(() => { console.log('التجربة وقفت. اللي خلص:\n' + results.join('\n')); process.exit(2); }, 18 * 60e3).unref();
 const test = async (name, f) => { const t = Date.now(); try { await calm(); await f(); results.push(`ok   ${name} (${Date.now() - t}ms)`); } catch (e) { bad++; results.push(`FAIL ${name}\n     ${String(e.stack).split('\n').slice(0, 6).join('\n     ')}`); try { shot('FAIL'); } catch { /* الصورة مش مهمة */ } } console.log(results.at(-1)); fs.writeFileSync(path.join(shots, 'results.txt'), results.join('\n') + '\n'); };
 
 adb('install', '-r', apk);
@@ -115,6 +115,17 @@ await test('الودجتين: بيتضافوا، ونفس الأرقام، وا�
   // والتطبيق مقفول خالص
   await die(); key(3); await sleep(1000); const r2 = await page_(/^مبيع التاني$/), s2 = screen(); assert.ok(r2, 'الودجت بعد قفل التطبيق'); shot('killed');
   tap(s2.filter(n => n.text === 'تحصيل').sort((a, b) => Math.abs(a.y - r2.y) - Math.abs(b.y - r2.y))[0]); await until(() => /shader/.test(front()), 'فتح من مقفول'); await attach(); await f().locator('.ov').waitFor(); assert.match(await said(f()), /مبيع التاني/);
+});
+// ألوان خلفية الموبايل بتتغيّر، والودجت يتلوّن معاها لوحده. الصور للعين، والتجربة إن مافيش سطر اختفى
+await test('الودجتين بألوان الموبايل، فاتح وغامق', async () => {
+  await start(); for (const [entityId, name, amount] of [['m4', 'مبيع الرابع', 465000], ['m5', 'مبيع الخامس', -120000]]) { await run('setEntity', { entityId, kind: 'merchant', name }); await run('openCash', { entityId, amount, date: await page.evaluate(() => new Date().toLocaleDateString('en-CA')) }); }
+  await run('setEntity', { entityId: 'c9', kind: 'client', name: 'عميل تاني' }); await run('feedOrder', { clientId: 'c9', feedTypeId: 't', kg: 1500, date: '2026-12-24' }); await sleep(1000); key(3); await sleep(1000);
+  const paint = async (c, dark) => { sh('settings', 'put', 'secure', 'theme_customization_overlay_packages', `'${JSON.stringify({ 'android.theme.customization.system_palette': c, 'android.theme.customization.accent_color': c, 'android.theme.customization.color_source': 'preset', 'android.theme.customization.theme_style': 'TONAL_SPOT' })}'`); sh('cmd', 'uimode', 'night', dark ? 'yes' : 'no'); await sleep(5000); };
+  for (const [n, c] of [['teal', '00696D'], ['plum', '8E4585'], ['amber', 'B5651D']]) for (const dark of [false, true]) {
+    await paint(c, dark); assert.ok(await page_(/^مبيع الأول$/), 'المبايع ' + n); await sleep(400); shot(`look-buyers-${n}-${dark ? 'dark' : 'light'}`); assert.ok(screen().some(x => /^متأخر/.test(x.text)));
+    assert.ok(await page_(/^عميل تاني$/), 'الطلبات ' + n); await sleep(400); shot(`look-orders-${n}-${dark ? 'dark' : 'light'}`);
+  }
+  sh('settings', 'delete', 'secure', 'theme_customization_overlay_packages'); sh('cmd', 'uimode', 'night', 'no'); await sleep(3000); await start();
 });
 await test('الربط: صفحة كروم بتسلّم الرد للتطبيق', async () => {
   await start(); sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', "'shader://oauth?state=apk.zz&code=1'"); await sleep(2500); await attach(); assert.equal(page.url(), HOME); assert.equal(await page.locator('#dlg:not([hidden])').count(), 0);

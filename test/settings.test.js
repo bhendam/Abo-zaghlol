@@ -57,3 +57,11 @@ test('القوايم: كل نوع لوحده بالترتيب، من غير ال
   assert.deepEqual(listOf(b.s, 'farm', { clientId: 'c1' }).map(e => e.entityId), ['f1']);
   assert.equal(listOf(b.s, 'client').length, 2);
 });
+
+test('زر + في العلف له قايمته، ومستقل عن زر + في السمك', () => {
+  const b = book();
+  assert.deepEqual(b.s.settings.feedPlus, []);
+  b.do('setSettings', { plus: ['out', 'in'] }); b.do('setSettings', { feedPlus: ['ret', 'dist'] });
+  assert.deepEqual([b.s.settings.plus, b.s.settings.feedPlus], [['out', 'in'], ['ret', 'dist']]);
+  b.do('setSettings', { plus: ['sale'] }); assert.deepEqual(b.s.settings.feedPlus, ['ret', 'dist']);
+});

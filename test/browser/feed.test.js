@@ -74,6 +74,52 @@ test('توزيع بسائق جديد من مكانه، وتشغيلة بأجرت
   assert.deepEqual(a.errors, []); await a.c.close();
 });
 
+test('نقل مكونات جوه التشغيلة: على السائق والتوريد مرة واحدة، ومن شاشة السمك مايتعدّلش ولا يتمسحش', { timeout: 60000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); await a.quiet(); };
+  const nums = () => a.page.evaluate(() => [(HOST.book.state.cash.get('d1') || 0), HOST.engine.feedNet(HOST.book.state).supply, HOST.engine.feedNet(HOST.book.state).net]), n0 = await nums();
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'ops'); await W('grp', 'bat'); await W('op', 'batch'); await W('type', 'fdt1'); await W('part', 'fdf38'); await a.type('parts.0.v', 3);
+  await W('hadd'); await W('hdrv', 'd1'); await a.type('hs.0.amt', 1230); const m = (await a.ledger()).length;
+  await a.page.waitForTimeout(400); await W('save'); await a.page.waitForTimeout(100); await a.quiet();
+  const L = (await a.ledger()).slice(m), h = L.find(r => r.type === 'feed_trip'); assert.ok(h?.batchId, JSON.stringify(L).slice(0, 300)); assert.equal(new Set(L.map(r => r.opId)).size, 1, 'عملية واحدة');
+  const n1 = await nums(); assert.deepEqual([Math.abs(n1[0] - n0[0]), n1[1] - n0[1], n1[2] - n0[2]], [123000, 123000, -123000]);
+  await a.page.evaluate(() => HOST.show('screens')); await a.page.waitForTimeout(200);
+  const k = (await a.ledger()).length; await a.f.evaluate(id => APP.open('edit', id, ''), h.id); await a.page.waitForTimeout(200);
+  const txt = await a.f.evaluate(() => document.body.innerText); assert.match(txt, /1,230/); await a.page.screenshot({ path: '/tmp/fish-haul.png' });
+  await a.f.locator('.ov [data-n]').first().click(); await a.page.keyboard.press('Control+A'); await a.page.keyboard.type('999'); await a.save().catch(() => {}); await a.page.waitForTimeout(200); await a.page.screenshot({ path: '/tmp/fish-haul2.png' });
+  assert.equal((await a.ledger()).length, k, 'مااتعدّلش من السمك'); assert.match(await a.page.evaluate(() => document.querySelector('#dlg')?.innerText || '') + await a.f.evaluate(() => document.body.innerText), /داخل تشغيلة علف/);
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
+
+test('تعديل تشغيلة فيها نقل: «إلغاء» تغيير السائق بيرجّعه، وضغط اسم ورا اسم مابيضيّعش نقلة، والحذف من السمك بيرد برسالة', { timeout: 90000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { let q = `[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`; if (await a.feed.locator('.ov ' + q).count()) q = '.ov ' + q; await a.feed.locator(q).first().click({ timeout: 5000 }); await a.quiet(); };
+  const save = async () => { await a.page.waitForTimeout(470); await W('save'); await a.page.waitForTimeout(150); await a.quiet(); };
+  const mine = id => a.page.evaluate(id => HOST.book.state.live.filter(r => r.type === 'feed_trip' && r.batchId === id).map(r => [r.driverId, r.fare]), id);
+  const edit = async id => { await W('tab', 'home'); await W('tab', 'ops'); await a.feed.evaluate(id => { const e = document.createElement('button'); e.dataset.w = 'eok'; e.dataset.v = id; document.querySelector('main').append(e); e.click(); }, id); await a.quiet(); await a.page.waitForTimeout(470); };
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('tab', 'ops'); await W('grp', 'bat'); await W('op', 'batch'); await W('type', 'fdt1'); await W('part', 'fdf38'); await a.type('parts.0.v', 3);
+  await W('hadd'); await W('hdrv', 'd1'); await a.type('hs.0.amt', 900); await W('hadd'); await W('hdrv', 'd2'); await a.type('hs.1.amt', 600); await save();
+  const id = (await a.ledger()).filter(r => r.type === 'feed_batch').at(-1).id, both = [['d1', 90000], ['d2', 60000]]; assert.deepEqual(await mine(id), both);
+  await edit(id); await W('hch', '0'); await a.feed.locator('[data-w=hrm]', { hasText: 'إلغاء' }).last().click(); await a.quiet(); await save(); assert.deepEqual(await mine(id), both, 'إلغاء التغيير');
+  await edit(id); await W('hch', '0'); await W('hch', '1'); await W('hdrv', 'd3'); await save(); assert.deepEqual(await mine(id), [['d1', 90000], ['d3', 60000]], 'اسم ورا اسم');
+  await a.page.evaluate(() => HOST.show('screens')); await a.page.waitForTimeout(300); const k = (await a.ledger()).length, h = (await a.ledger()).find(r => r.type === 'feed_trip' && r.batchId === id).id;
+  await a.f.evaluate(id => APP.open('edit', id, ''), h); await a.page.waitForTimeout(500); await a.f.locator('[data-a=dlq]:visible').last().click(); await a.page.waitForTimeout(600); await a.f.locator('[data-a=void]').click(); await a.page.waitForTimeout(300);
+  assert.equal(await a.f.locator('[data-a=void]:visible').count(), 0, 'حوار الحذف اتقفل'); assert.match(await a.page.evaluate(() => document.querySelector('#dlg')?.innerText || '') + await a.f.evaluate(() => document.body.innerText), /داخل تشغيلة علف/); assert.equal((await a.ledger()).length, k);
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
+
+test('حساب المكتب من رئيسية العلف، وزر + في العلف بإعداداته، من غير ما يلمس زر السمك', { timeout: 60000 }, async () => {
+  const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); await a.quiet(); };
+  const num = t => +t.replace(/,/g, ''), office = () => a.page.evaluate(() => HOST.engine.feedNet(HOST.book.state).office / 100);
+  await a.act('dep', 'feed'); await a.feed.locator('nav').waitFor(); await W('open', 'sp|OFFICE'); await W('ofp', 'a');
+  const t = num(await a.feed.locator('.tot .lg').innerText()), g = (await a.feed.locator('.acr > [data-w=ofx] > b.n').allInnerTexts()).map(num).reduce((x, y) => x + y, 0);
+  assert.ok(t > 0); assert.equal(t, g); assert.equal(t, await office(), 'نفس مصاريف المكتب اللي جوه الصافي');
+  const fish = await a.page.evaluate(() => JSON.stringify(HOST.book.state.settings.plus));
+  await W('tab', 'set'); await W('fsg', 'ls'); await W('plus'); await W('plt', 'haul'); await W('plm', '1|-1');
+  await a.page.reload(); await a.up(); await a.page.waitForFunction(() => document.querySelector('iframe.on').src.includes('feed')); await W('tab', 'home'); await W('more');
+  assert.deepEqual(await a.feed.locator('.dial button').evaluateAll(L => L.map(e => e.dataset.v)), ['haul', 'payS', 'ord', 'batch', 'one', 'dist', 'inv']);
+  assert.equal(await a.page.evaluate(() => JSON.stringify(HOST.book.state.settings.plus)), fish);
+  assert.deepEqual(a.errors, []); await a.c.close();
+});
+
 test('تقرير اليوم وتقرير التشغيلة: كل يوم وكل مصدر بيطابق السجل، ومعاهم مرتجع، والـPDF بينزل', { timeout: 90000 }, async () => {
   const a = await open('/Abo-zaghlol/?sample'), W = async (w, v) => { await a.F(`[data-w="${w}"]${v === undefined ? '' : `[data-v="${v}"]`}:visible`); };
   const sold = (await a.ledger()).filter(r => r.type === 'feed_sale' && r.source === 'fdf22');

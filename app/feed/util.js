@@ -31,7 +31,7 @@ const trsOf=r=>r.trs?.length?r.trs:r.drv?[{drv:r.drv,trip:r.trip||'',fr:r.fr||0,
 // عميل بمزرعة واحدة حسابه واحد من غير سؤال، إلا لو مزرعته اتسجّل عليها علف قبل كده
 // كل إجمالي توزيع بيتكتب مرتين: بدون النقل وبالنقل. الصافي على الأول.
 // نقل الخامات جزء من التوريد: أي خدمة في اسمها «نقل». «التوريد بالنقل» هو التوريد كله وهو اللي في الصافي
-const isNq=s=>s.kind=='s'&&B.nq(s.item||''),nqA=L=>sum(L.filter(isNq),s=>s.amt),supT=(a,q)=>[['التوريد بدون النقل',mo(a-q)],['التوريد بالنقل',mo(a)]];
+const isNq=s=>!!s.bat||s.kind=='s'&&B.nq(s.item||''),nqA=L=>sum(L.filter(isNq),s=>s.amt),supT=(a,q)=>[['التوريد بدون النقل',mo(a-q)],['التوريد بالنقل',mo(a)]];
 // التوزيع والتوريد في جدول واحد. الغامق هو الداخل في الصافي
 const dqT=(a,fr,s,q)=>`<div class="dq"><i></i><small>بدون النقل</small><small>بالنقل</small><small>التوزيع</small><b class="n">${mo(a)}</b><span class="n">${mo(a+(fr||0))}</span><small>التوريد</small><span class="n">${mo(s-q)}</span><b class="n">${mo(s)}</b></div>`;
 const dT=(a,fr)=>[['التوزيع بدون النقل',mo(a)],['التوزيع بالنقل',mo(a+(fr||0))]];

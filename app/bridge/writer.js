@@ -42,6 +42,7 @@ const ENC = {
     return ['box', 'box', { from: loc(r.from), to: loc(r.to), intact: r.w ? 0 : r.ok || 0, damaged: r.w ? 0 : r.bad || 0, unsorted: r.w || undefined, driverId: r.d, negligence: r.neg && r.d && r.bad && !r.w ? true : undefined, cost: r.from === '#BUY' ? cost : undefined }];
   },
 };
+const IN_BATCH = 'هذا النقل مسجّل داخل تشغيلة علف. عدّله أو احذفه من التشغيلة';
 const noted = r => r.type === 'disc' ? {} : { note: r.note || undefined };
 function encode(r) {
   const f = ENC[r.type];
@@ -110,6 +111,7 @@ function edit(r, old, source, state) {
     if (r.type !== 'trip' || r.f || r.d !== old.d || r.date !== old.date || c(r.sf) !== c(old.sf) || (r.r || '') !== (old.r || '')) fail('FIELD', 'رحلة توزيعة علف. عدّل التوزيعة من العلف، ثم أكّد الرحلة هنا');
     return same(r.note || null, old.note || null) ? [] : [step('edit', { id, note: r.note || null })];
   }
+  if (old.bt) fail('FIELD', IN_BATCH); // والتشغيلة مقفولة لحد ما تتفتح للتعديل
   // تعديل مبلغ سلفة قديمة بيفضل سلفة
   const now = encode(old.type === 'adv' && r.type === 'payD' && old.d === r.d ? { ...r, type: 'adv' } : r), was = encode(old);
   if (state.idx.recs.get(id)?.type !== now.type) return [cancel(id), ...create({ ...r, rep: undefined })];
@@ -124,6 +126,7 @@ function records(db, base, source, state) {
     const r = x.type === 'trip' ? { ...x, wf: feedRoutes.has(x.r) ? 1 : undefined } : x; // نوع الرحلة هو اللي يقول سمك ولا علف
     const target = r.void || r.rep, old = target && byId.get(target);
     if (target && !old) fail('TARGET', 'الحركة عُدّلت أو أُلغيت من قبل');
+    if (r.void && old.bt) fail('FIELD', IN_BATCH);
     if (r.void) out.push(...(old.type === 'open' ? source.get(old.id).map(x => cancel(x.id)) : [cancel(r.void)]));
     else out.push(...(r.rep ? edit(r, old, source, state) : create(r)));
   }
@@ -139,6 +142,7 @@ export const confirmSteps = (id, cl) => {
 const fields = e => ({
   kind: ENGINE_KIND[e.kind], name: e.name, archived: e.off ? true : undefined,
   ...(e.kind === 'client' || e.kind === 'merch' ? { phone: e.ph || undefined } : {}), ...(e.kind === 'merch' ? { manager: e.mg || undefined } : {}),
+  ...(e.kind === 'driver' ? { phone: e.ph || undefined, phones: e.phs?.length ? e.phs : undefined } : {}),
   ...(e.kind === 'farm' ? { clientId: e.c, isDefault: e.def ? true : undefined, noIce: e.ni ? true : undefined } : {}),
   ...(e.kind === 'ice' ? { price: c(e.sp), farmPrice: c(e.fp) } : {}),
   ...(e.kind === 'route' ? { business: e.fk || 'fish', fare: c(e.sf), farmFare: e.fk === 'feed' ? undefined : c(e.ff), isDefault: e.def ? true : undefined } : {}),

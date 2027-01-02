@@ -49,7 +49,7 @@ const SHOW = {
   commission_adjust: r => ({ type: 'cadj', f: r.farmId, st: r.settlementId, amt: r.amount }),
   settlement_confirm: r => r.closed ? { type: 'cls', f: r.farmId, st: r.settlementId, amt: r.closed } : r.kept ? { type: 'kep', f: r.farmId, st: r.settlementId, amt: r.kept } : null,
   // العلف اللي بيمس حساب سائق أو مزرعة. باقي العلف في شاشاته
-  feed_trip: r => ({ type: 'ftrip', d: r.driverId, r: r.routeId, sf: r.fare }),
+  feed_trip: r => ({ type: 'ftrip', d: r.driverId, r: r.routeId, sf: r.fare, ...(r.batchId && { bt: 1 }) }), // bt: نقل مكونات مكتوب جوه تشغيلة
   // رحلة توزيعة بعد تأكيدها، سطر لكل رحلة. التوزيعة نفسها لو رحلاتها مستنية تأكيد مابتلمسش السواق
   feed_sale_trip: (r, idx) => ({ type: 'fcar', d: r.driverId, r: r.routeId, cl: feedWho(idx.current.get(r.saleId) || idx.recs.get(r.saleId)), sf: r.freight }),
   feed_sale: r => r.freight ? { type: 'fcar', d: r.driverId, r: r.routeId, cl: feedWho(r), sf: r.freight } : null,
@@ -60,7 +60,7 @@ const forgive = (r, E) => { const k = { merchant: 'm', farm: 'f', driver: 'd', f
 function shown(r, idx) {
   // أي نوع جديد بيمس رصيد ومالوش اسم هنا يظهر «حركة أخرى»، فالكشف يفضل قافل على الرصيد
   const v = r.type === 'forgive' ? forgive(r, idx.entities) : SHOW[r.type] ? SHOW[r.type](r, idx) : moneyEffects(r).length ? { type: 'etc', p: moneyEffects(r)[0][0], amt: Math.abs(moneyEffects(r)[0][1]) } : null;
-  return v && { ...v, id: r.id, op: r.opId, date: r.date, at: Date.parse(r.createdAt), note: r.note, src: r, ...(r.replaces ? { rep: r.replaces } : {}) };
+  return v && { ...v, id: r.id, op: r.opId, date: r.date, at: Date.parse(r.createdAt), note: r.note || (r.batchId ? 'نقل مكونات' : undefined), src: r, ...(r.replaces ? { rep: r.replaces } : {}) };
 }
 
 export function figures(ledger, { today }) {
